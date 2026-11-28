@@ -118,3 +118,41 @@ def test_langfuse_so_fica_configurado_com_as_duas_chaves(monkeypatch):
 def test_saida_maxima_padrao(monkeypatch):
     monkeypatch.delenv("OLLAMA_SAIDA_MAXIMA", raising=False)
     assert criar().ollama_saida_maxima == 2048
+
+
+def test_configuracao_padrao_documentos():
+    configuracao = criar()
+
+    assert configuracao.redis_url == "redis://localhost:6379/0"
+    assert configuracao.fila_documentos == "documentos"
+    assert configuracao.documentos_tamanho_maximo_bytes == 10 * 1024 * 1024
+    assert configuracao.documentos_diretorio_temporario == "/tmp/economia/documentos"
+    assert configuracao.documentos_ttl_segundos == 86400
+
+
+def test_configuracao_documentos_por_variaveis_de_ambiente(monkeypatch):
+    monkeypatch.setenv("REDIS_URL", "redis://redis:6379/0")
+    monkeypatch.setenv("FILA_DOCUMENTOS", "fila_teste")
+    monkeypatch.setenv("DOCUMENTOS_TAMANHO_MAXIMO_BYTES", "5242880")
+    monkeypatch.setenv("DOCUMENTOS_DIRETORIO_TEMPORARIO", "/tmp/documentos_teste")
+    monkeypatch.setenv("DOCUMENTOS_TTL_SEGUNDOS", "3600")
+
+    configuracao = criar()
+
+    assert configuracao.redis_url == "redis://redis:6379/0"
+    assert configuracao.fila_documentos == "fila_teste"
+    assert configuracao.documentos_tamanho_maximo_bytes == 5242880
+    assert configuracao.documentos_diretorio_temporario == "/tmp/documentos_teste"
+    assert configuracao.documentos_ttl_segundos == 3600
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [
+        ("documentos_tamanho_maximo_bytes", 0),
+        ("documentos_ttl_segundos", 0),
+    ],
+)
+def test_recusa_valores_nao_positivos_documentos(campo, valor):
+    with pytest.raises(ValidationError):
+        criar(**{campo: valor})
