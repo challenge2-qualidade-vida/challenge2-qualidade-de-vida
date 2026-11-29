@@ -13,12 +13,12 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 
 | # | Componente do nível 2 | Nível hoje | O que já existe | O que falta para o nível 2 |
 |---|---|---|---|---|
-| A | **CI do código** | 2 (falta tornar os checks obrigatórios) | Na `main`: workflow `CI` com ruff, import-linter, pytest com cobertura mínima de 89%, frontend, docker build e Trivy (PRs #104 e #106), contratos do Langfuse, Dependabot e o `Convenções` | Checks obrigatórios (A2) e o notebook no runner self-hosted (A6) |
-| B | **Avaliação automática com aprovação** | 1 → 2 quando a #115 entrar e a avaliação for ligada no runner | Na branch `ci/115-avaliacao-continua`: workflow `Avaliação`, módulo de aprovação, limites, linha de base e runner self-hosted online no servidor | Ligar a variável `AVALIACAO_NO_SERVIDOR`, a primeira execução no runner e o check obrigatório |
+| A | **CI do código** | 2 | Na `main`: workflow `CI` com ruff, import-linter, pytest com cobertura mínima de 89%, frontend, docker build e Trivy (PRs #104 e #106), contratos do Langfuse, Dependabot e o `Convenções`, com os checks obrigatórios na proteção da `main` | O notebook no runner self-hosted (A6) |
+| B | **Avaliação automática com aprovação** | 1 → 2 quando a avaliação for ligada no runner | Na `main` (PR #116): workflow `Avaliação`, módulo de aprovação, limites, linha de base e runner self-hosted online no servidor | Ligar a variável `AVALIACAO_NO_SERVIDOR`, a primeira execução no runner e o check **Avaliação com aprovação** obrigatório |
 | C | **Dados e índice versionados** (o equivalente ao feature store) | 0–1 | PDFs e `fontes.json` no git, manifesto da pesquisa de evidências, `indexacao_*.json` | Hash dos documentos, manifesto do índice, coleção versionada com alias, ligação entre índice, base e avaliação |
 | D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
-| F | **CD** | 0 | Dockerfile, compose (api, postgres, qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)) | Branch `develop` e as regras dela, compose de produção com o túnel, deploy no merge da `main`, verificação depois do deploy, rollback, espaço em disco |
+| F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)) | Branch `develop` e as regras dela, compose de produção com o túnel, deploy no merge da `main`, verificação depois do deploy, rollback, espaço em disco |
 | G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz Gemini em 20%, 2 alertas que abrem issue | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
 | H | **Governança e segurança** | 1 | gitleaks, mascaramento, decisões registradas | Varredura de dependências e da imagem, LGPD, runbook |
 
@@ -34,7 +34,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 |---|---|---|---|---|---|
 | A0 | Workflow `CI`: ruff, contratos do import-linter, pytest com cobertura e docker build | M | – | – | ✅ PR #104 (29/11/2026) |
 | A1 | Enviar a `ci/26` e abrir o PR (`Closes #26`) | P | A0 | – | ✅ PR #104 mergeado (29/11/2026) |
-| A2 | Marcar os checks do `CI` como obrigatórios na proteção da `main` (passo a passo em `docs/processo/configuracao-github.md`) | P | A1 | Pessoa Admin | ⬜ |
+| A2 | Marcar os checks do `CI` como obrigatórios na proteção da `main` (passo a passo em `docs/processo/configuracao-github.md`) | P | A1 | Pessoa Admin | ✅ checks do `CI` e do `Convenções` obrigatórios na proteção da `main` (29/11/2026) |
 | A3 | Cobertura mínima de 89% (`fail_under`), com os testes que levaram de 88,58% a 89,11% | P | A0 | – (decisão registrada em 29/11/2026) | ✅ PR #106 (29/11/2026) |
 | A4 | Frontend no CI: `npm ci`, `vitest run`, `tsc` e `vite build` | P | A0 | – | ✅ PR #106 (29/11/2026) |
 | A5 | Contratos dos prompts (`pytest -m langfuse`) num workflow diário, manual e nos PRs da leitura dos prompts; a falha agendada abre issue | P | A0 | – (secrets cadastrados em 29/11/2026) | ✅ PR #106 (29/11/2026) |
@@ -45,12 +45,12 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 
 | Código | Item | Esforço | Depende de | Precisa de | Feito |
 |---|---|---|---|---|---|
-| B1 | Conjunto da aprovação: as 67 perguntas do v3 (receitas) e os 15 casos da verificação. Na GPU, a execução inteira leva poucos minutos, então não foi preciso um subconjunto | P | – | – | 🔄 branch `ci/115-avaliacao-continua` (29/11/2026) |
-| B2 | Linha de base versionada (`data/avaliacao/aprovacao/linha-de-base/`), limites em `limites.json` e `python -m economia.compartilhado.aprovacao_da_avaliacao`, que falha fora dos limites ou quando a execução não é comparável | M | B1 | – (limites registrados em 29/11/2026, sem justificativa) | 🔄 branch `ci/115-avaliacao-continua` (29/11/2026) |
-| B3 | Runner self-hosted `servidor-economia` no servidor da equipe (usuário `github-runner`, sem `sudo` e fora do grupo `docker`), com o rótulo `ollama`; workflows de fork só com aprovação ([guia](../processo/runner-self-hosted.md)) | M | – | Ligar a variável `AVALIACAO_NO_SERVIDOR` (Admin) | 🟡 runner online e política de fork em `all_external_contributors`; falta a primeira execução (29/11/2026) |
-| B4 | Workflow `Avaliação` nos PRs para a `main` e a `develop` que mexem em código, dados ou dependências: roda no runner e publica a tabela no resumo. O check **Avaliação com aprovação** sempre termina (dispensa, aprova ou reprova) | M | B2, B3 | – | 🔄 branch `ci/115-avaliacao-continua` (29/11/2026) |
-| B5 | A mesma aprovação para a verificação (`verificacao.cli avaliar`) | P | B4 | – | 🔄 branch `ci/115-avaliacao-continua` (29/11/2026) |
-| B6 | Cada execução do CI vira um run no Langfuse (ambiente `avaliacao`, sufixo `ci-pr<N>-<commit>`) | P | B4 | – | 🔄 branch `ci/115-avaliacao-continua` (29/11/2026) |
+| B1 | Conjunto da aprovação: as 67 perguntas do v3 (receitas) e os 15 casos da verificação. Na GPU, a execução inteira leva poucos minutos, então não foi preciso um subconjunto | P | – | – | ✅ PR #116 (29/11/2026) |
+| B2 | Linha de base versionada (`data/avaliacao/aprovacao/linha-de-base/`), limites em `limites.json` e `python -m economia.compartilhado.aprovacao_da_avaliacao`, que falha fora dos limites ou quando a execução não é comparável | M | B1 | – (limites registrados em 29/11/2026, sem justificativa) | ✅ PR #116 (29/11/2026) |
+| B3 | Runner self-hosted `servidor-economia` no servidor da equipe (usuário `github-runner`, sem `sudo` e fora do grupo `docker`), com o rótulo `ollama`; workflows de fork só com aprovação ([guia](../processo/runner-self-hosted.md)) | M | – | Ligar a variável `AVALIACAO_NO_SERVIDOR` (Admin) | 🟡 runner online e política de fork em `all_external_contributors`; falta criar a variável `AVALIACAO_NO_SERVIDOR` e a primeira execução (29/11/2026) |
+| B4 | Workflow `Avaliação` nos PRs para a `main` e a `develop` que mexem em código, dados ou dependências: roda no runner e publica a tabela no resumo. O check **Avaliação com aprovação** sempre termina (dispensa, aprova ou reprova) | M | B2, B3 | – | ✅ PR #116 (29/11/2026) |
+| B5 | A mesma aprovação para a verificação (`verificacao.cli avaliar`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
+| B6 | Cada execução do CI vira um run no Langfuse (ambiente `avaliacao`, sufixo `ci-pr<N>-<commit>`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
 
 ### C. Dados e índice versionados (#27)
 
@@ -69,7 +69,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | D1 | Comando `pipeline` idempotente: ingestão → indexação (pula se o hash for o mesmo) → avaliação → relatório Markdown. Substitui o `rodar-matriz-llm.sh` | M | C2, B2 | – | ⬜ |
 | D2 | Workflow `Pipeline` manual e agendado no runner self-hosted. Abre um PR com os resultados, em vez de dar push direto | M | D1, B3 | – | ⬜ |
 | D3 | Gatilho de dados: um PR que mexe em `data/base-conhecimento/` dispara o D1 com reindexação na coleção nova (sem promover) | P | D2, C3 | – | ⬜ |
-| D4 | Reindexação e avaliação como tarefas no worker RQ (com o Redis no compose) | G | F2 | – | ⬜ |
+| D4 | Reindexação e avaliação como tarefas no worker RQ (com o Redis no compose) | G | F2 | – | 🟡 Redis e worker RQ no compose, com a fila `documentos` (PRs #103 e #101); faltam as tarefas de reindexação e avaliação (29/11/2026) |
 
 ### E. Registro e promoção do "modelo"
 
@@ -89,7 +89,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | F3 | Deploy a cada merge na `main`, no próprio servidor (sem SSH): build, migrações e `docker compose up` | M | F2, F6 | Mecanismo: runner self-hosted só em `push` na `main` ou script que busca a `main` (decisão) | ⬜ |
 | F4 | Verificação depois do deploy (`/saude` e uma pergunta de teste com tempo limite) e rollback automático para o commit anterior | P | F3 | – | ⬜ |
 | F5 | Ambiente `producao` no GitHub, com aprovação manual antes do deploy | P | F3 | Configuração do repositório (Admin) | ⬜ |
-| F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check **Branch de origem** no `Convenções`); o `nova-branch.sh` sai da `develop`; o Dependabot passa a abrir PRs para a `develop` (`target-branch`) | M | – | Pessoa Admin (proteção da `develop`) | 🔄 branch `ci/115-avaliacao-continua`: check, `nova-branch.sh` e regra no AGENTS.md; falta criar a `develop`, a proteção e o `target-branch` do Dependabot (29/11/2026) |
+| F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check **Branch de origem** no `Convenções`); o `nova-branch.sh` sai da `develop`; o Dependabot passa a abrir PRs para a `develop` (`target-branch`) | M | – | Pessoa Admin (proteção da `develop`) | 🟡 check **Branch de origem**, `nova-branch.sh` e regra no AGENTS.md na `main` (PR #116); falta criar a `develop`, a proteção dela e o `target-branch` do Dependabot (29/11/2026) |
 | F7 | Cloudflare Tunnel: túnel nomeado, rotas `/api` e `/` no domínio (DNS já na Cloudflare) e credencial só no `.env` do servidor | P | – | Criar o túnel no painel da Cloudflare (você) | ⬜ |
 | F8 | Espaço em disco do servidor: liberar até uns 40 GB livres e apagar imagens antigas a cada deploy | P | – | Liberar espaço na máquina (você) | ⬜ |
 
@@ -116,9 +116,9 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 
 ## 3. Ordem recomendada
 
-1. **A2**: põe o CI em vigor. O A6 vem junto com o B3.
+1. **CI em vigor (A2 feito em 29/11/2026).** O A6 vem junto com o B3.
 2. **C1 → C2 → C3**: fecham a #27 e dão versão e rollback ao índice.
-3. **Merge da #115, a variável `AVALIACAO_NO_SERVIDOR` e o check obrigatório**: a aprovação por avaliação em vigor. A partir daqui o projeto está de fato no nível 2.
+3. **A variável `AVALIACAO_NO_SERVIDOR` e o check obrigatório** (a #115 entrou pelo PR #116): a aprovação por avaliação em vigor. A partir daqui o projeto está de fato no nível 2.
    - **Atenção:** com a configuração padrão (a de produção), a acurácia das receitas é de 52%, com 32 falsas recusas. Na matriz da #69, com o prompt `resposta_com_fontes@v2`, a resposta estruturada e a segunda tentativa, ela foi de 92,5%. Trocar o padrão é o E1/E4, e pede uma linha de base nova.
 4. **E1, E2 e D1/D2**: a promoção controlada e o pipeline reproduzível.
 5. **F8, F7, F6 → F2 → F3 → F4**: o CD no servidor da equipe. O F3 espera a decisão do mecanismo do deploy.
