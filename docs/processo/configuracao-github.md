@@ -33,8 +33,9 @@ Em **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
     - [x] Dismiss stale pull request approvals when new commits are pushed
     - Allowed merge methods: **Merge**
   - [x] Require status checks to pass
-    - **Branch ligada a uma issue**, **Mensagens de commit** e **Título, issue e spec** (workflow `Convenções`)
+    - **Branch ligada a uma issue**, **Mensagens de commit**, **Branch de origem (main só recebe da develop)** e **Título, issue e spec** (workflow `Convenções`)
     - **Lint e contratos de importação**, **Testes e cobertura**, **Frontend (testes e build)** e **Build da imagem Docker** (workflow `CI`, [ci.yml](../../.github/workflows/ci.yml))
+    - **Avaliação com aprovação** (workflow `Avaliação`), depois que o runner do servidor estiver ligado ([runner-self-hosted.md](runner-self-hosted.md))
     - O check **Contratos dos prompts no Langfuse** não entra na lista: ele só roda nos PRs que mexem na leitura dos prompts, e um check obrigatório que não roda deixa o PR esperando.
 
 Os checks só aparecem na lista depois de rodarem uma vez num PR.
