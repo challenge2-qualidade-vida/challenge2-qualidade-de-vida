@@ -127,6 +127,7 @@ Sempre **"Create a merge commit"**. Squash e rebase ficam desabilitados no repos
 | **Docker** | Build da imagem da API (sem publicar) | CI |
 | **Trivy** | Vulnerabilidades da imagem: barra as críticas com correção disponível e lista as altas no resumo | CI |
 | **Testes de contrato** | Prompts do Langfuse nas versões `latest` e `production` (`pytest -m langfuse`). Todo dia, à mão e nos PRs que mexem na leitura dos prompts. Uma falha agendada abre issue | Workflow `Contratos dos prompts (Langfuse)` |
+| **Avaliação com aprovação** | RAG de receitas e verificação comparados com a linha de base de `data/avaliacao/aprovacao/`, no runner self-hosted do servidor ([guia](runner-self-hosted.md)) | Workflow `Avaliação` |
 | **Dependabot** | PRs semanais de atualização (pip, npm, actions, Docker), dispensados da issue no workflow `Convenções` | GitHub |
 
 ### Configuração inicial (uma vez por integrante)
