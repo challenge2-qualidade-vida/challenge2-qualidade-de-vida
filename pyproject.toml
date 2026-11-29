@@ -64,6 +64,176 @@ markers = [
     "langfuse: contrato dos prompts no Langfuse de verdade (pulado sem as chaves no .env)",
 ]
 
+# Regras de importação do DDD (decisão de 03/11/2026; AGENTS.md, "Arquitetura"). Rodadas no CI.
+[tool.importlinter]
+root_package = "economia"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Camadas de cada contexto: cli > infraestrutura > aplicacao > dominio"
+type = "layers"
+layers = ["(cli)", "(infraestrutura)", "(aplicacao)", "(dominio)"]
+containers = [
+    "economia.conversa",
+    "economia.leitura_documentos",
+    "economia.pesquisa_evidencias",
+    "economia.planejamento",
+    "economia.precos",
+    "economia.receitas",
+    "economia.verificacao",
+]
+
+[[tool.importlinter.contracts]]
+name = "O domínio não importa frameworks, banco, LLM nem a infraestrutura compartilhada"
+type = "forbidden"
+source_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+forbidden_modules = [
+    "economia.api",
+    "economia.compartilhado.infraestrutura",
+    "economia.compartilhado.configuracao",
+    "fastapi",
+    "uvicorn",
+    "langgraph",
+    "langfuse",
+    "qdrant_client",
+    "ollama",
+    "sentence_transformers",
+    "torch",
+    "pydantic_settings",
+    "pypdf",
+    "fitz",
+    "pyarrow",
+]
+
+[[tool.importlinter.contracts]]
+name = "O compartilhado não depende dos contextos nem da API"
+type = "forbidden"
+source_modules = ["economia.compartilhado"]
+forbidden_modules = [
+    "economia.api",
+    "economia.worker",
+    "economia.conversa",
+    "economia.leitura_documentos",
+    "economia.pesquisa_evidencias",
+    "economia.planejamento",
+    "economia.precos",
+    "economia.receitas",
+    "economia.verificacao",
+]
+
+[[tool.importlinter.contracts]]
+name = "conversa: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.conversa"]
+forbidden_modules = [
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "leitura_documentos: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.leitura_documentos"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "pesquisa_evidencias: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.pesquisa_evidencias"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "planejamento: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.planejamento"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "precos: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.precos"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.receitas.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "receitas: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.receitas"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.verificacao.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "verificacao: não importa o domínio de outro contexto (usa a aplicacao dele)"
+type = "forbidden"
+source_modules = ["economia.verificacao"]
+forbidden_modules = [
+    "economia.conversa.dominio",
+    "economia.leitura_documentos.dominio",
+    "economia.pesquisa_evidencias.dominio",
+    "economia.planejamento.dominio",
+    "economia.precos.dominio",
+    "economia.receitas.dominio",
+]
+# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
+allow_indirect_imports = true
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"

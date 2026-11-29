@@ -16,9 +16,7 @@ FONTE = FonteEvidencia(
     instituicao="Ministério da Saúde",
     ano=2014,
 )
-DOCUMENTO = DocumentoEvidencia(
-    id="guia-alimentar", fonte=FONTE
-)
+DOCUMENTO = DocumentoEvidencia(id="guia-alimentar", fonte=FONTE)
 
 
 def evidencia(

@@ -1,6 +1,6 @@
 # Configuração do repositório no GitHub
 
-Configurações que só uma pessoa com acesso de **administrador** no repositório consegue aplicar. Elas completam as checagens locais (pre-commit) e do CI (workflow `Convenções`).
+Configurações que só uma pessoa com acesso de **administrador** no repositório consegue aplicar. Elas completam as checagens locais (pre-commit) e do CI (workflows `Convenções` e `CI`).
 
 ## 1. Só merge commit
 
@@ -34,7 +34,7 @@ Em **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
     - Allowed merge methods: **Merge**
   - [x] Require status checks to pass
     - **Branch ligada a uma issue**, **Mensagens de commit** e **Título, issue e spec** (workflow `Convenções`)
-    - Checks de lint e testes, quando o CI da #26 existir
+    - **Lint e contratos de importação**, **Testes e cobertura** e **Build da imagem Docker** (workflow `CI`, [ci.yml](../../.github/workflows/ci.yml))
 
 Os checks só aparecem na lista depois de rodarem uma vez num PR.
 
