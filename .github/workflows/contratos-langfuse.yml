@@ -1,0 +1,74 @@
+name: Contratos dos prompts (Langfuse)
+
+# Testes de contrato dos prompts no Langfuse de verdade (`pytest -m langfuse`, spec 29): conferem
+# que as versões `latest` e `production` de cada prompt têm o que o código espera (#105).
+# Rodam todo dia, à mão e nos PRs que mexem na leitura dos prompts ou nos próprios testes.
+# Usam os secrets LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY e a variável LANGFUSE_BASE_URL.
+# Na execução agendada, uma falha abre uma issue com a label llmops.
+
+on:
+  schedule:
+    - cron: "0 9 * * *" # 06:00 em Brasília
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/contrato/**"
+      - "src/economia/compartilhado/infraestrutura/prompts_langfuse.py"
+      - "src/economia/compartilhado/infraestrutura/avaliadores_langfuse.py"
+      - ".github/workflows/contratos-langfuse.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: contratos-langfuse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contratos:
+    name: Contratos dos prompts no Langfuse
+    runs-on: ubuntu-latest
+    env:
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL || 'https://us.cloud.langfuse.com' }}
+      LANGFUSE_AMBIENTE: avaliacao
+    steps:
+      # sem as chaves, os testes seriam pulados e o check passaria sem conferir nada
+      - name: Conferir as chaves do Langfuse
+        run: |
+          if [ -z "$LANGFUSE_PUBLIC_KEY" ] || [ -z "$LANGFUSE_SECRET_KEY" ]; then
+            echo "::error::Faltam os secrets LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no repositório"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Instalar o Poetry
+        run: pipx install "poetry==2.5.1"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: poetry
+      - name: Instalar as dependências
+        run: poetry install --no-interaction
+      - name: pytest -m langfuse
+        run: poetry run pytest -m langfuse -rs
+
+      - name: Abrir issue se a execução agendada falhar
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titulo="Contratos dos prompts do Langfuse falharam ($(date -u +%d/%m/%Y))"
+          if gh issue list --state open --label llmops --search "Contratos dos prompts do Langfuse falharam in:title" --json number --jq '.[0].number' | grep -q .; then
+            echo "Já existe uma issue aberta para esta falha"
+            exit 0
+          fi
+          {
+            echo "A execução agendada dos testes de contrato dos prompts falhou: $EXECUCAO"
+            echo
+            echo "Uma versão \`latest\` ou \`production\` de algum prompt deixou de ter o que o código espera. Não mova o rótulo \`production\` antes de corrigir. Passo a passo em [docs/semana-3/observabilidade.md](https://github.com/${GH_REPO}/blob/main/docs/semana-3/observabilidade.md)."
+          } > corpo.md
+          gh issue create --title "$titulo" --body-file corpo.md --label llmops

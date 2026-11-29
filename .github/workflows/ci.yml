@@ -1,6 +1,7 @@
 name: CI
 
-# Lint, contratos de importação, testes com cobertura e build da imagem Docker (#26).
+# Lint, contratos de importação, testes com cobertura mínima, frontend e imagem Docker com
+# varredura de vulnerabilidades (#26, #105).
 # Roda em todo PR, sem filtro de caminho: os checks são obrigatórios na proteção da main
 # (docs/processo/configuracao-github.md) e um check que não roda deixa o PR esperando.
 
@@ -20,6 +21,10 @@ concurrency:
 env:
   PYTHON_VERSION: "3.11" # a mesma da imagem (Dockerfile)
   POETRY_VERSION: "2.5.1"
+  NODE_VERSION: "22"
+  # imagem oficial do Trivy fixada pelo digest: a trivy-action teve as tags republicadas em
+  # 20/03/2026, então o CI não depende dela
+  TRIVY_IMAGEM: aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c
 
 jobs:
   lint:
@@ -63,6 +68,7 @@ jobs:
           cache: poetry
       - name: Instalar as dependências
         run: poetry install --no-interaction
+      # abaixo do fail_under do pyproject.toml (89%), o pytest falha
       - name: pytest (unidade e BDD, sem os contratos do Langfuse)
         run: >
           poetry run pytest
@@ -72,8 +78,8 @@ jobs:
         run: |
           [ -f .coverage ] || exit 0
           {
-            echo "## Cobertura"
-            poetry run coverage report --format=markdown --skip-covered
+            echo "## Cobertura (mínimo de 89%)"
+            poetry run coverage report --format=markdown --skip-covered --precision=2 || true
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar o relatório de cobertura
         if: always()
@@ -82,6 +88,27 @@ jobs:
           name: cobertura
           path: coverage.xml
           if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (testes e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar as dependências
+        run: npm ci --no-audit --no-fund
+      - name: Vitest
+        run: npm test
+      # o build roda o tsc --noEmit antes do vite build
+      - name: Tipos e build
+        run: npm run build
 
   imagem:
     name: Build da imagem Docker
@@ -94,6 +121,33 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: economia-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Cache da base do Trivy
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+      # Política (decisão de 29/11/2026): barra o PR só com vulnerabilidade CRÍTICA que já tem
+      # correção; as ALTAS com correção aparecem no resumo, sem barrar.
+      - name: Trivy (vulnerabilidades da imagem)
+        run: |
+          trivy() {
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" \
+              "$TRIVY_IMAGEM" image --quiet --scanners vuln --ignore-unfixed "$@" economia-api:ci
+          }
+          mkdir -p "$HOME/.cache/trivy"
+          trivy --severity CRITICAL,HIGH --format table | tee trivy.txt
+          {
+            echo "## Vulnerabilidades da imagem (CRÍTICAS e ALTAS com correção)"
+            echo '```'
+            cat trivy.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          trivy --severity CRITICAL --skip-db-update --exit-code 1 --format table > /dev/null \
+            || { echo "::error::A imagem tem vulnerabilidade CRÍTICA com correção disponível (veja o resumo)"; exit 1; }
