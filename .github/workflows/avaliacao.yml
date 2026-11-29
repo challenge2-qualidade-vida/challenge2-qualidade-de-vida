@@ -1,0 +1,135 @@
+name: Avaliação
+
+# Avaliação contínua com aprovação (#115): roda o RAG de receitas (perguntas v3) e a verificação
+# (casos v1) no runner self-hosted do servidor da equipe, que tem o Ollama e o Qdrant, e compara
+# com a linha de base de data/avaliacao/aprovacao/ (limites em limites.json).
+#
+# Segurança (o repositório é público): só PRs de branches deste repositório chegam ao runner.
+# Isso só vale com "Require approval for all external contributors" ligado em Settings > Actions,
+# porque um PR de fork pode editar este arquivo. Guia em docs/processo/runner-self-hosted.md.
+#
+# Só roda no servidor com a variável do repositório AVALIACAO_NO_SERVIDOR = true, ligada depois que o
+# runner estiver instalado. Sem ela, o job ficaria na fila esperando um runner que não existe.
+#
+# O check "Avaliação com aprovação" pode ser obrigatório: ele sempre termina. Passa direto
+# quando o PR não mexe em código, dados ou dependências, e falha nos PRs de fork que mexem.
+
+on:
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avaliacao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  origem:
+    name: Origem e arquivos do PR
+    runs-on: ubuntu-latest
+    outputs:
+      interno: ${{ steps.conferir.outputs.interno }}
+      relevante: ${{ steps.conferir.outputs.relevante }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: conferir
+        env:
+          EVENTO: ${{ github.event_name }}
+          REPO_DO_PR: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TOPO: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENTO" != "pull_request" ]; then
+            echo "interno=true" >> "$GITHUB_OUTPUT"
+            echo "relevante=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$REPO_DO_PR" = "$REPO" ] && interno=true || interno=false
+          padrao='^(src/|data/avaliacao/|data/base-conhecimento/|pyproject\.toml$|poetry\.lock$|scripts/avaliar-para-aprovacao\.sh$|\.github/workflows/avaliacao\.yml$)'
+          if git diff --name-only "$BASE...$TOPO" | grep -Eq "$padrao"; then
+            relevante=true
+          else
+            relevante=false
+          fi
+          echo "interno=$interno" >> "$GITHUB_OUTPUT"
+          echo "relevante=$relevante" >> "$GITHUB_OUTPUT"
+          echo "PR interno: $interno | mexe em código, dados ou dependências: $relevante"
+
+  avaliacao:
+    name: Avaliação no servidor (Ollama)
+    needs: origem
+    if: >-
+      vars.AVALIACAO_NO_SERVIDOR == 'true'
+      && needs.origem.outputs.interno == 'true'
+      && needs.origem.outputs.relevante == 'true'
+    runs-on: [self-hosted, linux, ollama]
+    timeout-minutes: 60
+    env:
+      QDRANT_URL: http://localhost:6333
+      OLLAMA_URL: http://localhost:11434
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL || 'https://us.cloud.langfuse.com' }}
+      PR: ${{ github.event.pull_request.number || 'manual' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Poetry no PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Instalar as dependências
+        run: poetry install --no-interaction --only main
+      - name: Rodar a avaliação
+        run: scripts/avaliar-para-aprovacao.sh "$RUNNER_TEMP/avaliacao" "ci-pr$PR-${GITHUB_SHA::7}"
+      - name: Aprovar contra a linha de base
+        run: |
+          codigo=0
+          for conjunto in receitas verificacao; do
+            poetry run python -m economia.compartilhado.aprovacao_da_avaliacao \
+              "$conjunto" "$RUNNER_TEMP/avaliacao/$conjunto.json" | tee -a "$GITHUB_STEP_SUMMARY" || codigo=1
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $codigo
+      - name: Guardar os resultados
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: avaliacao
+          path: ${{ runner.temp }}/avaliacao/
+          if-no-files-found: ignore
+
+  resultado:
+    name: Avaliação com aprovação
+    needs: [origem, avaliacao]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          INTERNO: ${{ needs.origem.outputs.interno }}
+          RELEVANTE: ${{ needs.origem.outputs.relevante }}
+          ORIGEM: ${{ needs.origem.result }}
+          AVALIACAO: ${{ needs.avaliacao.result }}
+          NO_SERVIDOR: ${{ vars.AVALIACAO_NO_SERVIDOR }}
+        run: |
+          if [ "$ORIGEM" != "success" ]; then
+            echo "::error::Não foi possível conferir a origem e os arquivos do PR"; exit 1
+          fi
+          if [ "$RELEVANTE" != "true" ]; then
+            echo "O PR não mexe em código, dados nem dependências: avaliação dispensada"; exit 0
+          fi
+          if [ "$NO_SERVIDOR" != "true" ]; then
+            echo "::warning::O runner do servidor ainda não está ligado (variável AVALIACAO_NO_SERVIDOR): avaliação não rodou"; exit 0
+          fi
+          if [ "$INTERNO" != "true" ]; then
+            echo "::error::PRs de fork não rodam no servidor da equipe. Uma pessoa da equipe precisa trazer as mudanças para uma branch deste repositório."
+            exit 1
+          fi
+          if [ "$AVALIACAO" != "success" ]; then
+            echo "::error::A avaliação reprovou ou não terminou ($AVALIACAO). Veja o resumo do job \"Avaliação no servidor (Ollama)\"."
+            exit 1
+          fi
+          echo "Avaliação aprovada"

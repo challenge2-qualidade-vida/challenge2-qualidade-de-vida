@@ -23,15 +23,16 @@ Se a tarefa for uma funcionalidade e não houver spec, escreva a spec e os cená
 - Fila e worker: Redis + RQ
 - Banco relacional: PostgreSQL, com SQLAlchemy Core (sem ORM) e migrações em SQL com Flyway
 - Banco vetorial: Qdrant (`qdrant-client`)
+- LLM: local, pelo Ollama, atrás do adaptador em `compartilhado/infraestrutura/llm_ollama.py`, também em produção (decisão de 29/11/2026)
 - RAG de receitas, versão 1: embeddings com sentence-transformers (PyTorch do índice só de CPU) ou pelo Ollama, LLM local pelo Ollama, `pypdf` para PDF e `pyarrow` para Parquet
 - LLMOps: Langfuse Cloud
 - Frontend: React + Vite com TypeScript, na pasta `frontend/`
 - Login: e-mail e senha próprios, com JWT
-- Implantação: VM com Docker Compose
+- Implantação: servidor da equipe (um computador local) com Docker Compose, publicado pelo Cloudflare Tunnel, sem Caddy (decisão de 29/11/2026)
 - Testes: pytest e pytest-bdd
 - Lint e formatação: Ruff
 
-O provedor e o modelo do LLM e o modelo de embeddings estão em definição na #13. Não introduza uma biblioteca nova sem registrar a decisão em `docs/decisoes.md`.
+O modelo do LLM em produção sai da comparação da #69 (LLM puro x RAG). Os embeddings da versão 1 usam o `intfloat/multilingual-e5-base`. Não introduza uma biblioteca nova sem registrar a decisão em `docs/decisoes.md`.
 
 ## Decisões
 
@@ -68,10 +69,15 @@ No Claude Code, esse fluxo está na skill [registrar-decisao](.claude/skills/reg
 - **Revisores do PR:** peça revisão a Pedro Lucas (`pedrolucasdourado`) e Paulo Vitor (`gpaulovit`). Se o autor do PR for um deles, peça só ao outro, porque o GitHub não aceita o autor como revisor. Não atribua assignees sem pedido.
 
   ```bash
-  gh pr create --base main --title "tipo(escopo): descrição" --body-file corpo.md \
+  gh pr create --base develop --title "tipo(escopo): descrição" --body-file corpo.md \
     --label "semana-2,llmops,enhancement" --reviewer pedrolucasdourado,gpaulovit
   ```
 - **Merge:** sempre merge commit. Nunca squash nem rebase na `main`. Nunca fazer push direto na `main`.
+- **`main` e `develop` (decisão de 29/11/2026):** os PRs das pessoas vão para a `develop`. A `main` só recebe PR vindo da `develop`, porque **a `main` serve para o deploy**: cada merge nela vai para a produção. Toda vez que alguém pedir para abrir um PR:
+  1. Abra o PR com `--base develop`, nunca direto para a `main`.
+  2. Explique à pessoa, na resposta, por que: a `main` é a branch do deploy, e um PR direto para ela mandaria a mudança para a produção sem passar pela `develop`.
+  3. Se a pessoa pedir um PR direto para a `main` a partir de outra branch que não a `develop`, não abra: explique a regra e ofereça abrir para a `develop`.
+  4. Enquanto a `develop` não existir no GitHub (a regra ainda está a implementar, item F6 de [docs/semana-3/maturidade-llmops.md](docs/semana-3/maturidade-llmops.md)), avise a pessoa disso e abra para a `main` como exceção temporária.
 
 ## O que não fazer
 

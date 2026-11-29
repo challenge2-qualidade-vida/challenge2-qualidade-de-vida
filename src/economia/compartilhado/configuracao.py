@@ -1,6 +1,7 @@
 """Configuração do backend, lida das variáveis de ambiente (e do .env) num único lugar."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -64,6 +65,23 @@ class Configuracao(BaseSettings):
     langfuse_modelo_juiz: str = "gemini-3.6-flash"
     # ambientes cujas perguntas o juiz avalia
     langfuse_ambientes_juiz: list[str] = ["producao", "local"]
+
+    # Redis e processamento assíncrono de documentos
+    redis_url: str = "redis://localhost:6379/0"
+    fila_documentos: str = "documentos"
+
+    # Entrada e armazenamento temporário de arquivos
+    documentos_tamanho_maximo_bytes: int = Field(
+        default=10 * 1024 * 1024,
+        gt=0,
+    )
+    documentos_diretorio_temporario: Path = Path("/tmp/economia/documentos")
+
+    # Estado dos documentos: expiração após conclusão ou falha
+    documentos_ttl_segundos: int = Field(
+        default=86400,
+        gt=0,
+    )
 
     @property
     def langfuse_configurado(self) -> bool:
