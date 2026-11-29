@@ -121,7 +121,9 @@ Sempre **"Create a merge commit"**. Squash e rebase ficam desabilitados no repos
 | **pre-commit** | Roda os hooks a cada commit e push | Computador de cada integrante |
 | **gitleaks** | Impede commit de chaves de API e senhas | pre-commit |
 | **pytest + pytest-bdd** | Testes de unidade e cenários BDD | CI |
-| **pytest-cov** | Cobertura de testes; percentual mínimo a definir na #26 | CI |
+| **import-linter** | Regras de importação entre camadas e contextos, nos contratos do `pyproject.toml` (`[tool.importlinter]`) | CI |
+| **pytest-cov** | Cobertura de testes, mostrada no resumo de cada execução do CI. O percentual mínimo ainda não foi definido (#26) | CI |
+| **Docker** | Build da imagem da API (sem publicar) | CI |
 
 ### Configuração inicial (uma vez por integrante)
 
