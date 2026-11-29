@@ -1,6 +1,6 @@
-"""API HTTP do EconoMIA: a rota de saúde, a pergunta ao Miau-ricio (RAG, #24) e a
-pesquisa de evidências (#75, em `evidencias.py`) e a verificação de alegações (#82, em
-`verificacoes.py`).
+"""API HTTP do EconoMIA: a rota de saúde, a pergunta ao Miau-ricio (RAG, #24), a
+pesquisa de evidências (#75, em `evidencias.py`), a verificação de alegações (#82, em
+`verificacoes.py`) e a entrada de documentos (#92, em `documentos.py`).
 
 Rodar: poetry run uvicorn economia.api.app:app --port 8000
 Documentação interativa: http://localhost:8000/docs
@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from economia.api.documentos import roteador as roteador_de_documentos
 from economia.api.evidencias import roteador as roteador_de_evidencias
 from economia.api.observabilidade import ObservadorDePerguntas
 from economia.api.verificacoes import roteador as roteador_de_verificacoes
@@ -91,10 +92,15 @@ TAMANHO_DO_RESUMO = 280
 
 
 def _resumo(texto: str) -> str:
+    """Normaliza e limita o resumo sem cortar palavras ao meio."""
+
     texto = " ".join(texto.split())
+
     if len(texto) <= TAMANHO_DO_RESUMO:
         return texto
-    return texto[:TAMANHO_DO_RESUMO].rsplit(" ", 1)[0] + "…"
+
+    trecho = texto[:TAMANHO_DO_RESUMO].rsplit(" ", 1)[0]
+    return trecho + "…"
 
 
 def para_a_api(
@@ -105,6 +111,7 @@ def para_a_api(
 
     titulos = {r.trecho.id: r.trecho.titulo for r in resposta.trechos}
     numero_da_fonte = {r.trecho.id: n for n, r in enumerate(resposta.trechos, start=1)}
+
     return RespostaDaPergunta(
         texto=resposta.texto,
         encontrou=resposta.encontrou,
@@ -121,7 +128,10 @@ def para_a_api(
         ],
         ingredientes_disponiveis=list(resposta.ingredientes_disponiveis),
         faltando=[
-            IngredientesQueFaltam(receita=titulos.get(id, id), ingredientes=list(itens))
+            IngredientesQueFaltam(
+                receita=titulos.get(id, id),
+                ingredientes=list(itens),
+            )
             for id, itens in resposta.faltando
         ],
         trechos_recuperados=[
@@ -176,11 +186,16 @@ def obter_observador() -> ObservadorDePerguntas:
 
 app = FastAPI(
     title="EconoMIA",
-    description="API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), a pesquisa de evidências e a verificação de alegações.",
+    description=(
+        "API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), "
+        "a pesquisa de evidências, a verificação de alegações e a entrada de documentos."
+    ),
     version="0.1.0",
 )
+
 app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
+app.include_router(roteador_de_documentos)
 
 
 @app.exception_handler(PromptIndisponivel)
@@ -224,6 +239,7 @@ def perguntar(
     Pergunta sobre preço atual recebe o aviso da RN04.
     """
     inicio = time.perf_counter()
+
     with observador.registrar(
         entrada.pergunta,
         IdentificadorAnonimo.ler(identificador_anonimo),
@@ -235,7 +251,9 @@ def perguntar(
             logger.exception("Falha ao responder a pergunta")
             registro.falhar(erro, time.perf_counter() - inicio)
             raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro
+
         segundos = time.perf_counter() - inicio
         saida = para_a_api(resposta, segundos, getattr(caso, "limiar", None))
         registro.concluir(entrada.pergunta, saida, segundos)
+
     return saida
