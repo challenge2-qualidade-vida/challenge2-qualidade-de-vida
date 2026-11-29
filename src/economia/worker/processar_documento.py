@@ -1,4 +1,3 @@
-
 """Worker RQ responsável pelo ciclo de vida dos documentos enviados."""
 
 import logging
@@ -16,9 +15,7 @@ from economia.leitura_documentos.infraestrutura.repositorio_estado_documento_red
 
 logger = logging.getLogger(__name__)
 
-MENSAGEM_ERRO_GENERICA = (
-    "Não foi possível processar o documento enviado."
-)
+MENSAGEM_ERRO_GENERICA = "Não foi possível processar o documento enviado."
 
 
 class ProcessadorDocumentoIndisponivel(Exception):

@@ -1,4 +1,3 @@
-
 """Testes do adaptador de fila RQ para documentos."""
 
 from unittest.mock import Mock
@@ -20,9 +19,7 @@ def arquivo() -> ArquivoParaProcessamento:
     return {
         "documento_id": "documento-123",
         "pergunta": "Quais produtos aparecem nesta nota?",
-        "caminho_arquivo": __import__("pathlib").Path(
-            "/tmp/documento-123.pdf"
-        ),
+        "caminho_arquivo": __import__("pathlib").Path("/tmp/documento-123.pdf"),
         "tipo": "pdf",
     }
 

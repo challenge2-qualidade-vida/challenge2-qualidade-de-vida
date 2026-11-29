@@ -1,4 +1,3 @@
-
 """Rotas HTTP para recebimento e consulta de documentos (#92)."""
 
 import logging
@@ -191,9 +190,7 @@ def _salvar_temporario(
         try:
             caminho.unlink(missing_ok=True)
         except OSError:
-            logger.exception(
-                "Não foi possível remover o arquivo temporário parcial."
-            )
+            logger.exception("Não foi possível remover o arquivo temporário parcial.")
 
         raise HTTPException(
             status_code=500,
@@ -239,8 +236,7 @@ async def enviar_documento(
             raise HTTPException(
                 status_code=415,
                 detail=(
-                    "Formato de arquivo não suportado. "
-                    "Envie JPG, JPEG, PNG ou PDF."
+                    "Formato de arquivo não suportado. Envie JPG, JPEG, PNG ou PDF."
                 ),
             )
 
@@ -251,8 +247,7 @@ async def enviar_documento(
             raise HTTPException(
                 status_code=415,
                 detail=(
-                    "O tipo MIME informado não é compatível "
-                    "com a extensão do arquivo."
+                    "O tipo MIME informado não é compatível com a extensão do arquivo."
                 ),
             )
 

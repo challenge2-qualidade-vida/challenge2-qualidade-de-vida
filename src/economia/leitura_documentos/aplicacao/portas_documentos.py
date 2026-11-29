@@ -1,4 +1,3 @@
-
 """Contratos da aplicação para entrada e processamento de documentos."""
 
 from pathlib import Path

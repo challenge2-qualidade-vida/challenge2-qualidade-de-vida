@@ -1,4 +1,3 @@
-
 """Adaptador RQ para encaminhamento assíncrono de documentos."""
 
 from collections.abc import Callable

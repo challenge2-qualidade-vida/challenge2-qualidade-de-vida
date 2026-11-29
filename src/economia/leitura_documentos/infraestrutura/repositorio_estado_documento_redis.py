@@ -1,4 +1,3 @@
-
 """Repositório Redis para persistência do estado de documentos."""
 
 import json
@@ -14,9 +13,7 @@ from economia.leitura_documentos.aplicacao.portas_documentos import (
 class RepositorioEstadoDocumentoRedis:
     """Persiste estados de documentos utilizando Redis."""
 
-    STATUS_TERMINAIS: ClassVar[frozenset[str]] = frozenset(
-        {"extraido", "falhou"}
-    )
+    STATUS_TERMINAIS: ClassVar[frozenset[str]] = frozenset({"extraido", "falhou"})
 
     def __init__(
         self,
@@ -77,11 +74,7 @@ class RepositorioEstadoDocumentoRedis:
         conteudo = json.dumps(estado, ensure_ascii=False)
 
         if estado["status"] in self.STATUS_TERMINAIS:
-            ttl = (
-                self._ttl_segundos
-                if ttl_segundos is None
-                else ttl_segundos
-            )
+            ttl = self._ttl_segundos if ttl_segundos is None else ttl_segundos
 
             if ttl <= 0:
                 raise ValueError("O TTL deve ser maior que zero.")

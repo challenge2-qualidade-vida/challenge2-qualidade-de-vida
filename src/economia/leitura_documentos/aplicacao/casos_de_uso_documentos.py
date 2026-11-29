@@ -1,4 +1,3 @@
-
 """Casos de uso para entrada e encaminhamento de documentos."""
 
 import logging

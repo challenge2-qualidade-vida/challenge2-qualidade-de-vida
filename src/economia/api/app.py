@@ -49,24 +49,18 @@ class PerguntaDeConhecimento(BaseModel):
 class FonteDaResposta(BaseModel):
     numero: int = Field(description="Número usado no texto: [1], [2]...")
     titulo: str
-    descricao: str = Field(
-        description="Citação completa, montada pelo código (RN10)"
-    )
+    descricao: str = Field(description="Citação completa, montada pelo código (RN10)")
     url: str | None
     licenca: str | None
     tipo: Literal["receita", "conhecimento"]
 
 
 class TrechoDaBusca(BaseModel):
-    posicao: int = Field(
-        description="Posição na lista enviada ao LLM (1 = primeiro)"
-    )
+    posicao: int = Field(description="Posição na lista enviada ao LLM (1 = primeiro)")
     titulo: str
     tipo: Literal["receita", "conhecimento"]
     origem: str = Field(description="Documento-fonte do trecho")
-    score: float = Field(
-        description="Similaridade de cosseno com a pergunta (0 a 1)"
-    )
+    score: float = Field(description="Similaridade de cosseno com a pergunta (0 a 1)")
     acima_do_limiar: bool
     fonte: int | None = Field(
         description="Número da fonte na resposta, se o trecho foi citado"
@@ -88,9 +82,7 @@ class RespostaDaPergunta(BaseModel):
     trechos_recuperados: list[TrechoDaBusca] = Field(
         description="Evidência da busca: trechos com o score, citados ou não"
     )
-    limiar: float | None = Field(
-        description="Score mínimo para um trecho ser usado"
-    )
+    limiar: float | None = Field(description="Score mínimo para um trecho ser usado")
     segundos: float
 
 

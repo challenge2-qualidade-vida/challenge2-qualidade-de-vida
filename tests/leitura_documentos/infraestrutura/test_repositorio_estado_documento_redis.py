@@ -1,4 +1,3 @@
-
 """Testes do repositório Redis de estado dos documentos."""
 
 import json
@@ -78,9 +77,7 @@ def test_obtem_estado_em_bytes(
     resultado = repositorio.obter("documento-123")
 
     assert resultado == estado_documento
-    cliente_redis.get.assert_called_once_with(
-        "economia:documento:documento-123"
-    )
+    cliente_redis.get.assert_called_once_with("economia:documento:documento-123")
 
 
 def test_retorna_none_quando_documento_nao_existe(
@@ -211,9 +208,7 @@ def test_exclui_estado(
 
     repositorio.excluir("documento-123")
 
-    cliente_redis.delete.assert_called_once_with(
-        "economia:documento:documento-123"
-    )
+    cliente_redis.delete.assert_called_once_with("economia:documento:documento-123")
 
 
 def test_rejeita_ttl_padrao_invalido(

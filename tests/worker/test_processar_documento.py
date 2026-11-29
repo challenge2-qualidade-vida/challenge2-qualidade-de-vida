@@ -1,4 +1,3 @@
-
 """Testes do worker responsável pelo processamento de documentos."""
 
 from pathlib import Path
