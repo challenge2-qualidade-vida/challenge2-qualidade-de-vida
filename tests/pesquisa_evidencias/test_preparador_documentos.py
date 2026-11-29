@@ -157,3 +157,28 @@ def test_rejeita_pdf_sem_texto_extraivel(tmp_path):
             caminho=caminho,
             metadados=criar_metadados(),
         )
+
+
+@pytest.mark.parametrize(
+    ("campos", "mensagem"),
+    [
+        ({"arquivo": " "}, "caminho relativo"),
+        ({"titulo": ""}, "precisa de título"),
+        ({"instituicao": None}, "precisa da instituição"),
+        ({"ano": 0}, "inteiro positivo"),
+        ({"ano": True}, "inteiro positivo"),
+        ({"url": 123}, "URL da fonte"),
+    ],
+)
+def test_rejeita_metadados_invalidos_antes_de_ler_o_pdf(tmp_path, campos, mensagem):
+    caminho = tmp_path / "documento.pdf"
+    criar_pdf(caminho, ["Texto da página."])
+    metadados = criar_metadados() | campos
+
+    preparador = PreparadorDocumentos(
+        leitor_documental=LeitorDocumentalPDF(),
+        contar_tokens=contar_palavras,
+    )
+
+    with pytest.raises(ValueError, match=mensagem):
+        preparador.preparar(caminho=caminho, metadados=metadados)

@@ -122,8 +122,12 @@ Sempre **"Create a merge commit"**. Squash e rebase ficam desabilitados no repos
 | **gitleaks** | Impede commit de chaves de API e senhas | pre-commit |
 | **pytest + pytest-bdd** | Testes de unidade e cenários BDD | CI |
 | **import-linter** | Regras de importação entre camadas e contextos, nos contratos do `pyproject.toml` (`[tool.importlinter]`) | CI |
-| **pytest-cov** | Cobertura de testes, mostrada no resumo de cada execução do CI. O percentual mínimo ainda não foi definido (#26) | CI |
+| **pytest-cov** | Cobertura de testes, mostrada no resumo de cada execução do CI. Abaixo de **89%** (`fail_under` no `pyproject.toml`), o CI falha | CI |
+| **Vitest e tsc** | Testes, tipos e build do frontend | CI |
 | **Docker** | Build da imagem da API (sem publicar) | CI |
+| **Trivy** | Vulnerabilidades da imagem: barra as críticas com correção disponível e lista as altas no resumo | CI |
+| **Testes de contrato** | Prompts do Langfuse nas versões `latest` e `production` (`pytest -m langfuse`). Todo dia, à mão e nos PRs que mexem na leitura dos prompts. Uma falha agendada abre issue | Workflow `Contratos dos prompts (Langfuse)` |
+| **Dependabot** | PRs semanais de atualização (pip, npm, actions, Docker), dispensados da issue no workflow `Convenções` | GitHub |
 
 ### Configuração inicial (uma vez por integrante)
 

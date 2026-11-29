@@ -34,9 +34,18 @@ Em **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
     - Allowed merge methods: **Merge**
   - [x] Require status checks to pass
     - **Branch ligada a uma issue**, **Mensagens de commit** e **Título, issue e spec** (workflow `Convenções`)
-    - **Lint e contratos de importação**, **Testes e cobertura** e **Build da imagem Docker** (workflow `CI`, [ci.yml](../../.github/workflows/ci.yml))
+    - **Lint e contratos de importação**, **Testes e cobertura**, **Frontend (testes e build)** e **Build da imagem Docker** (workflow `CI`, [ci.yml](../../.github/workflows/ci.yml))
+    - O check **Contratos dos prompts no Langfuse** não entra na lista: ele só roda nos PRs que mexem na leitura dos prompts, e um check obrigatório que não roda deixa o PR esperando.
 
 Os checks só aparecem na lista depois de rodarem uma vez num PR.
+
+**Proteção clássica.** Em 29/11/2026, a `main` estava protegida pela regra clássica (**Settings > Branches > Branch protection rules > main > Edit**), sem ruleset. Nesse caso, marque **Require status checks to pass before merging** e **Require branches to be up to date before merging**, procure cada check pelo nome no campo de busca e salve com **Save changes**. Nessa data, a regra pedia 0 aprovações, e não 1 como acima.
+
+Para conferir pelo terminal o que está marcado:
+
+```bash
+gh api repos/challenge2-qualidade-vida/challenge2-qualidade-de-vida/branches/main/protection --jq '{checks: .required_status_checks.contexts, aprovacoes: .required_pull_request_reviews.required_approving_review_count}'
+```
 
 ## 3. Padrão de nome de branch (opcional)
 

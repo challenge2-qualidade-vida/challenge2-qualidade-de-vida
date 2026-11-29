@@ -166,3 +166,38 @@ def test_evidencia_recusa_documento_incompativel(trecho, fonte):
 def test_modelos_sao_imutaveis(fonte):
     with pytest.raises(AttributeError):
         fonte.titulo = "Outro título"
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor", "mensagem"),
+    [
+        ("id", " ", "identificador"),
+        ("arquivo", "", "caminho do arquivo"),
+        ("hash_sha256", " ", "hash do conteúdo"),
+    ],
+)
+def test_documento_recusa_campos_obrigatorios_vazios(fonte, campo, valor, mensagem):
+    dados = {"id": "doc_001", "arquivo": "estudo.pdf", "hash_sha256": "a" * 64}
+    dados[campo] = valor
+
+    with pytest.raises(ValueError, match=mensagem):
+        DocumentoEvidencia(fonte=fonte, **dados)
+
+
+@pytest.mark.parametrize(
+    ("campos", "mensagem"),
+    [
+        ({"id": " "}, "identificador"),
+        ({"documento_id": ""}, "identificar seu documento"),
+        ({"texto": "  "}, "conter texto"),
+        ({"pagina_inicial": 0}, "página inicial"),
+        ({"pagina_final": 0}, "página final precisa"),
+        ({"pagina_inicial": 5, "pagina_final": 4}, "não pode anteceder"),
+    ],
+)
+def test_trecho_recusa_dados_invalidos(campos, mensagem):
+    dados = {"id": "doc_001_p1_t01", "documento_id": "doc_001", "texto": "Texto."}
+    dados.update(campos)
+
+    with pytest.raises(ValueError, match=mensagem):
+        TrechoEvidencia(**dados)

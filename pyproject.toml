@@ -64,6 +64,10 @@ markers = [
     "langfuse: contrato dos prompts no Langfuse de verdade (pulado sem as chaves no .env)",
 ]
 
+[tool.coverage.report]
+# cobertura mínima do CI (decisão de 29/11/2026, #105); o pytest com --cov falha abaixo dela
+fail_under = 89
+
 # Regras de importação do DDD (decisão de 03/11/2026; AGENTS.md, "Arquitetura"). Rodadas no CI.
 [tool.importlinter]
 root_package = "economia"

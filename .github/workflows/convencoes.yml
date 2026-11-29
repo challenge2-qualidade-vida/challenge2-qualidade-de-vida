@@ -9,10 +9,14 @@ permissions:
   issues: read
   pull-requests: read
 
+# Os PRs do Dependabot (.github/dependabot.yml) não têm issue: ficam dispensados da branch
+# ligada a uma issue e do `Closes #N`, mas passam pelas outras conferências.
+
 jobs:
   branch:
     name: Branch ligada a uma issue
     runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     steps:
       - uses: actions/checkout@v4
       - name: Conferir nome da branch e issue
@@ -52,6 +56,7 @@ jobs:
             exit 1
           fi
       - name: Conferir issue vinculada (sem fechar épicos)
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
