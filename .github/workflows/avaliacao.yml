@@ -34,7 +34,7 @@ jobs:
       interno: ${{ steps.conferir.outputs.interno }}
       relevante: ${{ steps.conferir.outputs.relevante }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: conferir
@@ -78,7 +78,7 @@ jobs:
       LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL || 'https://us.cloud.langfuse.com' }}
       PR: ${{ github.event.pull_request.number || 'manual' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Poetry no PATH
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Instalar as dependências
@@ -96,7 +96,7 @@ jobs:
           exit $codigo
       - name: Guardar os resultados
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: avaliacao
           path: ${{ runner.temp }}/avaliacao/
