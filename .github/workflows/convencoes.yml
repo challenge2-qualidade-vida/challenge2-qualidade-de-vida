@@ -9,12 +9,16 @@ permissions:
   issues: read
   pull-requests: read
 
+# Os PRs do Dependabot (.github/dependabot.yml) não têm issue: ficam dispensados da branch
+# ligada a uma issue e do `Closes #N`, mas passam pelas outras conferências.
+
 jobs:
   branch:
     name: Branch ligada a uma issue
     runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Conferir nome da branch e issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -26,7 +30,7 @@ jobs:
     name: Mensagens de commit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Conferir Conventional Commits
@@ -35,11 +39,22 @@ jobs:
           TOPO: ${{ github.event.pull_request.head.sha }}
         run: scripts/verificar-commits.sh "$BASE" "$TOPO"
 
+  origem:
+    name: Branch de origem (main só recebe da develop)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir a branch de origem do PR
+        env:
+          DESTINO: ${{ github.event.pull_request.base.ref }}
+          ORIGEM: ${{ github.event.pull_request.head.ref }}
+        run: scripts/verificar-base-pr.sh "$DESTINO" "$ORIGEM"
+
   pull-request:
     name: Título, issue e spec
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Conferir título no padrão dos commits
@@ -52,6 +67,7 @@ jobs:
             exit 1
           fi
       - name: Conferir issue vinculada (sem fechar épicos)
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
