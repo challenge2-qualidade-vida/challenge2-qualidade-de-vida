@@ -89,7 +89,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | F3 | Deploy a cada merge na `main`, no próprio servidor (sem SSH): build, migrações e `docker compose up` | M | F2, F6 | Mecanismo: runner self-hosted só em `push` na `main` ou script que busca a `main` (decisão) | ⬜ |
 | F4 | Verificação depois do deploy (`/saude` e uma pergunta de teste com tempo limite) e rollback automático para o commit anterior | P | F3 | – | ⬜ |
 | F5 | Ambiente `producao` no GitHub, com aprovação manual antes do deploy | P | F3 | Configuração do repositório (Admin) | ⬜ |
-| F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check no `Convenções`); o `nova-branch.sh` sai da `develop`; atualizar o AGENTS.md e o fluxo de trabalho | M | – | Pessoa Admin (proteção da `develop`) e a justificativa (decisão sem justificativa) | ⬜ |
+| F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check **Branch de origem** no `Convenções`); o `nova-branch.sh` sai da `develop`; o Dependabot passa a abrir PRs para a `develop` (`target-branch`) | M | – | Pessoa Admin (proteção da `develop`) | 🔄 branch `ci/115-avaliacao-continua`: check, `nova-branch.sh` e regra no AGENTS.md; falta criar a `develop`, a proteção e o `target-branch` do Dependabot (29/11/2026) |
 | F7 | Cloudflare Tunnel: túnel nomeado, rotas `/api` e `/` no domínio (DNS já na Cloudflare) e credencial só no `.env` do servidor | P | – | Criar o túnel no painel da Cloudflare (você) | ⬜ |
 | F8 | Espaço em disco do servidor: liberar até uns 40 GB livres e apagar imagens antigas a cada deploy | P | – | Liberar espaço na máquina (você) | ⬜ |
 

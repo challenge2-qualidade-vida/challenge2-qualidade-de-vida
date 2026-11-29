@@ -43,7 +43,7 @@ Os testes são pytest e pytest-bdd (os passos ficam em `tests/bdd/`, os `.featur
 
 ## CI e site
 
-- [.github/workflows/convencoes.yml](.github/workflows/convencoes.yml) barra o PR quando: a branch não segue `tipo/N-descricao` ou a issue está fechada; algum commit não está em Conventional Commits; o título não segue o padrão; o corpo não tem `Closes #N`, ou fecha um épico (épico só com `Refs #N`); ou uma branch `feat/*` altera `src/` sem alterar `specs/`.
+- [.github/workflows/convencoes.yml](.github/workflows/convencoes.yml) barra o PR quando: a branch não segue `tipo/N-descricao` ou a issue está fechada; algum commit não está em Conventional Commits; o título não segue o padrão; o corpo não tem `Closes #N`, ou fecha um épico (épico só com `Refs #N`); ou uma branch `feat/*` altera `src/` sem alterar `specs/`. O check **Branch de origem** barra PR para a `main` que não venha da `develop` (só avisa enquanto a `develop` não existir).
 - O site em `site/` lê o conteúdo direto de `docs/`, sem cópias. Cada `.md` vira uma página e o título vem do primeiro `# Título`. Uma pasta `docs/semana-N/` entra no menu quando ganha um `.md`. O deploy no GitHub Pages roda a cada push na `main` que altere `docs/` ou `site/`.
 
 ## Mapa da arquitetura
