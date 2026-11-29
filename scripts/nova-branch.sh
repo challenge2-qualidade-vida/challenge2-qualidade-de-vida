@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cria uma branch ligada a uma issue existente e aberta, a partir da main atualizada.
+# Cria uma branch ligada a uma issue existente e aberta, a partir da develop atualizada
+# (ou da main, enquanto a develop não existir).
 # Uso: scripts/nova-branch.sh <tipo> <numero-da-issue> <descricao>
 # Ex.: scripts/nova-branch.sh feat 24 endpoint-rag
 set -euo pipefail
@@ -43,6 +44,11 @@ if [ "$estado" != "OPEN" ]; then
 fi
 
 branch="$tipo/$issue-$descricao"
-git fetch origin main
-git switch -c "$branch" origin/main --no-track
-echo "Branch $branch criada a partir de origin/main, ligada à issue #$issue."
+# as branches de trabalho saem da develop (a main é a branch do deploy); sem develop, da main
+base=main
+if git ls-remote --exit-code --heads origin develop >/dev/null 2>&1; then
+  base=develop
+fi
+git fetch origin "$base"
+git switch -c "$branch" "origin/$base" --no-track
+echo "Branch $branch criada a partir de origin/$base, ligada à issue #$issue."
