@@ -1,5 +1,6 @@
-"""API HTTP do EconoMIA: rota de saúde, pergunta ao Miau-ricio (RAG, #24) e
-pesquisa de evidências (#75, em `evidencias.py`).
+"""API HTTP do EconoMIA: a rota de saúde, a pergunta ao Miau-ricio (RAG, #24), a
+pesquisa de evidências (#75, em `evidencias.py`), a verificação de alegações (#82, em
+`verificacoes.py`) e a entrada de documentos (#92, em `documentos.py`).
 
 Rodar: poetry run uvicorn economia.api.app:app --port 8000
 Documentação interativa: http://localhost:8000/docs
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from economia.api.documentos import roteador as roteador_de_documentos
 from economia.api.evidencias import roteador as roteador_de_evidencias
 from economia.api.observabilidade import ObservadorDePerguntas
+from economia.api.verificacoes import roteador as roteador_de_verificacoes
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
 from economia.conversa.dominio.identificadores import (
     IdentificadorAnonimo,
@@ -185,13 +187,14 @@ def obter_observador() -> ObservadorDePerguntas:
 app = FastAPI(
     title="EconoMIA",
     description=(
-        "API do EconoMIA: a pergunta ao Miau-ricio "
-        "(RAG de receitas e alimentação) e a pesquisa de evidências."
+        "API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), "
+        "a pesquisa de evidências, a verificação de alegações e a entrada de documentos."
     ),
     version="0.1.0",
 )
 
 app.include_router(roteador_de_evidencias)
+app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)
 
 
