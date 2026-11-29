@@ -14,13 +14,45 @@ services:
       MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-e5}
       DISPOSITIVO_EMBEDDINGS: cpu
       HF_HOME: /var/cache/huggingface
+      REDIS_URL: redis://redis:6379/0
+      DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
     volumes:
       - cache_modelos:/var/cache/huggingface
+      - documentos_temporarios:/tmp/economia/documentos
     depends_on:
       postgres:
         condition: service_healthy
       qdrant:
         condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
+    volumes:
+      - documentos_temporarios:/tmp/economia/documentos
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_dados:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   postgres:
@@ -54,3 +86,5 @@ volumes:
   postgres_dados:
   qdrant_dados:
   cache_modelos:
+  redis_dados:
+  documentos_temporarios:
