@@ -852,6 +852,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recebe uma pergunta com uma imagem ou um PDF de nota fiscal (rota da
+         * @description Rota da #92. A API valida extensão, MIME, conteúdo e tamanho (até 10 MB), guarda o estado no Redis e encaminha a leitura ao worker. Responde 202 com o status "encaminhado": o resultado sai na consulta GET /documentos/{documento_id}.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["EnvioDeDocumento"];
+                };
+            };
+            responses: {
+                /** @description Documento validado e encaminhado para leitura */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultadoDoDocumento"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documentos/{documento_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulta o estado da leitura de um documento (rota da */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documento_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Estado atual do documento */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultadoDoDocumento"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1218,6 +1301,40 @@ export interface components {
             /** @description Quantas vezes o Validation mandou voltar */
             retornos: number;
             historico: components["schemas"]["PassoDoAgente"][];
+        };
+        EnvioDeDocumento: {
+            pergunta: string;
+            /**
+             * Format: binary
+             * @description Imagem (JPEG ou PNG) ou PDF, até 10 MB
+             */
+            arquivo: string;
+        };
+        /** @enum {string} */
+        StatusDoDocumento: "recebido" | "validado" | "encaminhado" | "processando" | "extraido" | "falhou";
+        ItemDoDocumento: {
+            descricao: string;
+            quantidade: number | null;
+            unidade: string | null;
+            /** @description Centavos */
+            valor_total: number | null;
+            confianca: number;
+            /** @description Confiança abaixo de 0,85: a pessoa confere (RN09). Decidido pela API. */
+            revisar: boolean;
+        };
+        ResultadoDoDocumento: {
+            documento_id: string;
+            /** @description Id da tarefa no RQ; só na resposta do POST */
+            tarefa_id?: string;
+            /** @enum {string} */
+            tipo: "imagem" | "pdf";
+            pergunta: string;
+            status: components["schemas"]["StatusDoDocumento"];
+            /** @description Resposta à pergunta; null até o status extraido */
+            resposta: string | null;
+            itens: components["schemas"]["ItemDoDocumento"][] | null;
+            /** @description Mensagem para a pessoa quando o status é falhou; só na consulta */
+            mensagem_erro?: string | null;
         };
     };
     responses: {

@@ -12,6 +12,7 @@ import opcoes from "./gravacoes/opcoes.json";
 import precos from "./gravacoes/precos.json";
 import proximos from "./gravacoes/proximos.json";
 import regioes from "./gravacoes/regioes.json";
+import { conferirEnvioFalso, consultaFalsa, envioFalso } from "./documentos";
 import { verificacaoFalsa } from "./verificacao";
 
 type Esquemas = components["schemas"];
@@ -152,6 +153,13 @@ export async function responderComDadosFalsos(pedido: Request): Promise<Response
     }
     case "POST /conversas": return json({ id: `conversa-${Date.now()}` }, 201);
     case "GET /notificacoes": return json([] satisfies Esquemas["Notificacao"][]);
+    case "POST /documentos": {
+      const formulario = await pedido.formData();
+      const conferido = conferirEnvioFalso(formulario.get("pergunta"), formulario.get("arquivo"));
+      if (!("tipo" in conferido)) return problema(conferido.status, conferido.title, conferido.detail);
+      await esperar(600);
+      return json(envioFalso(String(formulario.get("pergunta")).trim(), conferido.tipo), 202);
+    }
     case "POST /verificacoes": {
       const { alegacao, perfil }: Esquemas["PedidoDeVerificacao"] = await pedido.json();
       const texto = (alegacao ?? "").trim();
@@ -159,6 +167,12 @@ export async function responderComDadosFalsos(pedido: Request): Promise<Response
       await esperar(900);
       return json(verificacaoFalsa(texto, perfil));
     }
+  }
+  const documento = pedido.method === "GET" ? /^\/documentos\/([^/]+)$/.exec(caminho) : null;
+  if (documento) {
+    await esperar(900);
+    const resultado = consultaFalsa(decodeURIComponent(documento[1]));
+    return resultado ? json(resultado) : problema(404, "Documento não encontrado", "Documento não encontrado ou expirado.");
   }
   if (pedido.method === "POST" && /^\/conversas\/[^/]+\/mensagens$/.test(caminho)) {
     const { texto } = await pedido.json();
