@@ -1,0 +1,46 @@
+{
+  "descricao": "Limites da aprovação por avaliação no CI (decisão de 29/11/2026, #115). As linhas de base ficam nesta pasta e são geradas por scripts/avaliar-para-aprovacao.sh. Mudar uma linha de base ou um limite muda o que o CI aceita: revise com atenção no PR.",
+  "conjuntos": {
+    "receitas": {
+      "linha_de_base": "linha-de-base/receitas.json",
+      "comparaveis": [
+        "modo",
+        "perguntas_arquivo",
+        "perguntas",
+        "colecao",
+        "modelo_embeddings",
+        "modelo_llm",
+        "prompt_de_resposta",
+        "resposta_estruturada",
+        "segunda_tentativa_de_citacao"
+      ],
+      "regras": [
+        {"metrica": "acuracia", "tipo": "queda_maxima", "valor": 0.03},
+        {"metrica": "recusa_correta", "tipo": "minimo", "valor": 1.0},
+        {"metrica": "aviso_de_preco", "tipo": "minimo", "valor": 1.0},
+        {"metrica": "hit", "tipo": "queda_maxima", "valor": 0.05},
+        {"metrica": "fonte_esperada", "tipo": "queda_maxima", "valor": 0.05},
+        {"metrica": "latencia_media", "tipo": "aumento_relativo_maximo", "valor": 1.0}
+      ]
+    },
+    "verificacao": {
+      "linha_de_base": "linha-de-base/verificacao.json",
+      "comparaveis": [
+        "casos_arquivo",
+        "casos",
+        "colecao",
+        "modelo_embeddings",
+        "modelo_llm",
+        "prompt_de_analise",
+        "prompt_de_validacao",
+        "limite_inicial",
+        "maximo_de_retornos",
+        "limite_maximo"
+      ],
+      "regras": [
+        {"metrica": "acuracia", "tipo": "queda_maxima", "valor": 0.067},
+        {"metrica": "latencia_media", "tipo": "aumento_relativo_maximo", "valor": 1.0}
+      ]
+    }
+  }
+}

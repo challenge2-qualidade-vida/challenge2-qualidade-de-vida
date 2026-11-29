@@ -39,6 +39,17 @@ jobs:
           TOPO: ${{ github.event.pull_request.head.sha }}
         run: scripts/verificar-commits.sh "$BASE" "$TOPO"
 
+  origem:
+    name: Branch de origem (main só recebe da develop)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir a branch de origem do PR
+        env:
+          DESTINO: ${{ github.event.pull_request.base.ref }}
+          ORIGEM: ${{ github.event.pull_request.head.ref }}
+        run: scripts/verificar-base-pr.sh "$DESTINO" "$ORIGEM"
+
   pull-request:
     name: Título, issue e spec
     runs-on: ubuntu-latest

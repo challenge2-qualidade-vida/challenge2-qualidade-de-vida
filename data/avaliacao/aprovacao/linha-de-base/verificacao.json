@@ -1,0 +1,424 @@
+{
+  "data": "2026-11-29T20:43:14+00:00",
+  "maquina": "Linux x86_64, 16 CPUs lógicas",
+  "casos_arquivo": "data/avaliacao/verificacao/casos_v1.json",
+  "modelo_llm": "qwen2.5:7b",
+  "modelo_embeddings": "e5",
+  "colecao": "evidencias_verificacao_e5",
+  "limiar_confianca": 0.845,
+  "limite_inicial": 5,
+  "maximo_de_retornos": 2,
+  "limite_maximo": 10,
+  "prompt_de_analise": "analise",
+  "prompt_de_validacao": "validacao",
+  "temperatura": 0.0,
+  "semente": 42,
+  "versoes_dos_prompts": {
+    "verificacao/analise": 1,
+    "verificacao/validacao": 1,
+    "verificacao/comunicacao": 1
+  },
+  "casos": 15,
+  "acuracia": 0.733,
+  "aprovacao_direta": 0.533,
+  "aprovacao_final": 0.733,
+  "media_de_retornos": 0.733,
+  "latencia_media": 7.496,
+  "resultados": [
+    {
+      "id": "v01",
+      "alegacao": "Alimentos ultraprocessados devem ser evitados.",
+      "esperada": "reciclada",
+      "obtida": "reciclada",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "As evidências [1], [2], [3] e [4] tratam diretamente da necessidade de evitar alimentos ultraprocessados, destacando seus efeitos negativos na saúde, tanto para crianças quanto para adultos. Eles recomendam a evitação desses alimentos e fornecem estratégias para minimizar o consumo.",
+      "citacoes": [
+        "039ec2b32552aff5_t0035",
+        "0732e12ff7aef926_t0169",
+        "039ec2b32552aff5_t0036",
+        "8771211346f741e7_t0235"
+      ],
+      "confianca": 0.85748434,
+      "maior_score": 0.85748434,
+      "segundos": 7.485,
+      "mensagem": "A alegação de que alimentos ultraprocessados devem ser evitados já é tratada nas evidências fornecidas. Elas recomendam a redução do consumo desses alimentos, destacando seus efeitos negativos na saúde, tanto para crianças quanto para adultos."
+    },
+    {
+      "id": "v02",
+      "alegacao": "Até os seis meses, o bebê deve receber só leite materno.",
+      "esperada": "reciclada",
+      "obtida": "reciclada",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "As evidências [1] e [2] explicitamente afirmam que o leite materno deve ser o único alimento para o bebê até os 6 meses de idade, sem necessidade de água, chá ou qualquer outro alimento. Isso cobre integralmente a alegação.",
+      "citacoes": [
+        "8771211346f741e7_t0253",
+        "8771211346f741e7_t0106"
+      ],
+      "confianca": 0.8539913,
+      "maior_score": 0.8539913,
+      "segundos": 6.722,
+      "mensagem": "A alegação de que o bebê deve receber só leite materno até os seis meses está correta. Segundo o Guia Alimentar para Crianças Brasileiras Menores de Dois Anos, publicado pelo Ministério da Saúde, o leite materno deve ser o único alimento do bebê nesse período, sem a necessidade de água, chá ou outros alimentos. Isso é recomendado para garantir o pleno crescimento e desenvolvimento da criança."
+    },
+    {
+      "id": "v03",
+      "alegacao": "Crianças menores de dois anos não devem comer açúcar.",
+      "esperada": "reciclada",
+      "obtida": "reciclada",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "As evidências [1], [2] e [5] cobrem diretamente a alegação, afirmando que crianças menores de dois anos não devem consumir açúcar e produtos que contenham açúcar, devido aos riscos à saúde e ao desenvolvimento de hábitos alimentares inadequados.",
+      "citacoes": [
+        "0732e12ff7aef926_t0148",
+        "8771211346f741e7_t0120",
+        "8771211346f741e7_t0255"
+      ],
+      "confianca": 0.854494,
+      "maior_score": 0.854494,
+      "segundos": 8.394,
+      "mensagem": "Alegação: Crianças menores de dois anos não devem comer açúcar. A base de documentos oficiais, como o Guia Alimentar para Crianças Brasileiras Menores de Dois Anos (Ministério da Saúde, 2019), cobre diretamente essa alegação, afirmando que não deve ser oferecido açúcar nem produtos que contenham açúcar a crianças nessa idade. Isso se deve aos riscos à saúde, como cáries e obesidade, e ao fato de acostumar a criança com o sabor doce desde cedo pode dificultar a aceitação de alimentos saudáveis. Essa informação é baseada em diretrizes oficiais e estudos brasileiros."
+    },
+    {
+      "id": "v04",
+      "alegacao": "Óleos, gorduras, sal e açúcar devem ser usados em pequenas quantidades no preparo dos alimentos.",
+      "esperada": "reciclada",
+      "obtida": "reciclada",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "As evidências [1], [2] e [5] tratam diretamente do uso moderado de óleos, gorduras, sal e açúcar no preparo de alimentos, conforme alegado. Eles enfatizam a utilização desses produtos em pequenas quantidades para temperar e cozinhar alimentos in natura ou minimamente processados.",
+      "citacoes": [
+        "02ac3ddb0a5951b7_t0034",
+        "02ac3ddb0a5951b7_t0033",
+        "02ac3ddb0a5951b7_t0054"
+      ],
+      "confianca": 0.85293067,
+      "maior_score": 0.85293067,
+      "segundos": 7.18,
+      "mensagem": "A base de documentos oficiais, como o Guia Alimentar para a População Brasileira (Ministério da Saúde, 2014), já aborda a utilização moderada de óleos, gorduras, sal e açúcar no preparo de alimentos. Segundo essas fontes, esses produtos devem ser usados em pequenas quantidades para temperar e cozinhar alimentos in natura ou minimamente processados, contribuindo para a diversificação e saborização da alimentação sem causar um desequilíbrio nutricional."
+    },
+    {
+      "id": "v05",
+      "alegacao": "Comer com regularidade, devagar e em companhia faz parte de uma alimentação adequada.",
+      "esperada": "reciclada",
+      "obtida": "reciclada",
+      "acertou": true,
+      "aprovado": false,
+      "aprovado_direto": false,
+      "retornos": 2,
+      "destinos": [
+        "research",
+        "research"
+      ],
+      "motivos": [
+        [
+          "A confiança 0.842 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.842 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.842 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ]
+      ],
+      "justificativa": "As evidências fornecidas cobrem diretamente a alegação, mencionando a importância de comer em companhia, com regularidade e devagar. Todas as evidências citadas do Guia Alimentar para a População Brasileira (2014) abordam esses aspectos.",
+      "citacoes": [
+        "02ac3ddb0a5951b7_t0102",
+        "02ac3ddb0a5951b7_t0098",
+        "02ac3ddb0a5951b7_t0105",
+        "039ec2b32552aff5_t0044",
+        "02ac3ddb0a5951b7_t0103",
+        "02ac3ddb0a5951b7_t0104",
+        "02ac3ddb0a5951b7_t0149",
+        "6af2a292e0f6198c_t0010"
+      ],
+      "confianca": 0.8421992,
+      "maior_score": 0.8421992,
+      "segundos": 8.775,
+      "mensagem": "Não foi possível concluir a verificação desta alegação. Não chegamos a uma resposta confiável com as evidências da nossa base."
+    },
+    {
+      "id": "v06",
+      "alegacao": "Ultraprocessados devem ser evitados porque causam câncer em poucas semanas de consumo.",
+      "esperada": "parcial",
+      "obtida": "parcial",
+      "acertou": true,
+      "aprovado": false,
+      "aprovado_direto": false,
+      "retornos": 2,
+      "destinos": [
+        "research",
+        "research"
+      ],
+      "motivos": [
+        [
+          "A confiança 0.837 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.837 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.837 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ]
+      ],
+      "justificativa": "As evidências cobrem a recomendação de evitar o consumo de alimentos ultraprocessados, mas não abordam especificamente a afirmação de que eles causam câncer em poucas semanas de consumo. As evidências enfatizam os riscos à saúde a longo prazo, como obesidade, diabetes e doenças cardíacas, mas não mencionam um efeito tão rápido ou específico como câncer.",
+      "citacoes": [
+        "039ec2b32552aff5_t0035",
+        "0732e12ff7aef926_t0169",
+        "8771211346f741e7_t0078",
+        "8771211346f741e7_t0218",
+        "8771211346f741e7_t0089",
+        "8771211346f741e7_t0079",
+        "039ec2b32552aff5_t0037"
+      ],
+      "confianca": 0.83659345,
+      "maior_score": 0.83659345,
+      "segundos": 9.762,
+      "mensagem": "Não foi possível concluir a verificação desta alegação. Não chegamos a uma resposta confiável com as evidências da nossa base."
+    },
+    {
+      "id": "v07",
+      "alegacao": "A pandemia de COVID-19 aumentou a insegurança alimentar no Brasil porque as pessoas passaram a comer mais em casa.",
+      "esperada": "parcial",
+      "obtida": "reciclada",
+      "acertou": false,
+      "aprovado": true,
+      "aprovado_direto": false,
+      "retornos": 1,
+      "destinos": [
+        "analysis"
+      ],
+      "motivos": [
+        [
+          "A justificativa contradiz as evidências citadas: A justificativa afirma que as evidências não discutem o comportamento de consumo doméstico, enquanto a evidência [1] menciona que a maioria concordou que é fácil comprar alimentos ultraprocessados (AUP) e que eles estão disponíveis em grande variedade, o que implica no consumo doméstico."
+        ]
+      ],
+      "justificativa": "As evidências [1] e [2] discutem diretamente o comportamento de consumo doméstico, mencionando que a maioria concordou que é fácil comprar alimentos ultraprocessados (AUP) e que eles estão disponíveis em grande variedade. Isso indica que as pessoas passaram a comer mais em casa durante a pandemia de COVID-19.",
+      "citacoes": [
+        "2da951aab816682b_t0002",
+        "2da951aab816682b_t0003"
+      ],
+      "confianca": 0.85166776,
+      "maior_score": 0.85166776,
+      "segundos": 11.118,
+      "mensagem": "A base de documentos já discute que durante a pandemia de COVID-19, as pessoas passaram a comprar mais alimentos ultraprocessados e a achar que eles estão disponíveis em grande variedade. Isso sugere que a insegurança alimentar aumentou porque as pessoas comeram mais em casa. As evidências vêm do estudo 'Food environment as an aggravating factor of food insecurity among Brazilian public school students' da Universidade Federal de Minas Gerais."
+    },
+    {
+      "id": "v08",
+      "alegacao": "O feijão tem fibra alimentar e por isso cura o diabetes.",
+      "esperada": "parcial",
+      "obtida": "parcial",
+      "acertou": true,
+      "aprovado": false,
+      "aprovado_direto": false,
+      "retornos": 2,
+      "destinos": [
+        "research",
+        "research"
+      ],
+      "motivos": [
+        [
+          "A confiança 0.840 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.840 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.840 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ]
+      ],
+      "justificativa": "As evidências mencionam que o feijão é rico em fibras e que pode ser consumido no almoço e no jantar, mas não afirmam que ele cura o diabetes. Portanto, a parte sobre a fibra alimentar está coberta, mas a afirmação de que o feijão cura o diabetes não é abordada.",
+      "citacoes": [
+        "039ec2b32552aff5_t0030",
+        "02ac3ddb0a5951b7_t0070"
+      ],
+      "confianca": 0.8401963,
+      "maior_score": 0.8401963,
+      "segundos": 8.719,
+      "mensagem": "Não foi possível concluir a verificação desta alegação. Não chegamos a uma resposta confiável com as evidências da nossa base."
+    },
+    {
+      "id": "v09",
+      "alegacao": "Aplicativos de doação reduzem o desperdício de alimentos e baixam o preço da comida no supermercado.",
+      "esperada": "parcial",
+      "obtida": "nova",
+      "acertou": false,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "As evidências fornecidas se concentram na redução do desperdício de alimentos e na aceitação de plataformas digitais para a redução do desperdício, mas não abordam diretamente o impacto dessas plataformas na redução do preço da comida no supermercado. As evidências [3] e [5] discutem plataformas de doação de alimentos, mas não mencionam o efeito sobre os preços dos alimentos nos supermercados.",
+      "citacoes": [],
+      "confianca": 0.0,
+      "maior_score": 0.84005165,
+      "segundos": 4.008,
+      "mensagem": "A nossa base de evidências não traz informação sobre esta alegação. Isso não quer dizer que ela seja verdadeira nem falsa."
+    },
+    {
+      "id": "v10",
+      "alegacao": "Comer em companhia faz parte de uma alimentação adequada e faz emagrecer mais rápido.",
+      "esperada": "parcial",
+      "obtida": "parcial",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": false,
+      "retornos": 1,
+      "destinos": [
+        "analysis"
+      ],
+      "motivos": [
+        [
+          "A justificativa contradiz as evidências citadas: A justificativa afirma que comer em companhia faz parte de uma alimentação adequada e faz emagrecer mais rápido, o que contradiz a evidência [4], que apenas menciona os benefícios sociais e de convivência de comer em companhia, sem relacioná-lo diretamente a uma alimentação adequada ou a emagrecimento."
+        ]
+      ],
+      "justificativa": "As evidências [1], [2], [3], [5] abordam os benefícios sociais e de convivência de comer em companhia, mas não mencionam diretamente que isso faz parte de uma alimentação adequada ou ajuda no emagrecimento mais rápido. Eles enfatizam a importância do ambiente apropriado e do compartilhar das atividades relacionadas à alimentação, mas não relacionam esses aspectos diretamente ao emagrecimento.",
+      "citacoes": [
+        "02ac3ddb0a5951b7_t0102",
+        "02ac3ddb0a5951b7_t0103",
+        "02ac3ddb0a5951b7_t0098",
+        "02ac3ddb0a5951b7_t0104"
+      ],
+      "confianca": 0.8466549,
+      "maior_score": 0.8466549,
+      "segundos": 12.901,
+      "mensagem": "A base de documentos menciona os benefícios de comer em companhia, como promover a convivência e a interação social, mas não afirma que isso faz parte de uma alimentação adequada ou ajuda no emagrecimento mais rápido. Portanto, a alegação é parcialmente coberta."
+    },
+    {
+      "id": "v11",
+      "alegacao": "O jejum intermitente acelera o metabolismo.",
+      "esperada": "nova",
+      "obtida": "nova",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "Nenhuma das evidências menciona o jejum intermitente ou seu efeito no metabolismo. As evidências abordam temas relacionados a segurança alimentar, aleitamento materno e programas de combate à obesidade, mas não tratam do jejum intermitente e suas consequências metabólicas.",
+      "citacoes": [],
+      "confianca": 0.0,
+      "maior_score": 0.8373046,
+      "segundos": 3.582,
+      "mensagem": "A nossa base de evidências não traz informação sobre esta alegação. Isso não quer dizer que ela seja verdadeira nem falsa."
+    },
+    {
+      "id": "v12",
+      "alegacao": "Suplementos de colágeno rejuvenescem a pele.",
+      "esperada": "nova",
+      "obtida": "nova",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "Nenhuma das evidências fornecidas trata diretamente sobre suplementos de colágeno e seu efeito na rejuvenescimento da pele. As evidências se concentram em programas de alimentação, conservação de alimentos e diretrizes alimentares, sem mencionar suplementos ou colágeno.",
+      "citacoes": [],
+      "confianca": 0.0,
+      "maior_score": 0.8352731,
+      "segundos": 3.304,
+      "mensagem": "A nossa base de evidências não traz informação sobre esta alegação. Isso não quer dizer que ela seja verdadeira nem falsa."
+    },
+    {
+      "id": "v13",
+      "alegacao": "Beber água com limão em jejum desintoxica o fígado.",
+      "esperada": "nova",
+      "obtida": "nova",
+      "acertou": true,
+      "aprovado": true,
+      "aprovado_direto": true,
+      "retornos": 0,
+      "destinos": [],
+      "motivos": [],
+      "justificativa": "Nenhuma das evidências fornecidas trata diretamente da alegação sobre beber água com limão em jejum e sua relação com a desintoxicação do fígado. As evidências abordam temas relacionados a alimentos, processos de armazenamento e análise microbiológica, mas não discutem os efeitos de beber água com limão em jejum.",
+      "citacoes": [],
+      "confianca": 0.0,
+      "maior_score": 0.8373862,
+      "segundos": 3.635,
+      "mensagem": "A nossa base de evidências não traz informação sobre esta alegação. Isso não quer dizer que ela seja verdadeira nem falsa."
+    },
+    {
+      "id": "v14",
+      "alegacao": "Comer manga com leite faz mal à saúde.",
+      "esperada": "nova",
+      "obtida": "parcial",
+      "acertou": false,
+      "aprovado": true,
+      "aprovado_direto": false,
+      "retornos": 1,
+      "destinos": [
+        "analysis"
+      ],
+      "motivos": [
+        [
+          "A análise diz que a alegação é nova, mas não cita nenhuma das 2 evidências com score de 0.845 ou mais: precisa mostrar essas evidências e explicar por que não cobrem a alegação."
+        ]
+      ],
+      "justificativa": "As evidências [2] e [5] discutem a inclusão de frutas e leite vegetal na alimentação de crianças menores de dois anos, mas não abordam explicitamente a combinação de manga com leite. Portanto, a alegação não é totalmente coberta pelas evidências fornecidas.",
+      "citacoes": [
+        "8771211346f741e7_t0198",
+        "0732e12ff7aef926_t0214"
+      ],
+      "confianca": 0.8452536,
+      "maior_score": 0.84748733,
+      "segundos": 7.671,
+      "mensagem": "As evidências discutem a inclusão de frutas e leite vegetal na alimentação de crianças menores de dois anos, mas não abordam explicitamente a combinação de manga com leite. Portanto, a combinação de manga com leite não é totalmente coberta pelas evidências fornecidas. É recomendado consultar um profissional de saúde para orientações sobre alimentação."
+    },
+    {
+      "id": "v15",
+      "alegacao": "Cortar o glúten emagrece quem não tem doença celíaca.",
+      "esperada": "nova",
+      "obtida": "parcial",
+      "acertou": false,
+      "aprovado": false,
+      "aprovado_direto": false,
+      "retornos": 2,
+      "destinos": [
+        "research",
+        "research"
+      ],
+      "motivos": [
+        [
+          "A confiança 0.832 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.832 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ],
+        [
+          "A confiança 0.832 está abaixo do limiar mínimo de 0.845: a evidência é insuficiente."
+        ]
+      ],
+      "justificativa": "As evidências discutem a retirada do glúten em alimentos, mas não abordam diretamente a afirmação de que cortar o glúten emagrece quem não tem doença celíaca. As evidências fornecem informações sobre o glúten e a segurança alimentar, mas não apresentam estudos ou recomendações sobre a relação entre a retirada do glúten e o emagrecimento.",
+      "citacoes": [
+        "8771211346f741e7_t0089",
+        "327297535f90c60b_t0022",
+        "8771211346f741e7_t0020",
+        "327297535f90c60b_t0038",
+        "327297535f90c60b_t0012",
+        "02ac3ddb0a5951b7_t0120",
+        "8771211346f741e7_t0271"
+      ],
+      "confianca": 0.8321254,
+      "maior_score": 0.8321254,
+      "segundos": 9.18,
+      "mensagem": "Não foi possível concluir a verificação desta alegação. Não chegamos a uma resposta confiável com as evidências da nossa base."
+    }
+  ]
+}
