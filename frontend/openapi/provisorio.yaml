@@ -312,19 +312,32 @@ paths:
 
   /documentos:
     post:
-      summary: Recebe uma pergunta com uma imagem ou um PDF de nota fiscal (rota da #92, proposta na #95; flag "documentos")
+      summary: Recebe uma pergunta com uma imagem ou um PDF de nota fiscal (rota da #92; flag "documentos")
       description: >
-        Proposta da #95, a alinhar com a #92. A API valida extensão, MIME, conteúdo e tamanho
-        (até 10 MB), encaminha ao extrator de imagem ou de PDF e só informa a extração concluída
-        quando tiver o resultado.
+        Rota da #92. A API valida extensão, MIME, conteúdo e tamanho (até 10 MB), guarda o estado
+        no Redis e encaminha a leitura ao worker. Responde 202 com o status "encaminhado": o
+        resultado sai na consulta GET /documentos/{documento_id}.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/EnvioDeDocumento" }
       responses:
+        "202":
+          description: Documento validado e encaminhado para leitura
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /documentos/{documento_id}:
+    get:
+      summary: Consulta o estado da leitura de um documento (rota da #92)
+      parameters:
+        - { name: documento_id, in: path, required: true, schema: { type: string } }
+      responses:
         "200":
-          description: Documento recebido, com a etapa alcançada
+          description: Estado atual do documento
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
@@ -802,32 +815,35 @@ components:
       required: [pergunta, arquivo]
       properties:
         pergunta: { type: string, minLength: 1 }
-        arquivo: { type: string, format: binary, description: "Imagem (JPEG, PNG ou WebP) ou PDF, até 10 MB" }
+        arquivo: { type: string, format: binary, description: "Imagem (JPEG ou PNG) ou PDF, até 10 MB" }
 
-    EtapaDoDocumento:
+    StatusDoDocumento:
       type: string
-      enum: [recebido, validado, encaminhado, extraido]
+      enum: [recebido, validado, encaminhado, processando, extraido, falhou]
 
     ItemDoDocumento:
       type: object
       required: [descricao, quantidade, unidade, valor_total, confianca, revisar]
       properties:
         descricao: { type: string }
-        quantidade: { type: number }
-        unidade: { type: string }
-        valor_total: { type: integer, description: Centavos }
+        quantidade: { type: [number, "null"] }
+        unidade: { type: [string, "null"] }
+        valor_total: { type: [integer, "null"], description: Centavos }
         confianca: { type: number, minimum: 0, maximum: 1 }
         revisar: { type: boolean, description: "Confiança abaixo de 0,85: a pessoa confere (RN09). Decidido pela API." }
 
     ResultadoDoDocumento:
       type: object
-      required: [documento_id, tipo, etapa, resposta, itens]
+      required: [documento_id, tipo, pergunta, status, resposta, itens]
       properties:
         documento_id: { type: string }
+        tarefa_id: { type: string, description: "Id da tarefa no RQ; só na resposta do POST" }
         tipo: { type: string, enum: [imagem, pdf] }
-        etapa: { $ref: "#/components/schemas/EtapaDoDocumento" }
-        resposta: { type: [string, "null"], description: "Resposta à pergunta; null até a etapa extraido" }
+        pergunta: { type: string }
+        status: { $ref: "#/components/schemas/StatusDoDocumento" }
+        resposta: { type: [string, "null"], description: "Resposta à pergunta; null até o status extraido" }
         itens:
           oneOf:
             - { type: array, items: { $ref: "#/components/schemas/ItemDoDocumento" } }
             - { type: "null" }
+        mensagem_erro: { type: [string, "null"], description: "Mensagem para a pessoa quando o status é falhou; só na consulta" }
