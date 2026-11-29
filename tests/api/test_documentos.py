@@ -1,4 +1,3 @@
-
 """Testes HTTP para recebimento e consulta de documentos (#92)."""
 
 from pathlib import Path
@@ -37,7 +36,9 @@ class RepositorioFake:
     def obter(self, documento_id: str) -> dict[str, object] | None:
         return self.estado
 
-    def salvar(self, estado: dict[str, object], ttl_segundos: int | None = None) -> None:
+    def salvar(
+        self, estado: dict[str, object], ttl_segundos: int | None = None
+    ) -> None:
         self.estado = estado
 
     def atualizar(
@@ -63,7 +64,7 @@ def ambiente_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     configuracao = SimpleNamespace(
         documentos_tamanho_maximo_bytes=10 * 1024 * 1024,
         documentos_diretorio_temporario=tmp_path,
-)
+    )
 
     monkeypatch.setattr(
         "economia.api.documentos.obter_configuracao",
@@ -71,9 +72,7 @@ def ambiente_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     )
 
     app.dependency_overrides[obter_caso_encaminhar_documento] = lambda: caso
-    app.dependency_overrides[obter_repositorio_documentos] = (
-        lambda: repositorio
-    )
+    app.dependency_overrides[obter_repositorio_documentos] = lambda: repositorio
 
     with TestClient(app) as cliente:
         yield cliente, caso, repositorio, tmp_path
@@ -116,9 +115,7 @@ def test_envia_pdf_valido_e_encaminha_para_fila(ambiente_api) -> None:
     arquivo_encaminhado = caso.arquivos[0]
     caminho = arquivo_encaminhado["caminho_arquivo"]
 
-    assert arquivo_encaminhado["pergunta"] == (
-        "Quais produtos aparecem na nota?"
-    )
+    assert arquivo_encaminhado["pergunta"] == ("Quais produtos aparecem na nota?")
     assert arquivo_encaminhado["tipo"] == "pdf"
     assert isinstance(caminho, Path)
     assert caminho.is_file()
@@ -251,9 +248,7 @@ def test_rejeita_arquivo_vazio(ambiente_api) -> None:
 def test_rejeita_arquivo_acima_do_limite(ambiente_api) -> None:
     cliente, _, _, _ = ambiente_api
 
-    conteudo = b"%PDF-1.4\n" + (
-        b"x" * (10 * 1024 * 1024)
-    )
+    conteudo = b"%PDF-1.4\n" + (b"x" * (10 * 1024 * 1024))
 
     resposta = cliente.post(
         "/api/v1/documentos",
@@ -296,6 +291,7 @@ def test_consulta_documento_inexistente(ambiente_api) -> None:
     resposta = cliente.get("/api/v1/documentos/doc-inexistente")
 
     assert resposta.status_code == 404
+
 
 def test_fecha_upload_quando_extensao_e_invalida(
     ambiente_api,
@@ -404,3 +400,24 @@ def test_utiliza_nome_da_fila_definido_na_configuracao(
 
     assert fila_criada["nome"] == nome_fila
     assert fila_criada["connection"] is cliente_redis
+
+
+def test_salvar_temporario_aceita_o_diretorio_da_configuracao_padrao(
+    tmp_path, monkeypatch
+):
+    """O diretório vem da configuração como Path e o arquivo é salvo nele."""
+    from economia.api.documentos import _salvar_temporario
+    from economia.compartilhado.configuracao import Configuracao
+
+    monkeypatch.setenv("DOCUMENTOS_DIRETORIO_TEMPORARIO", str(tmp_path / "docs"))
+    configuracao = Configuracao(_env_file=None)
+
+    caminho = _salvar_temporario(
+        conteudo=b"conteudo",
+        diretorio=configuracao.documentos_diretorio_temporario,
+        extensao=".png",
+        documento_id="abc",
+    )
+
+    assert caminho == tmp_path / "docs" / "abc.png"
+    assert caminho.read_bytes() == b"conteudo"

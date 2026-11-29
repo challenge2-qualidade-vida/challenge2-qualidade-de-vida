@@ -1,7 +1,7 @@
-
 """Configuração do backend, lida das variáveis de ambiente (e do .env) num único lugar."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -75,7 +75,7 @@ class Configuracao(BaseSettings):
         default=10 * 1024 * 1024,
         gt=0,
     )
-    documentos_diretorio_temporario: str = "/tmp/economia/documentos"
+    documentos_diretorio_temporario: Path = Path("/tmp/economia/documentos")
 
     # Estado dos documentos: expiração após conclusão ou falha
     documentos_ttl_segundos: int = Field(

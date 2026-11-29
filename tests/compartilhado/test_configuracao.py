@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -126,7 +128,9 @@ def test_configuracao_padrao_documentos():
     assert configuracao.redis_url == "redis://localhost:6379/0"
     assert configuracao.fila_documentos == "documentos"
     assert configuracao.documentos_tamanho_maximo_bytes == 10 * 1024 * 1024
-    assert configuracao.documentos_diretorio_temporario == "/tmp/economia/documentos"
+    assert configuracao.documentos_diretorio_temporario == Path(
+        "/tmp/economia/documentos"
+    )
     assert configuracao.documentos_ttl_segundos == 86400
 
 
@@ -142,7 +146,7 @@ def test_configuracao_documentos_por_variaveis_de_ambiente(monkeypatch):
     assert configuracao.redis_url == "redis://redis:6379/0"
     assert configuracao.fila_documentos == "fila_teste"
     assert configuracao.documentos_tamanho_maximo_bytes == 5242880
-    assert configuracao.documentos_diretorio_temporario == "/tmp/documentos_teste"
+    assert configuracao.documentos_diretorio_temporario == Path("/tmp/documentos_teste")
     assert configuracao.documentos_ttl_segundos == 3600
 
 
