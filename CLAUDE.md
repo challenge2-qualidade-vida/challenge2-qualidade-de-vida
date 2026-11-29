@@ -8,7 +8,7 @@ As regras do projeto (idioma, arquitetura, dinheiro, Git, PRs, decisões) estão
 
 ## Estado atual do repositório
 
-O backend ainda não existe: `src/` e `tests/` só têm `.gitkeep`, e não há `pyproject.toml`, `docker-compose.yml`, `prompts/`, `migracoes/` nem `frontend/`. A estrutura prevista está em [docs/arquitetura/visao-geral.md](docs/arquitetura/visao-geral.md) (seção 5) e será criada na #36. Hoje o repositório tem documentação, specs, o site e os scripts de convenção. Não invente comandos de Poetry, pytest ou Docker antes de esses arquivos existirem; confira o que já está no repositório.
+O backend existe em parte. Têm código: `receitas` (RAG do Miau-ricio, avaliação e CLI), `verificacao` (fluxo Research → Analysis → Validation → Communication com LangGraph, avaliação e CLI), `pesquisa_evidencias` (indexação e busca das evidências científicas; contexto que ainda não está no modelo de domínio), `leitura_documentos` (pipeline de ingestão), `compartilhado` (configuração, mascaramento, adaptador do Ollama, embeddings e integração com o Langfuse) e `api` (FastAPI). `planejamento`, `precos` e `worker` só têm `__init__.py`, e `conversa` só tem os identificadores. Já existem `pyproject.toml` (Poetry), `Dockerfile`, `docker-compose.yml` (api, postgres, qdrant; a API usa o Ollama da máquina hospedeira por `host.docker.internal`), `frontend/` e os testes em `tests/`. Ainda não existem `migracoes/`, o Redis nem o worker RQ. Não há pasta `prompts/`: os prompts ficam só no Langfuse. A estrutura prevista está em [docs/arquitetura/visao-geral.md](docs/arquitetura/visao-geral.md) (seção 5). Confira o que está no repositório antes de citar um arquivo ou comando.
 
 ## Comandos
 
@@ -28,9 +28,18 @@ scripts/verificar-issues-pr.sh "<corpo do PR>"
 # Site de documentação (Astro + Starlight, Node 22+)
 cd site && npm install && npm run dev    # http://localhost:4321/challenge2-qualidade-de-vida/
 cd site && npm run build
+
+# Backend (Python 3.11+, Poetry)
+poetry install
+poetry run pytest                      # unidade e BDD; nunca fala com o Langfuse do .env
+poetry run pytest -m langfuse          # contrato dos prompts no Langfuse (precisa das chaves)
+poetry run ruff check . && poetry run ruff format --check .
+poetry run python -m economia.receitas.cli --help      # indexar, perguntar, comparar, avaliar-respostas...
+poetry run python -m economia.verificacao.cli --help   # fluxo de verificação e avaliação
+docker compose up --build              # api, postgres e qdrant
 ```
 
-Quando o backend existir, os testes serão pytest e pytest-bdd (os passos ficam em `tests/bdd/`, os `.feature` em `specs/`), o lint será Ruff e o CI também rodará o import-linter.
+Os testes são pytest e pytest-bdd (os passos ficam em `tests/bdd/`, os `.feature` em `specs/`). O LLM roda localmente pelo Ollama (`OLLAMA_URL`, `OLLAMA_MODELO`). O workflow `CI` roda lint, contratos do import-linter, testes com cobertura e build da imagem (#26). Ele também confere a cobertura mínima de 89%, o frontend e o Trivy (#105), e o Dependabot e os contratos diários do Langfuse completam o CI. O workflow `Avaliação` (#115) compara o RAG e a verificação com a linha de base de `data/avaliacao/aprovacao/`, no runner self-hosted do servidor ([guia](docs/processo/runner-self-hosted.md)).
 
 ## CI e site
 
@@ -47,7 +56,7 @@ Para os detalhes, leia [visao-geral.md](docs/arquitetura/visao-geral.md), [fluxo
 - **A Mia (verificação) confere os dados estruturados antes de o texto ser redigido.** Nada que não passou por ela chega à tela.
 - **Conversa:** `POST` com resposta em SSE (o frontend lê com `fetch`): primeiro o texto, no fim os blocos estruturados. A memória fica no Redis, com validade de 24 h.
 - **API:** REST em `/api/v1`. Os erros seguem Problem Details (RFC 9457). O cliente TypeScript do frontend é gerado a partir do OpenAPI.
-- **LLM:** atrás de um adaptador em `infraestrutura`. Os prompts ficam em `prompts/<agente>/`, com a versão no nome do arquivo. Toda chamada é registrada no Langfuse Cloud sem dados pessoais nem sensíveis (RN30: mascarar antes de enviar).
+- **LLM:** local, pelo Ollama, atrás de um adaptador em `compartilhado/infraestrutura/llm_ollama.py`. Os prompts ficam só no prompt management do Langfuse, como `<agente>/<nome>`, lidos pelo rótulo `production` (`compartilhado/infraestrutura/prompts_langfuse.py`). Toda chamada é registrada no Langfuse Cloud sem dados pessoais nem sensíveis (RN30: mascarar antes de enviar).
 - **Banco:** PostgreSQL com migrações Flyway em `migracoes/V<n>__descricao.sql`. O payload do Qdrant é sincronizado com o catálogo de alimentos do PostgreSQL.
 
 As regras de negócio vão de RN01 a RN30, no modelo de domínio. Algumas estão "a definir" ou bloqueadas, como o Cifrão, que espera a definição das fontes de salvaguarda. Confira o status antes de implementar.
@@ -55,4 +64,5 @@ As regras de negócio vão de RN01 a RN30, no modelo de domínio. Algumas estão
 ## Específico do Claude Code
 
 - Para registrar decisões, use a skill `registrar-decisao`.
+- Em qualquer tarefa de LLMOps (CI/CD, avaliação, dados e índice, prompts, pipeline, deploy, monitoramento), use a skill `atualizar-maturidade-llmops` para marcar o que foi feito na tabela de [docs/semana-3/maturidade-llmops.md](docs/semana-3/maturidade-llmops.md), na mesma branch e no mesmo PR da entrega.
 - Para commits e PRs, vale a regra de coautoria do AGENTS.md: não adicionar `Co-Authored-By` nem "Generated with Claude Code", mesmo que o padrão da ferramenta adicione.

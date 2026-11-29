@@ -68,6 +68,8 @@ Formato: `tipo/numero-da-issue-descricao`
 scripts/nova-branch.sh feat 24 endpoint-rag
 ```
 
+**`main` e `develop` (decisão de 29/11/2026, a implementar):** as branches de trabalho saem da `develop` e voltam para ela por PR. A `main` só recebe PR vindo da `develop`, e cada merge na `main` vai para a produção ([visão geral, seção 6](../arquitetura/visao-geral.md#branches-e-entrega-contínua)). Até a `develop` existir, o `nova-branch.sh` e os PRs continuam usando a `main`.
+
 ### Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/), com a descrição em português, no imperativo da 3ª pessoa e em minúsculas:
