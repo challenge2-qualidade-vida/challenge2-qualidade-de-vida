@@ -24,6 +24,7 @@ Funcionalidade: Envio de imagens e PDFs no frontend
     Dado uma resposta com um item marcado para revisão
     Quando a tela mostra os itens extraídos
     Então o item aparece destacado com "conferir"
+    E o motivo aparece em linguagem simples
 
   Cenário: Estado do processamento
     Dado uma resposta com o status "encaminhado"
@@ -39,7 +40,7 @@ Funcionalidade: Envio de imagens e PDFs no frontend
     E a tela não diz que a extração foi concluída
 
   Cenário: Leitura que demora
-    Dado que a consulta devolve o status "processando" em todas as tentativas
+    Dado que a consulta devolve o status "processando" nas 80 tentativas
     Quando acabam as tentativas
     Então a tela para de consultar
     E aparece o aviso de que a leitura está demorando
@@ -73,3 +74,31 @@ Funcionalidade: Envio de imagens e PDFs no frontend
     Dado o site sem a flag "documentos"
     Quando eu abro o site
     Então a aba Documento não aparece
+
+  Cenário: Revisar um item lido errado
+    Dado uma resposta com o item "CENDURA KG" para conferir
+    Quando eu corrijo a descrição para "CENOURA KG" e envio a revisão
+    Então a API recebe a ação "corrigir" para esse item
+    E vejo a nova resposta e a nota sem pendências
+
+  Cenário: Nota de farmácia com alimento
+    Dado uma nota de farmácia com o alimento "CHOC PRESTIGIO 33G"
+    E a resposta pergunta se o alimento pode ser usado na receita
+    Quando eu respondo "Sim, usar na receita"
+    Então a API recebe a ação "confirmar" para o chocolate
+    E vejo a receita
+
+  Cenário: Foto ilegível
+    Dado que a consulta devolve o status "foto_ilegivel"
+    Quando a tela mostra o resultado
+    Então aparece o pedido de outra foto
+    E a tela não mostra itens
+
+  Cenário: Gasto do mês
+    Dado uma nota de mercado sem pendências com gasto de R$ 36,06 e acumulado de R$ 72,12 em novembro de 2026
+    Quando a tela mostra o resultado
+    Então vejo "Gasto com mercado em novembro de 2026: R$ 72,12"
+
+  Cenário: Identificador anônimo no envio
+    Quando eu envio o documento
+    Então o envio leva o identificador anônimo no cabeçalho "X-Identificador-Anonimo"
