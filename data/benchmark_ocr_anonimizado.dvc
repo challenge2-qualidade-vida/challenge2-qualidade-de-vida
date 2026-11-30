@@ -1,0 +1,6 @@
+outs:
+- md5: c1de8901656e4498c1d3c03c2de85704.dir
+  size: 14679883
+  nfiles: 64
+  hash: md5
+  path: benchmark_ocr_anonimizado
