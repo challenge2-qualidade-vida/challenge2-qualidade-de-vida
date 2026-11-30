@@ -25,6 +25,8 @@ Se a tarefa for uma funcionalidade e não houver spec, escreva a spec e os cená
 - Banco vetorial: Qdrant (`qdrant-client`)
 - LLM: local, pelo Ollama, atrás do adaptador em `compartilhado/infraestrutura/llm_ollama.py`, também em produção (decisão de 29/11/2026)
 - RAG de receitas, versão 1: embeddings com sentence-transformers (PyTorch do índice só de CPU) ou pelo Ollama, LLM local pelo Ollama, `pypdf` para PDF e `pyarrow` para Parquet
+- OCR das fotos de notas: docTR (`python-doctr`) como principal e RapidOCR (`rapidocr` com `onnxruntime`) como fallback, na CPU (decisões de 29/11/2026)
+- Versionamento do conjunto do benchmark de OCR (fotos anonimizadas): DVC com remoto no DagsHub (decisão de 29/11/2026)
 - LLMOps: Langfuse Cloud
 - Frontend: React + Vite com TypeScript, na pasta `frontend/`
 - Login: e-mail e senha próprios, com JWT

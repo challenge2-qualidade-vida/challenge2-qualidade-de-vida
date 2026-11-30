@@ -83,6 +83,18 @@ class Configuracao(BaseSettings):
         gt=0,
     )
 
+    # Leitura das fotos de notas (spec 93). Calibrados no benchmark de OCR de 29/11/2026:
+    # abaixo do limite, a palavra vai para a confirmação da pessoa (RN09); com a confiança
+    # média da página abaixo do limite da página, a foto é tratada como ilegível.
+    limiar_confianca_leitura: float = Field(default=0.90, ge=0.0, le=1.0)
+    limiar_confianca_pagina: float = Field(default=0.75, ge=0.0, le=1.0)
+    # prompt do Recibaldo que monta os itens quando as regras não fecham a soma com o total
+    prompt_estruturacao_itens: str = "estruturar_itens"
+
+    # PostgreSQL (gasto do mês, RN33). Migrações em migracoes/ com o Flyway. A senha vem só
+    # da variável DATABASE_URL (no compose, montada a partir de POSTGRES_PASSWORD)
+    database_url: str = "postgresql+psycopg://economia@localhost:5432/economia"
+
     @property
     def langfuse_configurado(self) -> bool:
         return bool(self.langfuse_public_key and self.langfuse_secret_key)

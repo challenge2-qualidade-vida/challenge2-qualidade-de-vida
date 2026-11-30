@@ -13,7 +13,9 @@ from economia.leitura_documentos.aplicacao.portas_documentos import (
 class RepositorioEstadoDocumentoRedis:
     """Persiste estados de documentos utilizando Redis."""
 
-    STATUS_TERMINAIS: ClassVar[frozenset[str]] = frozenset({"extraido", "falhou"})
+    STATUS_TERMINAIS: ClassVar[frozenset[str]] = frozenset(
+        {"extraido", "falhou", "concluido", "revisao_pendente", "foto_ilegivel"}
+    )
 
     def __init__(
         self,

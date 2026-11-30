@@ -43,6 +43,7 @@ class EncaminharDocumento:
             "resposta": None,
             "itens": None,
             "mensagem_erro": None,
+            "identificador": arquivo.get("identificador"),
         }
 
         try:

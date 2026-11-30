@@ -1,7 +1,7 @@
 """Contratos da aplicação para entrada e processamento de documentos."""
 
 from pathlib import Path
-from typing import Literal, Protocol, TypedDict
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 TipoDocumento = Literal["imagem", "pdf"]
 
@@ -12,6 +12,10 @@ StatusDocumento = Literal[
     "processando",
     "extraido",
     "falhou",
+    # leitura de imagens (spec 93)
+    "concluido",
+    "revisao_pendente",
+    "foto_ilegivel",
 ]
 
 
@@ -22,6 +26,8 @@ class ArquivoParaProcessamento(TypedDict):
     pergunta: str
     caminho_arquivo: Path
     tipo: TipoDocumento
+    # identificador anônimo da pessoa (header X-Identificador-Anonimo), para o gasto do mês
+    identificador: NotRequired[str | None]
 
 
 class ItemExtraido(TypedDict):
@@ -45,6 +51,12 @@ class EstadoDocumento(TypedDict):
     resposta: str | None
     itens: list[ItemExtraido] | None
     mensagem_erro: str | None
+    # leitura de imagens (spec 93): nota verificada, caminho da resposta e gasto do mês
+    identificador: NotRequired[str | None]
+    nota: NotRequired[dict | None]
+    tipo_de_resposta: NotRequired[str | None]
+    alimentos: NotRequired[list[str]]
+    gasto_do_mes: NotRequired[dict | None]
 
 
 class RepositorioEstadoDocumento(Protocol):
