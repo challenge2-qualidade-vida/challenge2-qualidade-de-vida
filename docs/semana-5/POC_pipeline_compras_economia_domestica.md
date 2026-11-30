@@ -314,6 +314,47 @@ Com isso, a POC contempla rastreabilidade, calibração e revisão orientada por
 
 O contrato normalizado e o roteador podem exigir ajustes ou novas issues, conforme a organização do escopo pelo grupo.
 
+### 8.5 OCR escolhido e confirmação das leituras duvidosas (29/11/2026)
+
+O [benchmark de OCR](benchmark-ocr.md) comparou sete motores em 31 fotos reais anotadas. Ficou decidido (ver [decisões](../decisoes.md)):
+
+- **docTR** como OCR principal e **RapidOCR** como fallback. O modelo de visão (LLM) fica fora da leitura, porque inventou texto numa foto ilegível e é 50 vezes mais lento na CPU.
+- O limite de confiança da RN09 passou de 0,85 para **0,90**.
+- A confiança sozinha não pega erro em valor. Por isso, a [spec 93](../../specs/93-ocr-imagens/spec.md) manda para a confirmação da pessoa os itens que falham numa **verificação de leitura**: confiança baixa, quantidade × preço diferente do valor, soma dos itens diferente do total, leituras divergentes entre os dois OCRs ou campo não lido.
+
+### 8.6 Categoria da nota e gasto mensal (proposta de 29/11/2026)
+
+**Proposta, a detalhar numa spec.** Além dos itens, a nota lida passa a gerar duas informações:
+
+1. **Categoria do estabelecimento:** mercado, farmácia ou outro (ótica, loja, restaurante). O Recibaldo atribui a categoria por regras determinísticas sobre a razão social e os itens ("DROGARIA", "FARMACIA" → farmácia; "SUPERMERCADO", "ALIMENTOS", "ATACAD" → mercado). Na dúvida, fica "outro", e a pessoa pode corrigir na revisão.
+2. **Gasto do mês por categoria:** depois da revisão (`ExtracaoRevisada`), o valor pago da nota soma no gasto daquela pessoa (casa), no mês da emissão e na categoria da nota. A soma é feita pelo código, em centavos (RN01).
+
+A categoria muda a resposta à pergunta enviada junto com a nota:
+
+| Categoria da nota | Pergunta pede uma receita | Resposta |
+|---|---|---|
+| Mercado | Sim | O Miau-ricio recebe os alimentos confirmados da nota, mais os ingredientes citados no texto da pergunta, e sugere receitas |
+| Farmácia | Sim | O sistema responde que é uma nota fiscal de farmácia e que não é possível sugerir receitas com aqueles itens. O gasto continua registrado |
+| Outro | Sim | Igual à farmácia, citando a categoria |
+
+**Ponto em aberto:** notas de farmácia às vezes têm alimento (um chocolate, por exemplo). A regra acima decide pela categoria da nota, não pelo item. Isso difere do roteamento item a item da seção 3.4, e a equipe precisa confirmar qual vale.
+
+### 8.7 Retroalimentação da leitura (proposta de 29/11/2026)
+
+**Proposta, a detalhar numa spec.** O objetivo é usar as correções das pessoas para melhorar a leitura, guardando o mínimo possível:
+
+1. **Na primeira revisão**, aparece uma vez a pergunta: "Quer ajudar a melhorar a leitura das notas? Guardamos só o recorte das linhas que você corrigir, sem os seus dados." As opções são **ajudar** e **não ajudar**. A escolha fica registrada (data e versão do texto), e a pessoa pode mudar depois.
+2. **Se a pessoa aceitar**, o sistema guarda só o **recorte da linha do item que ela corrigiu**, com o texto correto. O recorte fica sem ligação com a pessoa e com a data da compra, e qualquer dígito de CPF ou nome que caia nele é **tarjado** (tarja sólida, nunca desfoque).
+3. **A imagem inteira continua descartada** depois da leitura (RN15). Isso exige uma exceção escrita na RN15: os recortes das linhas corrigidas, só com o aceite.
+4. **Usos**, do mais simples ao mais caro:
+   - medir quantas perguntas foram à toa e calibrar o limite de 0,90;
+   - montar um dicionário de correções ("GYN0PAC" → "GYNOPAC");
+   - com alguns milhares de recortes, fazer o ajuste fino do reconhecimento do docTR.
+
+   A GPU do servidor (Radeon RX 9060 XT) tem suporte oficial do PyTorch pelo ROCm 6.4.2 no Linux.
+
+Itens de farmácia são dado sensível (LGPD, art. 11): por isso o recorte não guarda quem comprou nem quando, e o aceite é separado do termo da RN25.
+
 ## 9. Critérios de viabilidade
 
 A POC será considerada tecnicamente viável quando demonstrar:
@@ -349,6 +390,7 @@ A POC será considerada tecnicamente viável quando demonstrar:
 - Integrar o Recibaldo ao fluxo dos agentes e encaminhar os itens ao Cifrão e ao Miau-ricio.
 - Executar testes integrados com documentos reais de compras (#96).
 - Calibrar os limites de revisão por mecanismo e avaliar precisão, cobertura e desempenho da pipeline.
+- Escrever as specs da categoria da nota e do gasto mensal (8.6) e da retroalimentação da leitura (8.7).
 
 ## 12. Conclusão
 

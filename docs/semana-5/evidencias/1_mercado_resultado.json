@@ -1,0 +1,108 @@
+{
+  "documento_id": "3f9ca9df-6566-4456-8d31-08cb1061d9b4",
+  "tipo": "imagem",
+  "pergunta": "O que posso cozinhar com isso e arroz?",
+  "status": "revisao_pendente",
+  "resposta": "Receita: Cebola Frita\n\nModo de preparo:\nNuma peneira coloque 250 g de cebola fatiada e temperada com sal a gosto e deixe escorrendo por +/- 30 minutos, para retirar o excesso de água da cebola. Depois seque em papel toalha.\nPasse as cebolas na farinha de trigo a gosto retirando o excesso de farinha e em seguida frite em óleo com temperatura moderada até dourar. Retire e escorra em papel absorvente. Sirva em seguida com arroz branco, salada verde ou hambúrguer [2].\n\nReceita: Fried Green Tomatoes\n\nModo de preparo:\nCorte tomates verdes 1/4 polegada espesso.\nTempere com sal e pimenta e cubra ambos os lados com farinha de milho.\nEm uma frigideira grande, aqueça a quantidade suficiente de Crisco para cobrir o fundo da frigideira.\nFrite tomates até ficarem levemente dourados em ambos os lados.\n\nPara incluir o arroz, carne bovina, repolho e tomate, você pode combinar os dois pratos acima. Frite a cebola e o tomate, adicione a carne bovina e refogue por alguns minutos. Adicione o repolho e o arroz, misture tudo e deixe cozinhar até que o arroz esteja pronto. Sirva em seguida. [1]\n\nIngredientes que faltam:\n- Cebola Frita [2]: farinha de trigo a gosto (para empanar)\n\nFontes:\n- Na cozinha com as frutas, legumes e verduras (Ministério da Saúde e Universidade Federal de Minas Gerais), 2016. Capítulo 4. Na cozinha com as frutas, legumes e verduras. p. 75. https://repositorio.ufmg.br/handle/1843/65672 Licença: CC BY-NC-SA 4.0. Reprodução parcial ou total permitida, desde que citada a fonte.\n- Cebola Frita. afrodite.json (dataset no GitHub). https://github.com/adrianosferreira/afrodite.json Licença: Não declarada.",
+  "itens": [],
+  "mensagem_erro": null,
+  "tipo_de_resposta": "receita",
+  "nota": {
+    "cnpj_emitente": "02660007000165",
+    "data_emissao": "2026-11-26",
+    "total_centavos": 3606,
+    "desconto_documento_centavos": 0,
+    "categoria": "mercado",
+    "motivos": [],
+    "mecanismo": "ocr",
+    "itens": [
+      {
+        "indice": 0,
+        "descricao": "TOMATE ITALIA XG",
+        "quantidade": "0.405",
+        "unidade": "KG",
+        "preco_unitario_centavos": 1349,
+        "valor_total_centavos": 546,
+        "desconto_centavos": 0,
+        "confianca": 0.9982,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 1,
+        "descricao": "CENDURA KG",
+        "quantidade": "0.175",
+        "unidade": "KG",
+        "preco_unitario_centavos": 379,
+        "valor_total_centavos": 66,
+        "desconto_centavos": 0,
+        "confianca": 0.5281,
+        "situacao": "a_confirmar",
+        "motivos": [
+          "confianca_baixa"
+        ],
+        "alimento": true
+      },
+      {
+        "indice": 2,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 25,
+        "valor_total_centavos": 25,
+        "desconto_centavos": 0,
+        "confianca": 0.9599,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 3,
+        "descricao": "CEBOLA KG",
+        "quantidade": "0.500",
+        "unidade": "KG",
+        "preco_unitario_centavos": 999,
+        "valor_total_centavos": 500,
+        "desconto_centavos": 0,
+        "confianca": 0.9995,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 4,
+        "descricao": "PEITO BOVINO KG",
+        "quantidade": "0.606",
+        "unidade": null,
+        "preco_unitario_centavos": 3499,
+        "valor_total_centavos": 2120,
+        "desconto_centavos": 0,
+        "confianca": 0.9475,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 5,
+        "descricao": "REPOLHO PEDACO",
+        "quantidade": "0.636",
+        "unidade": "KG",
+        "preco_unitario_centavos": 549,
+        "valor_total_centavos": 349,
+        "desconto_centavos": 0,
+        "confianca": 0.9885,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      }
+    ]
+  },
+  "alimentos": [
+    "TOMATE ITALIA XG",
+    "CEBOLA KG",
+    "PEITO BOVINO KG",
+    "REPOLHO PEDACO"
+  ],
+  "gasto_do_mes": null
+}

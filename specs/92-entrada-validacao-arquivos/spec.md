@@ -51,7 +51,7 @@ Atualmente, é necessário estabelecer um contrato de entrada e saída que permi
 - Arquivos com tamanho igual ou inferior a 10.485.760 bytes podem ser aceitos, desde que atendam às demais validações.
 - A validação deverá considerar o tamanho real recebido, sem confiar exclusivamente em metadados informados pelo cliente.
 - Dados pessoais presentes na nota fiscal, como CPF, devem respeitar as regras de privacidade estabelecidas no modelo de domínio.
-- Informações extraídas com confiança inferior a 0,85 devem seguir a regra de revisão prevista no modelo de domínio antes de serem utilizadas em cálculos ou recomendações.
+- Informações extraídas com confiança inferior a 0,90 (limite da RN09, alterado de 0,85 em 29/11/2026) devem seguir a regra de revisão prevista no modelo de domínio antes de serem utilizadas em cálculos ou recomendações.
 - A API não deve informar que a extração foi concluída quando apenas recebeu, validou ou encaminhou o arquivo.
 - A aceitação da tarefa pela API não significa que o processamento foi concluído.
 - Falhas durante o processamento devem ser identificadas e disponibilizadas na consulta de status, sem exposição de detalhes internos.
@@ -154,7 +154,7 @@ Cada item extraído deverá conter:
 | `confianca` | Numérico | Nível de confiança entre 0 e 1 |
 | `revisar` | Booleano | Indica se o item exige revisão |
 
-O campo `revisar` deverá ser derivado do nível de confiança: verdadeiro quando `confianca` for inferior a 0,85, conforme a regra de negócio do domínio.
+O campo `revisar` deverá ser derivado do nível de confiança: verdadeiro quando `confianca` for inferior a 0,90, conforme a regra de negócio do domínio (RN09, alterada de 0,85 em 29/11/2026).
 
 Os campos `resposta` e `itens` deverão permanecer nulos enquanto a extração não estiver concluída.
 

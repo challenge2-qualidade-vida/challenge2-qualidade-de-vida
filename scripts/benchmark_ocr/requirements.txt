@@ -1,0 +1,17 @@
+# Ambiente isolado do benchmark de OCR (fora do Poetry do projeto).
+# A biblioteca escolhida só entra no pyproject.toml depois de registrada em docs/decisoes.md.
+--extra-index-url https://download.pytorch.org/whl/cpu
+pillow
+pillow-heif
+numpy
+rapidfuzz
+requests
+# Motores
+rapidocr-onnxruntime
+easyocr
+python-doctr[torch]
+paddlepaddle
+paddleocr
+pytesseract
+torch
+torchvision

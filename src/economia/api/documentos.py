@@ -3,10 +3,11 @@
 import logging
 import uuid
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from redis import Redis
 from rq import Queue
 
@@ -213,6 +214,13 @@ async def enviar_documento(
         EncaminharDocumento,
         Depends(obter_caso_encaminhar_documento),
     ] = None,
+    identificador_anonimo: Annotated[
+        str | None,
+        Header(
+            alias="X-Identificador-Anonimo",
+            description="UUID v4 gerado no navegador; soma a nota no gasto do mês (RN33)",
+        ),
+    ] = None,
 ) -> JSONResponse:
     """Valida, registra e encaminha uma imagem ou PDF para o worker."""
 
@@ -278,6 +286,7 @@ async def enviar_documento(
             "pergunta": pergunta.strip(),
             "caminho_arquivo": caminho,
             "tipo": tipo,
+            "identificador": _identificador(identificador_anonimo),
         }
 
         tarefa_id = caso_de_uso.executar(dados)
@@ -330,3 +339,125 @@ def consultar_documento(
         )
 
     return dict(estado)
+
+
+def _identificador(valor: str | None) -> str | None:
+    """Só um UUID v4 vale como identificador anônimo; outros valores são ignorados."""
+    from economia.conversa.dominio.identificadores import IdentificadorAnonimo
+
+    identificador = IdentificadorAnonimo.ler(valor)
+    return identificador.valor if identificador else None
+
+
+# --- revisão da leitura (spec 93) ----------------------------------------------------
+
+
+class AcaoNaRevisao(BaseModel):
+    indice: int = Field(ge=0, description="Posição do item em `nota.itens`")
+    acao: Literal["confirmar", "corrigir", "remover"]
+    valor_total_centavos: int | None = Field(default=None, ge=0)
+    descricao: str | None = None
+
+
+class RevisaoDaNota(BaseModel):
+    itens: list[AcaoNaRevisao] = Field(min_length=1)
+
+
+class ReceitasDaApi:
+    """O Miau-ricio da API como `ResponderDeReceitas` (texto da resposta e fontes)."""
+
+    def __init__(self, caso) -> None:
+        self._caso = caso
+
+    def responder(self, pergunta: str) -> str | None:
+        from economia.receitas.aplicacao.responder_pergunta import formatar_fonte
+
+        resposta = self._caso.responder(pergunta)
+        if not resposta.encontrou:
+            return None  # RN11: a base não tem a informação
+        if not resposta.trechos:
+            return resposta.texto
+        fontes = "\n".join(f"- {formatar_fonte(t)}" for t in resposta.trechos)
+        return f"{resposta.texto}\n\nFontes:\n{fontes}"
+
+
+def obter_receitas():
+    # importado aqui: a app importa este roteador
+    from economia.api.app import obter_caso_de_uso
+
+    return ReceitasDaApi(obter_caso_de_uso())
+
+
+@roteador.post(
+    "/api/v1/documentos/{documento_id}/revisao",
+    tags=["documentos"],
+    summary="Confirma, corrige ou remove itens lidos e refaz a resposta",
+)
+def revisar_documento(
+    documento_id: str,
+    revisao: RevisaoDaNota,
+    repositorio: Annotated[
+        RepositorioEstadoDocumento,
+        Depends(obter_repositorio_documentos),
+    ],
+    receitas: Annotated[object, Depends(obter_receitas)],
+) -> dict[str, object]:
+    """Aplica a revisão da pessoa (RN09) e responde de novo.
+
+    Numa nota que não é de mercado, confirmar um alimento é o "sim" para usá-lo na receita
+    (RN34). O gasto do mês é somado quando a nota fica sem pendências pela primeira vez.
+    """
+    from economia.leitura_documentos.aplicacao.ler_nota_fiscal import (
+        AcaoDeRevisaoInvalida,
+        LerNotaFiscal,
+        aplicar_revisao,
+        nota_de_dict,
+        nota_para_dict,
+    )
+    from economia.worker.processar_documento import _repositorio_de_gastos
+
+    estado = repositorio.obter(documento_id)
+    if estado is None:
+        raise HTTPException(
+            status_code=404, detail="Documento não encontrado ou expirado."
+        )
+    if not estado.get("nota") or estado["status"] not in (
+        "revisao_pendente",
+        "concluido",
+    ):
+        raise HTTPException(
+            status_code=409, detail="Este documento não tem uma nota lida para revisar."
+        )
+
+    try:
+        nota, alimentos_aprovados = aplicar_revisao(
+            nota_de_dict(estado["nota"]),
+            [acao.model_dump(exclude_none=True) for acao in revisao.itens],
+        )
+    except AcaoDeRevisaoInvalida as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+    configuracao = obter_configuracao()
+    ja_somado = estado["status"] == "concluido"
+    caso = LerNotaFiscal(
+        leitor=None,  # type: ignore[arg-type]  # a revisão não lê a foto de novo
+        fallback=None,
+        estruturador=None,
+        receitas=receitas,  # type: ignore[arg-type]
+        gastos=None if ja_somado else _repositorio_de_gastos(configuracao),
+        limiar_confianca=configuracao.limiar_confianca_leitura,
+        limiar_pagina=configuracao.limiar_confianca_pagina,
+    )
+    resultado = caso.responder(
+        nota, estado["pergunta"], estado.get("identificador"), alimentos_aprovados
+    )
+    atualizacoes = {
+        "status": resultado.status,
+        "resposta": resultado.resposta,
+        "tipo_de_resposta": resultado.tipo_de_resposta,
+        "nota": nota_para_dict(nota),
+        "alimentos": resultado.alimentos,
+        "gasto_do_mes": resultado.gasto_do_mes or estado.get("gasto_do_mes"),
+    }
+    repositorio.atualizar(documento_id, atualizacoes)
+    return {**dict(estado), **atualizacoes}

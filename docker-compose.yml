@@ -16,12 +16,13 @@ services:
       HF_HOME: /var/cache/huggingface
       REDIS_URL: redis://redis:6379/0
       DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
+      DATABASE_URL: postgresql+psycopg://economia:${POSTGRES_PASSWORD}@postgres:5432/economia
     volumes:
       - cache_modelos:/var/cache/huggingface
       - documentos_temporarios:/tmp/economia/documentos
     depends_on:
-      postgres:
-        condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
       qdrant:
         condition: service_started
       redis:
@@ -33,15 +34,46 @@ services:
       context: .
       dockerfile: Dockerfile
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos"]
+    # o worker lê as fotos (OCR), pede a receita ao Miau-ricio e soma o gasto do mês
     environment:
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen2.5:7b}
+      OLLAMA_CONTEXTO: ${OLLAMA_CONTEXTO:-8192}
+      OLLAMA_TEMPO_LIMITE: ${OLLAMA_TEMPO_LIMITE:-1800}
+      MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-e5}
+      DISPOSITIVO_EMBEDDINGS: cpu
+      HF_HOME: /var/cache/huggingface
+      DOCTR_CACHE_DIR: /var/cache/huggingface/doctr
       REDIS_URL: redis://redis:6379/0
       DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
+      DATABASE_URL: postgresql+psycopg://economia:${POSTGRES_PASSWORD}@postgres:5432/economia
     volumes:
+      - cache_modelos:/var/cache/huggingface
       - documentos_temporarios:/tmp/economia/documentos
     depends_on:
       redis:
         condition: service_healthy
+      flyway:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_started
     restart: unless-stopped
+
+  # migrações do PostgreSQL (migracoes/V<n>__descricao.sql); roda e termina
+  flyway:
+    image: flyway/flyway:11
+    command: ["-connectRetries=10", "migrate"]
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/economia
+      FLYWAY_USER: economia
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env (veja o .env.example)}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    volumes:
+      - ./migracoes:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine

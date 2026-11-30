@@ -34,3 +34,7 @@ site/.astro/
 # Frontend
 frontend/dist/
 data/cache/
+
+# Benchmark de OCR: imagens reais com dados pessoais, nunca versionar
+EconoMIA -Benchmark OCR -Notas */
+data/benchmark_ocr/

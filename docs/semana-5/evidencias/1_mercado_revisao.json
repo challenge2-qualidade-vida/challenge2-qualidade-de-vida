@@ -1,0 +1,112 @@
+{
+  "documento_id": "3f9ca9df-6566-4456-8d31-08cb1061d9b4",
+  "tipo": "imagem",
+  "pergunta": "O que posso cozinhar com isso e arroz?",
+  "status": "concluido",
+  "resposta": "Receita: Cebola Frita\n\nModo de preparo:\nNuma peneira coloque 250 g de cebola fatiada e temperada com sal a gosto e deixe escorrendo por +/- 30 minutos, para retirar o excesso de água da cebola. Depois seque em papel toalha.\nPasse as cebolas na farinha de trigo a gosto retirando o excesso de farinha e em seguida frite em óleo com temperatura moderada até dourar. Retire e escorra em papel absorvente. Sirva em seguida com arroz branco, salada verde ou hambúrguer [1].\n\nReceita: Fried Green Tomatoes\n\nModo de preparo:\nCorte tomates verdes 1/4 polegada espesso.\nTempere com sal e pimenta e cubra ambos os lados com farinha de milho. Em uma frigideira grande, aqueça a quantidade suficiente de Crisco para cobrir o fundo da frigideira. Frite tomates até ficarem levemente dourados em ambos os lados. Retire e escorra em papel absorvente. Sirva em seguida com arroz branco, salada verde ou hambúrguer [2].\n\nReceita: Carne econômica de Natal\n\nModo de preparo:\nEm uma tigela, coloque 6 folhas de sálvia, 1 ramo de alecrim picado, sal e pimenta-do-reino a gosto e misture. Divida o tempero em 2 partes. Numa parte, adicione sementes de erva doce. Com uma faca, fure 3 kg de costela e 1 ½ kg copa lombo. Em seguida, passe os temperos (misturados acima) dentro dos furos e envolva as carnes. Regue as carnes com 2 colheres (sopa) de óleo aromatizado com alho e massageie bem. Regue com suco de 1 limão siciliano e vinho tinto a gosto (ou vinagre, ou aceto balsâmico). Coloque cada carne dentro de um saco plástico e deixe marinar dentro da geladeira de um dia para o outro. Numas assadeira, forre o fundo com batatas cortadas em tiras e sobre as batatas coloque a costela e o copa lombo e cubra com papel manteiga. Regue com óleo e 6 conchas de caldo de frango (ou caldo de carne). Cubra a assadeira com papel alumínio e leve ao forno médio pré-aquecido a 180°C por +/- 3 horas [3].\n\nIngredientes que faltam:\n- Cebola Frita [1]: farinha de trigo a gosto (para empanar)\n- Fried Green Tomatoes [2]: white cornmeal, pepper, Crisco\n- Carne econômica de Natal [3]: nenhum\n\nFontes:\n- Cebola Frita. afrodite.json (dataset no GitHub). https://github.com/adrianosferreira/afrodite.json Licença: Não declarada.\n- Fried Green Tomatoes. RecipeNLG (Poznań University of Technology), 2020. https://www.cookbooks.com/Recipe-Details.aspx?id=417878 Licença: Uso não comercial em pesquisa e ensino (termos do RecipeNLG).\n- Carne econômica de Natal. afrodite.json (dataset no GitHub). https://github.com/adrianosferreira/afrodite.json Licença: Não declarada.",
+  "itens": [],
+  "mensagem_erro": null,
+  "tipo_de_resposta": "receita",
+  "nota": {
+    "cnpj_emitente": "02660007000165",
+    "data_emissao": "2026-11-26",
+    "total_centavos": 3606,
+    "desconto_documento_centavos": 0,
+    "categoria": "mercado",
+    "motivos": [],
+    "mecanismo": "ocr",
+    "itens": [
+      {
+        "indice": 0,
+        "descricao": "TOMATE ITALIA XG",
+        "quantidade": "0.405",
+        "unidade": "KG",
+        "preco_unitario_centavos": 1349,
+        "valor_total_centavos": 546,
+        "desconto_centavos": 0,
+        "confianca": 0.9982,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 1,
+        "descricao": "CENOURA KG",
+        "quantidade": "0.175",
+        "unidade": "KG",
+        "preco_unitario_centavos": 379,
+        "valor_total_centavos": 66,
+        "desconto_centavos": 0,
+        "confianca": 0.5281,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 2,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 25,
+        "valor_total_centavos": 25,
+        "desconto_centavos": 0,
+        "confianca": 0.9599,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 3,
+        "descricao": "CEBOLA KG",
+        "quantidade": "0.500",
+        "unidade": "KG",
+        "preco_unitario_centavos": 999,
+        "valor_total_centavos": 500,
+        "desconto_centavos": 0,
+        "confianca": 0.9995,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 4,
+        "descricao": "PEITO BOVINO KG",
+        "quantidade": "0.606",
+        "unidade": null,
+        "preco_unitario_centavos": 3499,
+        "valor_total_centavos": 2120,
+        "desconto_centavos": 0,
+        "confianca": 0.9475,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      },
+      {
+        "indice": 5,
+        "descricao": "REPOLHO PEDACO",
+        "quantidade": "0.636",
+        "unidade": "KG",
+        "preco_unitario_centavos": 549,
+        "valor_total_centavos": 349,
+        "desconto_centavos": 0,
+        "confianca": 0.9885,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      }
+    ]
+  },
+  "alimentos": [
+    "TOMATE ITALIA XG",
+    "CENOURA KG",
+    "CEBOLA KG",
+    "PEITO BOVINO KG",
+    "REPOLHO PEDACO"
+  ],
+  "gasto_do_mes": {
+    "mes": "2026-11",
+    "categoria": "mercado",
+    "valor_da_nota_centavos": 3606,
+    "acumulado_centavos": 7212
+  }
+}
