@@ -351,3 +351,13 @@ def combinacoes_para_receita(alimentos: list[str]) -> list[list[str]]:
         if lista and lista not in unicas:
             unicas.append(lista)
     return unicas[:TENTATIVAS_DE_RECEITA]
+
+
+def pergunta_de_receita_do_recibo(pergunta: str, alimentos: list[str]) -> str:
+    """Pergunta ao Miau-ricio com os alimentos de um recibo já lido (chat da Mia).
+
+    Serviço da aplicação para outros contextos: a conversa não importa o domínio daqui.
+    """
+    from economia.leitura_documentos.dominio.resposta import pergunta_para_o_miau_ricio
+
+    return pergunta_para_o_miau_ricio(pergunta, alimentos)

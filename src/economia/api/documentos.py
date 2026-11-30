@@ -237,67 +237,16 @@ async def enviar_documento(
                 detail="É necessário enviar um arquivo.",
             )
 
-        nome = arquivo.filename or ""
-        extensao = Path(nome).suffix.lower()
-
-        if extensao not in TIPOS_PERMITIDOS:
-            raise HTTPException(
-                status_code=415,
-                detail=(
-                    "Formato de arquivo não suportado. Envie JPG, JPEG, PNG ou PDF."
-                ),
-            )
-
-        mime_esperado, tipo = TIPOS_PERMITIDOS[extensao]
-        mime_informado = (arquivo.content_type or "").lower()
-
-        if mime_informado != mime_esperado:
-            raise HTTPException(
-                status_code=415,
-                detail=(
-                    "O tipo MIME informado não é compatível com a extensão do arquivo."
-                ),
-            )
-
-        configuracao = obter_configuracao()
-
-        conteudo = await _ler_upload(
-            arquivo,
-            configuracao.documentos_tamanho_maximo_bytes,
-        )
-
-        _validar_conteudo(
-            conteudo,
-            extensao,
-            mime_informado,
-        )
-
-        documento_id = str(uuid.uuid4())
-
-        caminho = _salvar_temporario(
-            conteudo=conteudo,
-            diretorio=configuracao.documentos_diretorio_temporario,
-            extensao=extensao,
-            documento_id=documento_id,
-        )
-
-        dados: ArquivoParaProcessamento = {
-            "documento_id": documento_id,
-            "pergunta": pergunta.strip(),
-            "caminho_arquivo": caminho,
-            "tipo": tipo,
-            "identificador": _identificador(identificador_anonimo),
-        }
-
+        dados = await preparar_documento(arquivo, pergunta, identificador_anonimo)
         tarefa_id = caso_de_uso.executar(dados)
 
         return JSONResponse(
             status_code=202,
             content={
-                "documento_id": documento_id,
+                "documento_id": dados["documento_id"],
                 "tarefa_id": tarefa_id,
-                "tipo": tipo,
-                "pergunta": pergunta.strip(),
+                "tipo": dados["tipo"],
+                "pergunta": dados["pergunta"],
                 "status": "encaminhado",
                 "resposta": None,
                 "itens": None,
@@ -314,6 +263,66 @@ async def enviar_documento(
     finally:
         if arquivo is not None:
             await arquivo.close()
+
+
+async def preparar_documento(
+    arquivo: UploadFile,
+    pergunta: str,
+    identificador_anonimo: str | None,
+) -> ArquivoParaProcessamento:
+    """Valida formato, MIME, tamanho e conteúdo (#92) e salva o arquivo temporário.
+
+    Usada pela rota de documentos e pelo chat da Mia, que recebe a foto na conversa.
+    """
+    nome = arquivo.filename or ""
+    extensao = Path(nome).suffix.lower()
+
+    if extensao not in TIPOS_PERMITIDOS:
+        raise HTTPException(
+            status_code=415,
+            detail=("Formato de arquivo não suportado. Envie JPG, JPEG, PNG ou PDF."),
+        )
+
+    mime_esperado, tipo = TIPOS_PERMITIDOS[extensao]
+    mime_informado = (arquivo.content_type or "").lower()
+
+    if mime_informado != mime_esperado:
+        raise HTTPException(
+            status_code=415,
+            detail=(
+                "O tipo MIME informado não é compatível com a extensão do arquivo."
+            ),
+        )
+
+    configuracao = obter_configuracao()
+
+    conteudo = await _ler_upload(
+        arquivo,
+        configuracao.documentos_tamanho_maximo_bytes,
+    )
+
+    _validar_conteudo(
+        conteudo,
+        extensao,
+        mime_informado,
+    )
+
+    documento_id = str(uuid.uuid4())
+
+    caminho = _salvar_temporario(
+        conteudo=conteudo,
+        diretorio=configuracao.documentos_diretorio_temporario,
+        extensao=extensao,
+        documento_id=documento_id,
+    )
+
+    return {
+        "documento_id": documento_id,
+        "pergunta": pergunta.strip(),
+        "caminho_arquivo": caminho,
+        "tipo": tipo,
+        "identificador": _identificador(identificador_anonimo),
+    }
 
 
 @roteador.get(

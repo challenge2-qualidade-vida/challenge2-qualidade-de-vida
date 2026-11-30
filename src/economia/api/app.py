@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from economia.api.conversas import roteador as roteador_de_conversas
 from economia.api.documentos import roteador as roteador_de_documentos
 from economia.api.evidencias import roteador as roteador_de_evidencias
 from economia.api.observabilidade import ObservadorDePerguntas
@@ -188,7 +189,8 @@ app = FastAPI(
     title="EconoMIA",
     description=(
         "API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), "
-        "a pesquisa de evidências, a verificação de alegações e a entrada de documentos."
+        "a pesquisa de evidências, a verificação de alegações, a entrada de documentos e o "
+        "chat da Mia."
     ),
     version="0.1.0",
 )
@@ -196,6 +198,7 @@ app = FastAPI(
 app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)
+app.include_router(roteador_de_conversas)
 
 
 @app.exception_handler(PromptIndisponivel)
