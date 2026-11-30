@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from economia.receitas.dominio.modelos import TipoDeTrecho, Trecho, TrechoRecuperado
+from economia.receitas.dominio.nutricao import InformacaoNutricional
 
 
 class GeradorDeEmbeddings(Protocol):
@@ -57,4 +58,12 @@ class ModeloDeLinguagem(Protocol):
 
     def gerar_json(self, sistema: str, mensagem: str, esquema: dict) -> dict:
         """Objeto JSON que segue o esquema."""
+        ...
+
+
+class CatalogoNutricional(Protocol):
+    """Alimentos da TACO com a informação nutricional (RN12)."""
+
+    def alimentos(self) -> Sequence[InformacaoNutricional]:
+        """Todos os alimentos do catálogo, na ordem da tabela."""
         ...

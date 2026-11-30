@@ -52,6 +52,8 @@ class Configuracao(BaseSettings):
     prompt_de_resposta: str = "resposta_com_fontes"
     resposta_estruturada: bool = False
     segunda_tentativa_de_citacao: bool = False
+    # perguntas de calorias e nutrientes respondidas pela tabela TACO, sem o LLM (RN12, #22)
+    consulta_nutricional_taco: bool = True
     # Langfuse Cloud (registro das chamadas e dos experimentos). Sem as duas chaves, nada é
     # enviado. Região US, como na visão geral da arquitetura.
     langfuse_public_key: str | None = None

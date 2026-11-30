@@ -206,7 +206,11 @@ def criar_responder(
     gerador=None,
     prompts=None,
 ):
+    from economia.receitas.aplicacao.consultar_nutricao import (
+        ConsultarInformacaoNutricional,
+    )
     from economia.receitas.aplicacao.responder_pergunta import ResponderPergunta
+    from economia.receitas.infraestrutura.catalogo_taco import CatalogoTaco
 
     prompts = prompts or criar_prompts(configuracao)
     return ResponderPergunta(
@@ -223,6 +227,9 @@ def criar_responder(
         resposta_estruturada=configuracao.resposta_estruturada,
         pedido_de_citacao=prompts.carregar("miau-ricio", "pedido_de_citacao")
         if configuracao.segunda_tentativa_de_citacao
+        else None,
+        consulta_nutricional=ConsultarInformacaoNutricional(CatalogoTaco())
+        if configuracao.consulta_nutricional_taco
         else None,
     )
 

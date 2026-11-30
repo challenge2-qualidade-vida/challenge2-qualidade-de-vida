@@ -100,7 +100,9 @@ flowchart LR
 | Ingredientes disponíveis | Alimentos que a pessoa tem para cozinhar num pedido: os que ela diz na pergunta e, se ela pedir, os dos recibos recentes. Valem só para aquele pedido e não ficam salvos (não há despensa) | `IngredientesDisponiveis` |
 | Restrição alimentar | Limite que a receita não pode violar (alergia, dieta) | `Restricao` |
 | Busca de receitas | Extração de novas receitas na fonte, disparada quando a base não tem receitas para os ingredientes pedidos (RN26, a definir) | `BuscaDeReceitas` |
-| Informação nutricional | Calorias e nutrientes de um alimento, vindos da tabela TACO | `InformacaoNutricional` |
+| Informação nutricional | Calorias e nutrientes de um alimento, vindos da tabela TACO, por 100 g da parte comestível | `InformacaoNutricional` |
+| Nutriente | **Proposto (30/11/2026, spec 22).** Coluna da TACO informada na resposta: energia, proteína, carboidrato, gorduras totais, fibra, colesterol, cálcio e magnésio | `Nutriente` |
+| Valor nutricional | **Proposto (30/11/2026, spec 22).** Valor de um nutriente na TACO e a situação dele: medido, traço ("Tr"), não analisado ("NA") ou sem dado. Traço e não analisado nunca viram zero | `ValorNutricional`, `SituacaoDoValor` |
 | Fonte | Documento de onde veio uma informação (título, instituição, ano) | `Fonte` |
 | Trecho | Parte de um documento da base de conhecimento usada pelo RAG | `Trecho` |
 | Documento | Texto de orientação da base de conhecimento (ex.: Guia Alimentar), com `Fonte` e dividido em seções (`Secao`). É de onde saem os trechos que não são receitas | `Documento` |
@@ -193,7 +195,7 @@ flowchart LR
 | RN09 | Itens extraídos com nível de confiança abaixo de 0,90 (90%) passam por revisão da pessoa antes de entrar em cálculos ou recomendações. **Alterada em 29/11/2026:** o limite passou de 0,85 para 0,90. **Ampliada em 29/11/2026 ([spec 93](../../specs/93-ocr-imagens/spec.md)):** também vão para revisão os itens que falham em qualquer verificação de leitura: confiança abaixo do limite, valor incoerente com quantidade e preço, soma que não fecha com o total, leituras divergentes entre os OCRs ou campo não lido | Leitura de documentos |
 | RN10 | Respostas baseadas na base de conhecimento citam a fonte | Receitas e nutrição, Verificação |
 | RN11 | Quando a base não tem a informação, o sistema diz que não encontrou, sem inventar | Receitas e nutrição, Verificação |
-| RN12 | Calorias e nutrientes vêm da tabela TACO, não do LLM. Vale quando a informação nutricional entrar (fora do MVP, ver seção 5) | Receitas e nutrição |
+| RN12 | Calorias e nutrientes vêm da tabela TACO, não do LLM. Vale para a consulta por alimento ([spec 22](../../specs/22-taco-consulta-estruturada/spec.md)); a estimativa por receita continua fora do MVP (seção 5) | Receitas e nutrição |
 | RN13 | Receitas priorizam os ingredientes disponíveis e, entre elas, as que não exigem comprar nenhum ingrediente. Se a pessoa pedir receitas só com os itens que informou, nenhuma receita sugerida usa outro ingrediente. A priorização por alimentos perto do vencimento foi cortada: exigiria que a pessoa informasse a validade de cada alimento (princípio de usabilidade, seção 1) | Receitas e nutrição |
 | RN14 | Toda recomendação informa os critérios usados e as limitações conhecidas. A Mia confere o resultado de cada agente antes de a resposta ser redigida, e nada que não passou por ela chega à tela | Verificação |
 | RN15 | Dados pessoais não são guardados sem necessidade. O CPF do recibo é descartado na leitura. A chave de acesso é usada só durante a leitura e também é descartada: o banco guarda apenas um código derivado dela (HMAC-SHA256 com uma chave secreta do sistema), que serve para detectar recibo enviado duas vezes. Se o recibo já foi enviado, o sistema avisa e não o registra de novo. A imagem do documento é descartada depois da leitura, e os dados dos documentos são apagados quando a pessoa exclui a conta. **Exceção proposta (29/11/2026, RN35):** com o aceite da pessoa, guardam-se os recortes das linhas de itens corrigidos, nunca a imagem inteira | Leitura de documentos |
@@ -282,7 +284,7 @@ A **base inicial de receitas** do RAG sai desses datasets, depois da curadoria (
 
 | Funcionalidade | Regra prevista | Origem |
 | --- | --- | --- |
-| Informação nutricional estimada | Calorias e nutrientes de uma receita ou alimento são estimados a partir da TACO por cálculo determinístico, nunca pelo LLM (RN01, RN12), e a resposta deixa claro que é uma estimativa | Decisão da equipe, 03/11/2026 (fluxo F14) |
+| Informação nutricional estimada por receita | Calorias e nutrientes de uma receita ou porção são estimados a partir da TACO por cálculo determinístico, nunca pelo LLM (RN01, RN12), e a resposta deixa claro que é uma estimativa | Decisão da equipe, 03/11/2026 (fluxo F14) |
 | Leitura de PDF e HEIC | O worker lê fotos JPG e PNG; PDF é aceito na entrada, mas ainda não é lido (#94) | Entrega da semana 5 |
 
 ## 6. Organização do código
