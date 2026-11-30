@@ -1,6 +1,6 @@
 # Andamento da entrega multimodal (semana 5)
 
-> Registro de onde a implementação parou, para retomar sem perder contexto. Atualizado em 30/11/2026, por volta das 02h. Plano aprovado: foto da nota + pergunta → resposta (#80, #93). Prazo: 30/11/2026, 08h00.
+> Registro de onde a implementação parou, para retomar sem perder contexto. Atualizado em 29/11/2026, por volta das 23h45. Plano aprovado: foto da nota + pergunta → resposta (#80, #93). Prazo: 30/11/2026, 08h00.
 
 ## Situação por etapa do plano
 
