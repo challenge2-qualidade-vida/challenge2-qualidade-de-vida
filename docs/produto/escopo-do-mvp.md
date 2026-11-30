@@ -25,7 +25,7 @@ Escala: baixa, média, alta.
 | 5 | Chat da Mia que aciona os agentes e confere as respostas | Mia | Média: LangGraph, memória, streaming | 6 (integração) | Alto: é a cara do produto | ⬜ A fazer |
 | 6 | Leitura de boletos e contas a pagar | Recibaldo e Cifrão | Média: linha digitável com dígitos verificadores (RN36, RN37) | 6 (integração) | Médio | ⬜ A fazer, com pontos a definir no modelo de domínio |
 | 7 | Renda, orçamento e diagnóstico em texto | Cifrão | Média: cálculos determinísticos e texto conferido pela Mia (RN38, RN40) | 6 e 7 | Alto | ⬜ A fazer |
-| — | Informação nutricional estimada pela TACO | Miau-ricio | Média | — | Médio | Fora do MVP |
+| — | Informação nutricional pela TACO (consulta estruturada, por alimento) | Miau-ricio | Média: busca do alimento e valores da tabela, sem o LLM (RN01, RN12) | 5 e 6 | Médio: corrige os valores errados que o RAG dava | 🟡 Em revisão ([spec 22](../../specs/22-taco-consulta-estruturada/spec.md)); a estimativa por receita continua fora |
 | — | Interação por voz | Mia | Alta | — | Baixo | Fora do MVP |
 | — | Despensa com validade | Miau-ricio | — | — | — | Cortada (princípio de usabilidade) |
 
