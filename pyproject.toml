@@ -96,8 +96,7 @@ containers = [
     "economia.conversa",
     "economia.leitura_documentos",
     "economia.pesquisa_evidencias",
-    "economia.planejamento",
-    "economia.precos",
+    "economia.financas",
     "economia.receitas",
     "economia.verificacao",
 ]
@@ -109,8 +108,7 @@ source_modules = [
     "economia.conversa.dominio",
     "economia.leitura_documentos.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.receitas.dominio",
     "economia.verificacao.dominio",
 ]
@@ -142,8 +140,7 @@ forbidden_modules = [
     "economia.conversa",
     "economia.leitura_documentos",
     "economia.pesquisa_evidencias",
-    "economia.planejamento",
-    "economia.precos",
+    "economia.financas",
     "economia.receitas",
     "economia.verificacao",
 ]
@@ -155,8 +152,7 @@ source_modules = ["economia.conversa"]
 forbidden_modules = [
     "economia.leitura_documentos.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.receitas.dominio",
     "economia.verificacao.dominio",
 ]
@@ -170,8 +166,7 @@ source_modules = ["economia.leitura_documentos"]
 forbidden_modules = [
     "economia.conversa.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.receitas.dominio",
     "economia.verificacao.dominio",
 ]
@@ -185,8 +180,7 @@ source_modules = ["economia.pesquisa_evidencias"]
 forbidden_modules = [
     "economia.conversa.dominio",
     "economia.leitura_documentos.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.receitas.dominio",
     "economia.verificacao.dominio",
 ]
@@ -194,29 +188,13 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "planejamento: não importa o domínio de outro contexto (usa a aplicacao dele)"
+name = "financas: não importa o domínio de outro contexto (usa a aplicacao dele)"
 type = "forbidden"
-source_modules = ["economia.planejamento"]
+source_modules = ["economia.financas"]
 forbidden_modules = [
     "economia.conversa.dominio",
     "economia.leitura_documentos.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.precos.dominio",
-    "economia.receitas.dominio",
-    "economia.verificacao.dominio",
-]
-# passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
-allow_indirect_imports = true
-
-[[tool.importlinter.contracts]]
-name = "precos: não importa o domínio de outro contexto (usa a aplicacao dele)"
-type = "forbidden"
-source_modules = ["economia.precos"]
-forbidden_modules = [
-    "economia.conversa.dominio",
-    "economia.leitura_documentos.dominio",
-    "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
     "economia.receitas.dominio",
     "economia.verificacao.dominio",
 ]
@@ -231,8 +209,7 @@ forbidden_modules = [
     "economia.conversa.dominio",
     "economia.leitura_documentos.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.verificacao.dominio",
 ]
 # passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido
@@ -246,8 +223,7 @@ forbidden_modules = [
     "economia.conversa.dominio",
     "economia.leitura_documentos.dominio",
     "economia.pesquisa_evidencias.dominio",
-    "economia.planejamento.dominio",
-    "economia.precos.dominio",
+    "economia.financas.dominio",
     "economia.receitas.dominio",
 ]
 # passar pela aplicacao do outro contexto, que usa o próprio domínio, é permitido

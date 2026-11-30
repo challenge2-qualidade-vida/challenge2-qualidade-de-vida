@@ -38,8 +38,8 @@ Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`
 
 `tipo(escopo): descrição`. Exemplos:
 
-- `feat(precos): adiciona comparação por preço por unidade`
-- `fix(planejamento): corrige soma do custo estimado da lista`
+- `feat(financas): soma o gasto do mês por categoria`
+- `fix(leitura): corrige o vencimento lido do boleto`
 - `docs(spec): adiciona spec do endpoint do RAG`
 
 Nenhuma IA como coautora: sem linhas `Co-Authored-By` nem menções a ferramentas de IA em commits, merge commits e PRs.

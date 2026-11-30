@@ -4,11 +4,18 @@ Este arquivo vale para qualquer assistente de IA usado no projeto (Claude Code, 
 
 ## Projeto
 
-**EconoMIA:** assistente de planejamento de compras de supermercado, com sistema multiagente (orquestrador, agente de planejamento, Cifrão, Miau-ricio, Mia e Recibaldo), RAG e leitura de imagens. Projeto acadêmico da Residência em IA Brasília.
+**EconoMIA:** assistente de finanças pessoais e alimentação, com sistema multiagente, RAG e leitura de imagens. Projeto acadêmico da Residência em IA Brasília.
+
+- **Mia:** a cara do EconoMIA, o chatbot. Conversa, aciona os outros agentes, confere as respostas e verifica alegações sobre alimentação.
+- **Miau-ricio:** receitas e alimentação.
+- **Recibaldo:** recibos (notas fiscais) e boletos.
+- **Cifrão:** diagnóstico financeiro: gastos, histórico, renda e orçamento.
+
+Supermercado, preços de produtos, promoções, encartes, fontes de salvaguarda e lista de compras saíram do escopo em 30/11/2026 (#122).
 
 ## Leitura obrigatória antes de escrever código
 
-1. [docs/arquitetura/modelo-de-dominio.md](docs/arquitetura/modelo-de-dominio.md): linguagem ubíqua, contextos delimitados e regras de negócio (RN01 a RN15).
+1. [docs/arquitetura/modelo-de-dominio.md](docs/arquitetura/modelo-de-dominio.md): linguagem ubíqua, contextos delimitados e regras de negócio (RN01 a RN40).
 2. A spec da tarefa em `specs/<numero-da-issue>-<nome>/` (`spec.md` e `cenarios.feature`).
 3. [docs/processo/fluxo-de-trabalho.md](docs/processo/fluxo-de-trabalho.md): fluxo de trabalho e convenções.
 
@@ -51,8 +58,8 @@ No Claude Code, esse fluxo está na skill [registrar-decisao](.claude/skills/reg
 - **Idioma:** código em português (classes, funções, variáveis, módulos), seguindo a coluna "Nome no código" do modelo de domínio. Sem acentos nos identificadores (`Orcamento`, `preco_por_unidade`). Comentários e docstrings em português.
 - **Arquitetura:** cada contexto em `src/economia/<contexto>/` com as camadas `dominio`, `aplicacao` e `infraestrutura`. A camada `dominio` não importa frameworks, banco nem bibliotecas de LLM.
 - **Dinheiro:** valores em centavos (inteiro) no objeto de valor `Dinheiro`. Nunca usar `float` para dinheiro.
-- **Cálculos:** somas, comparações e cálculos de preço são funções determinísticas com testes. O LLM nunca calcula valores (RN01).
-- **Preços:** todo preço tem data, fonte e origem (RN02, RN03). O LLM e o RAG não são fonte de preço atual (RN04).
+- **Cálculos:** somas, comparações, totais e variações são funções determinísticas com testes. O LLM nunca calcula valores (RN01).
+- **Valores:** todo gasto tem data e documento de origem, e todo valor lido tem origem (lido ou informado pela pessoa) (RN02, RN03). O LLM e o RAG não são fonte de preço atual (RN04).
 - **Fontes:** respostas baseadas na base de conhecimento citam a fonte. Sem informação, dizer que não encontrou (RN10, RN11).
 - **Prompts:** ficam só no prompt management do Langfuse, fora do código Python e do repositório. O código lê o prompt pelo nome e pelo rótulo (`production` por padrão). Mudar um prompt é criar uma versão nova no Langfuse e mover o rótulo `production`; os testes de contrato (`pytest -m langfuse`) conferem as versões `latest` e `production`.
 - **Testes:** todo código novo vem com testes de unidade. Funcionalidades vêm com os passos BDD dos cenários da spec em `tests/bdd/`.

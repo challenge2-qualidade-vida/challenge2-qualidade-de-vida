@@ -70,7 +70,7 @@ Outras regras:
 - Todos os cálculos das verificações usam centavos inteiros e `Decimal` para quantidade. Nada de `float` em dinheiro.
 - Uma leitura do fallback só substitui a do docTR se passar nas verificações. Se as duas leituras divergirem, o item fica a confirmar com os dois valores à vista.
 - A soma que não fecha marca o documento, não um item específico, porque não dá para saber qual valor está errado. Os itens com outros motivos aparecem primeiro na revisão.
-- Confirmar uma revisão gera o evento `ExtracaoRevisada`. Só depois dele os itens corrigidos ou confirmados alimentam Preços e Receitas.
+- Confirmar uma revisão gera o evento `ExtracaoRevisada`. Só depois dele os itens corrigidos ou confirmados alimentam Finanças (Cifrão) e Receitas.
 - O modelo de visão (LLM) não participa da leitura nem da decisão de confirmar (decisão de 29/11/2026: fallback RapidOCR no lugar do qwen3.5).
 
 ## Categoria da nota, alimentos, resposta e gasto do mês (30/11/2026)
@@ -141,7 +141,7 @@ A resposta devolve o documento com as novas situações. Os erros seguem Problem
 
 ## Fora do escopo
 
-**Pendente nesta entrega (30/11/2026):** a publicação do evento `ExtracaoRevisada`, a entrega dos itens ao Cifrão e a origem "informado pelo usuário" (RN03) no preço corrigido dependem do contexto de Preços, que ainda não existe. Os cenários correspondentes estão marcados `@pendente`.
+**Pendente nesta entrega (30/11/2026):** a publicação do evento `ExtracaoRevisada`, a entrega dos itens ao Cifrão e a origem "informado pelo usuário" (RN03) no preço corrigido dependem do contexto `financas` (Cifrão), que ainda não existe. Os cenários correspondentes estão marcados `@pendente`.
 
 - PDF digital e escaneado (#94).
 - Classificar o item como alimento e mandar para o Cifrão e o Miau-ricio (roteador da POC).
