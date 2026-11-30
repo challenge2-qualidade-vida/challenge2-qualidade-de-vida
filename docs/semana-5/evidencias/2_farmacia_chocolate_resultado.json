@@ -1,0 +1,90 @@
+{
+  "documento_id": "8e1a2e21-190a-463d-aee6-c02171884b6f",
+  "tipo": "imagem",
+  "pergunta": "Quero uma receita com o que comprei",
+  "status": "revisao_pendente",
+  "resposta": "Esta é uma nota fiscal de farmácia, mas identifiquei o item CHOC PRESTIGIO 33G, que pode ser usado numa receita. Confirma que quer usar?",
+  "itens": [],
+  "mensagem_erro": null,
+  "tipo_de_resposta": "confirmar_alimentos",
+  "nota": {
+    "cnpj_emitente": "61412110067810",
+    "data_emissao": null,
+    "total_centavos": 82102,
+    "desconto_documento_centavos": 18753,
+    "categoria": "farmacia",
+    "motivos": [],
+    "mecanismo": "ocr",
+    "itens": [
+      {
+        "indice": 0,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 19679,
+        "valor_total_centavos": 19679,
+        "desconto_centavos": 3584,
+        "confianca": 0.9981,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 1,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 76639,
+        "valor_total_centavos": 76639,
+        "desconto_centavos": 14739,
+        "confianca": 0.9851,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 2,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 2149,
+        "valor_total_centavos": 2149,
+        "desconto_centavos": 215,
+        "confianca": 0.999,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 3,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 2149,
+        "valor_total_centavos": 2149,
+        "desconto_centavos": 215,
+        "confianca": 0.9998,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 4,
+        "descricao": "CHOC PRESTIGIO 33G",
+        "quantidade": "1.000",
+        "unidade": "UN",
+        "preco_unitario_centavos": 239,
+        "valor_total_centavos": 239,
+        "desconto_centavos": 0,
+        "confianca": 0.9913,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": true
+      }
+    ]
+  },
+  "alimentos": [
+    "CHOC PRESTIGIO 33G"
+  ],
+  "gasto_do_mes": null
+}

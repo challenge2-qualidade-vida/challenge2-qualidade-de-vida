@@ -5,6 +5,8 @@
 *.key
 
 # Python
+.coverage
+coverage.xml
 __pycache__/
 *.py[cod]
 .venv/
@@ -28,3 +30,11 @@ Thumbs.db
 node_modules/
 site/dist/
 site/.astro/
+
+# Frontend
+frontend/dist/
+data/cache/
+
+# Benchmark de OCR: imagens reais com dados pessoais, nunca versionar
+EconoMIA -Benchmark OCR -Notas */
+data/benchmark_ocr/

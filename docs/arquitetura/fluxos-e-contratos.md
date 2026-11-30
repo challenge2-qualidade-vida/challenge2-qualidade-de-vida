@@ -60,6 +60,8 @@ sequenceDiagram
 
 ## 3. Fluxo da busca de receitas (RN26)
 
+> **A definir (05/11/2026):** com a troca do TudoGostoso pelos datasets afrodite.json e RecipeNLG, não há fonte para a busca sob demanda. O fluxo abaixo vale quando houver uma. Ver "Fonte de receitas" no [modelo de domínio](modelo-de-dominio.md).
+
 ```mermaid
 sequenceDiagram
     participant F as Frontend
@@ -101,7 +103,7 @@ sequenceDiagram
     A->>B: ExtracaoRevisada: histórico de compras e comparação (RN20, RN22)
 ```
 
-Itens com nível de confiança abaixo de 0,85 aparecem destacados na revisão (RN09). Se a nota já foi cadastrada, a tarefa termina com a notificação de nota repetida.
+Itens com nível de confiança abaixo de 0,90 aparecem destacados na revisão (RN09; o limite era 0,85 até 29/11/2026). Se a nota já foi cadastrada, a tarefa termina com a notificação de nota repetida.
 
 ## 5. Rotas iniciais da API
 
@@ -117,6 +119,7 @@ Proposta para a #31. O formato final de cada rota fica no OpenAPI.
 | `POST /api/v1/notas`, `GET /notas/{id}`, `POST /notas/{id}/revisao` | Nota fiscal e revisão |
 | `GET /api/v1/notificacoes`, `POST /notificacoes/{id}/lida` | Central de notificações |
 | `DELETE /api/v1/conta` | Exclusão da conta e de todos os dados (RN15, RN25) |
+| `POST /api/v1/receitas/perguntas` | Pergunta ao Miau-ricio (RAG): resposta com as fontes, sem passar pelo orquestrador. Implementada para a demonstração da semana 2 ([spec 24](../../specs/24-endpoint-rag/spec.md)) |
 | `GET /saude` | Rota de saúde |
 
 ## 6. Contratos dos agentes

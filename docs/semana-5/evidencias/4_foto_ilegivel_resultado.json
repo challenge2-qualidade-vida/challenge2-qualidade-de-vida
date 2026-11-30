@@ -1,0 +1,13 @@
+{
+  "documento_id": "c7faa08c-8642-4a45-b8dc-248272aa00b1",
+  "tipo": "imagem",
+  "pergunta": "Quanto gastei nesta nota?",
+  "status": "foto_ilegivel",
+  "resposta": "Não consegui ler a foto com segurança. Envie outra foto, com a nota inteira, reta, bem iluminada e sem tremer.",
+  "itens": [],
+  "mensagem_erro": null,
+  "tipo_de_resposta": "foto_ilegivel",
+  "nota": null,
+  "alimentos": [],
+  "gasto_do_mes": null
+}

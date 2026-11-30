@@ -1,0 +1,463 @@
+"""Rotas HTTP para recebimento e consulta de documentos (#92)."""
+
+import logging
+import uuid
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from redis import Redis
+from rq import Queue
+
+from economia.api.evidencias import RotaComProblemDetails
+from economia.compartilhado.configuracao import obter_configuracao
+from economia.leitura_documentos.aplicacao.casos_de_uso_documentos import (
+    EncaminharDocumento,
+    FalhaAoEnfileirarDocumento,
+    FalhaAoRegistrarDocumento,
+)
+from economia.leitura_documentos.aplicacao.portas_documentos import (
+    ArquivoParaProcessamento,
+    RepositorioEstadoDocumento,
+)
+from economia.leitura_documentos.infraestrutura.fila_documentos_rq import (
+    FilaDocumentosRQ,
+)
+from economia.leitura_documentos.infraestrutura.repositorio_estado_documento_redis import (
+    RepositorioEstadoDocumentoRedis,
+)
+from economia.worker.processar_documento import processar_documento
+
+logger = logging.getLogger(__name__)
+
+roteador = APIRouter(route_class=RotaComProblemDetails)
+
+TAMANHO_BLOCO = 64 * 1024
+
+TIPOS_PERMITIDOS = {
+    ".jpg": ("image/jpeg", "imagem"),
+    ".jpeg": ("image/jpeg", "imagem"),
+    ".png": ("image/png", "imagem"),
+    ".pdf": ("application/pdf", "pdf"),
+}
+
+ASSINATURA_PNG = b"\x89PNG\r\n\x1a\n"
+FINAL_PNG = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
+def obter_repositorio_documentos() -> RepositorioEstadoDocumento:
+    """Disponibiliza o repositório Redis de documentos."""
+
+    configuracao = obter_configuracao()
+
+    try:
+        cliente = Redis.from_url(configuracao.redis_url)
+        return RepositorioEstadoDocumentoRedis(
+            cliente=cliente,
+            ttl_segundos=configuracao.documentos_ttl_segundos,
+        )
+    except Exception as erro:
+        logger.exception("Não foi possível inicializar o Redis.")
+        raise HTTPException(
+            status_code=503,
+            detail="O serviço de documentos está temporariamente indisponível.",
+        ) from erro
+
+
+def obter_caso_encaminhar_documento(
+    repositorio: Annotated[
+        RepositorioEstadoDocumento,
+        Depends(obter_repositorio_documentos),
+    ],
+) -> EncaminharDocumento:
+    """Monta o caso de uso com os adaptadores Redis e RQ."""
+
+    configuracao = obter_configuracao()
+
+    try:
+        cliente = Redis.from_url(configuracao.redis_url)
+        fila_rq = Queue(
+            configuracao.fila_documentos,
+            connection=cliente,
+        )
+
+        fila = FilaDocumentosRQ(
+            fila=fila_rq,
+            funcao_processamento=processar_documento,
+            ttl_segundos=configuracao.documentos_ttl_segundos,
+        )
+
+        return EncaminharDocumento(
+            repositorio=repositorio,
+            fila=fila,
+        )
+    except Exception as erro:
+        logger.exception("Não foi possível inicializar a fila de documentos.")
+        raise HTTPException(
+            status_code=503,
+            detail="O serviço de documentos está temporariamente indisponível.",
+        ) from erro
+
+
+def _validar_conteudo(
+    conteudo: bytes,
+    extensao: str,
+    mime_type: str,
+) -> None:
+    """Confere a assinatura e a integridade básica do arquivo."""
+
+    if extensao in {".jpg", ".jpeg"}:
+        valido = (
+            mime_type == "image/jpeg"
+            and len(conteudo) >= 4
+            and conteudo.startswith(b"\xff\xd8\xff")
+            and conteudo.endswith(b"\xff\xd9")
+        )
+
+    elif extensao == ".png":
+        valido = (
+            mime_type == "image/png"
+            and conteudo.startswith(ASSINATURA_PNG)
+            and conteudo.endswith(FINAL_PNG)
+        )
+
+    elif extensao == ".pdf":
+        valido = (
+            mime_type == "application/pdf"
+            and conteudo.startswith(b"%PDF-")
+            and b"%%EOF" in conteudo[-1024:]
+        )
+
+    else:
+        valido = False
+
+    if not valido:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "O conteúdo do arquivo está vazio, corrompido "
+                "ou não corresponde ao formato informado."
+            ),
+        )
+
+
+async def _ler_upload(
+    arquivo: UploadFile,
+    limite_bytes: int,
+) -> bytes:
+    """Lê o arquivo em blocos e respeita o limite real de bytes."""
+
+    partes: list[bytes] = []
+    total = 0
+
+    while bloco := await arquivo.read(TAMANHO_BLOCO):
+        total += len(bloco)
+
+        if total > limite_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail="O arquivo excede o tamanho máximo permitido.",
+            )
+
+        partes.append(bloco)
+
+    if total == 0:
+        raise HTTPException(
+            status_code=422,
+            detail="O arquivo enviado está vazio.",
+        )
+
+    return b"".join(partes)
+
+
+def _salvar_temporario(
+    conteudo: bytes,
+    diretorio: Path,
+    extensao: str,
+    documento_id: str,
+) -> Path:
+    """Salva o conteúdo validado no diretório temporário compartilhado."""
+
+    caminho = diretorio / f"{documento_id}{extensao}"
+
+    try:
+        diretorio.mkdir(parents=True, exist_ok=True)
+        caminho.write_bytes(conteudo)
+    except OSError as erro:
+        logger.exception("Não foi possível salvar o arquivo temporário.")
+
+        try:
+            caminho.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Não foi possível remover o arquivo temporário parcial.")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível preparar o documento enviado.",
+        ) from erro
+
+    return caminho
+
+
+@roteador.post(
+    "/api/v1/documentos",
+    status_code=202,
+    tags=["documentos"],
+    summary="Envia um documento para processamento assíncrono",
+)
+async def enviar_documento(
+    pergunta: Annotated[str | None, Form()] = None,
+    arquivo: Annotated[UploadFile | None, File()] = None,
+    caso_de_uso: Annotated[
+        EncaminharDocumento,
+        Depends(obter_caso_encaminhar_documento),
+    ] = None,
+    identificador_anonimo: Annotated[
+        str | None,
+        Header(
+            alias="X-Identificador-Anonimo",
+            description="UUID v4 gerado no navegador; soma a nota no gasto do mês (RN33)",
+        ),
+    ] = None,
+) -> JSONResponse:
+    """Valida, registra e encaminha uma imagem ou PDF para o worker."""
+
+    try:
+        if pergunta is None or not pergunta.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="A pergunta não pode ser vazia.",
+            )
+
+        if arquivo is None:
+            raise HTTPException(
+                status_code=400,
+                detail="É necessário enviar um arquivo.",
+            )
+
+        nome = arquivo.filename or ""
+        extensao = Path(nome).suffix.lower()
+
+        if extensao not in TIPOS_PERMITIDOS:
+            raise HTTPException(
+                status_code=415,
+                detail=(
+                    "Formato de arquivo não suportado. Envie JPG, JPEG, PNG ou PDF."
+                ),
+            )
+
+        mime_esperado, tipo = TIPOS_PERMITIDOS[extensao]
+        mime_informado = (arquivo.content_type or "").lower()
+
+        if mime_informado != mime_esperado:
+            raise HTTPException(
+                status_code=415,
+                detail=(
+                    "O tipo MIME informado não é compatível com a extensão do arquivo."
+                ),
+            )
+
+        configuracao = obter_configuracao()
+
+        conteudo = await _ler_upload(
+            arquivo,
+            configuracao.documentos_tamanho_maximo_bytes,
+        )
+
+        _validar_conteudo(
+            conteudo,
+            extensao,
+            mime_informado,
+        )
+
+        documento_id = str(uuid.uuid4())
+
+        caminho = _salvar_temporario(
+            conteudo=conteudo,
+            diretorio=configuracao.documentos_diretorio_temporario,
+            extensao=extensao,
+            documento_id=documento_id,
+        )
+
+        dados: ArquivoParaProcessamento = {
+            "documento_id": documento_id,
+            "pergunta": pergunta.strip(),
+            "caminho_arquivo": caminho,
+            "tipo": tipo,
+            "identificador": _identificador(identificador_anonimo),
+        }
+
+        tarefa_id = caso_de_uso.executar(dados)
+
+        return JSONResponse(
+            status_code=202,
+            content={
+                "documento_id": documento_id,
+                "tarefa_id": tarefa_id,
+                "tipo": tipo,
+                "pergunta": pergunta.strip(),
+                "status": "encaminhado",
+                "resposta": None,
+                "itens": None,
+            },
+        )
+
+    except (FalhaAoEnfileirarDocumento, FalhaAoRegistrarDocumento) as erro:
+        logger.exception("Não foi possível encaminhar o documento.")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível encaminhar o documento para processamento.",
+        ) from erro
+
+    finally:
+        if arquivo is not None:
+            await arquivo.close()
+
+
+@roteador.get(
+    "/api/v1/documentos/{documento_id}",
+    tags=["documentos"],
+    summary="Consulta o estado de processamento de um documento",
+)
+def consultar_documento(
+    documento_id: str,
+    repositorio: Annotated[
+        RepositorioEstadoDocumento,
+        Depends(obter_repositorio_documentos),
+    ],
+) -> dict[str, object]:
+    """Retorna o estado atual do processamento."""
+
+    estado = repositorio.obter(documento_id)
+
+    if estado is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Documento não encontrado ou expirado.",
+        )
+
+    return dict(estado)
+
+
+def _identificador(valor: str | None) -> str | None:
+    """Só um UUID v4 vale como identificador anônimo; outros valores são ignorados."""
+    from economia.conversa.dominio.identificadores import IdentificadorAnonimo
+
+    identificador = IdentificadorAnonimo.ler(valor)
+    return identificador.valor if identificador else None
+
+
+# --- revisão da leitura (spec 93) ----------------------------------------------------
+
+
+class AcaoNaRevisao(BaseModel):
+    indice: int = Field(ge=0, description="Posição do item em `nota.itens`")
+    acao: Literal["confirmar", "corrigir", "remover"]
+    valor_total_centavos: int | None = Field(default=None, ge=0)
+    descricao: str | None = None
+
+
+class RevisaoDaNota(BaseModel):
+    itens: list[AcaoNaRevisao] = Field(min_length=1)
+
+
+class ReceitasDaApi:
+    """O Miau-ricio da API como `ResponderDeReceitas` (texto da resposta e fontes)."""
+
+    def __init__(self, caso) -> None:
+        self._caso = caso
+
+    def responder(self, pergunta: str) -> str | None:
+        from economia.receitas.aplicacao.responder_pergunta import formatar_fonte
+
+        resposta = self._caso.responder(pergunta)
+        if not resposta.encontrou:
+            return None  # RN11: a base não tem a informação
+        if not resposta.trechos:
+            return resposta.texto
+        fontes = "\n".join(f"- {formatar_fonte(t)}" for t in resposta.trechos)
+        return f"{resposta.texto}\n\nFontes:\n{fontes}"
+
+
+def obter_receitas():
+    # importado aqui: a app importa este roteador
+    from economia.api.app import obter_caso_de_uso
+
+    return ReceitasDaApi(obter_caso_de_uso())
+
+
+@roteador.post(
+    "/api/v1/documentos/{documento_id}/revisao",
+    tags=["documentos"],
+    summary="Confirma, corrige ou remove itens lidos e refaz a resposta",
+)
+def revisar_documento(
+    documento_id: str,
+    revisao: RevisaoDaNota,
+    repositorio: Annotated[
+        RepositorioEstadoDocumento,
+        Depends(obter_repositorio_documentos),
+    ],
+    receitas: Annotated[object, Depends(obter_receitas)],
+) -> dict[str, object]:
+    """Aplica a revisão da pessoa (RN09) e responde de novo.
+
+    Numa nota que não é de mercado, confirmar um alimento é o "sim" para usá-lo na receita
+    (RN34). O gasto do mês é somado quando a nota fica sem pendências pela primeira vez.
+    """
+    from economia.leitura_documentos.aplicacao.ler_nota_fiscal import (
+        AcaoDeRevisaoInvalida,
+        LerNotaFiscal,
+        aplicar_revisao,
+        nota_de_dict,
+        nota_para_dict,
+    )
+    from economia.worker.processar_documento import _repositorio_de_gastos
+
+    estado = repositorio.obter(documento_id)
+    if estado is None:
+        raise HTTPException(
+            status_code=404, detail="Documento não encontrado ou expirado."
+        )
+    if not estado.get("nota") or estado["status"] not in (
+        "revisao_pendente",
+        "concluido",
+    ):
+        raise HTTPException(
+            status_code=409, detail="Este documento não tem uma nota lida para revisar."
+        )
+
+    try:
+        nota, alimentos_aprovados = aplicar_revisao(
+            nota_de_dict(estado["nota"]),
+            [acao.model_dump(exclude_none=True) for acao in revisao.itens],
+        )
+    except AcaoDeRevisaoInvalida as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+
+    configuracao = obter_configuracao()
+    ja_somado = estado["status"] == "concluido"
+    caso = LerNotaFiscal(
+        leitor=None,  # type: ignore[arg-type]  # a revisão não lê a foto de novo
+        fallback=None,
+        estruturador=None,
+        receitas=receitas,  # type: ignore[arg-type]
+        gastos=None if ja_somado else _repositorio_de_gastos(configuracao),
+        limiar_confianca=configuracao.limiar_confianca_leitura,
+        limiar_pagina=configuracao.limiar_confianca_pagina,
+    )
+    resultado = caso.responder(
+        nota, estado["pergunta"], estado.get("identificador"), alimentos_aprovados
+    )
+    atualizacoes = {
+        "status": resultado.status,
+        "resposta": resultado.resposta,
+        "tipo_de_resposta": resultado.tipo_de_resposta,
+        "nota": nota_para_dict(nota),
+        "alimentos": resultado.alimentos,
+        "gasto_do_mes": resultado.gasto_do_mes or estado.get("gasto_do_mes"),
+    }
+    repositorio.atualizar(documento_id, atualizacoes)
+    return {**dict(estado), **atualizacoes}
