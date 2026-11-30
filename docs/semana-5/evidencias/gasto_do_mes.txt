@@ -1,0 +1,7 @@
+ ano_mes | categoria | valor_centavos | quantidade_notas 
+---------+-----------+----------------+------------------
+ 2019-02 | farmacia  |           4257 |                1
+ 2026-11 | farmacia  |          82102 |                1
+ 2026-11 | mercado   |           7212 |                2
+(3 rows)
+

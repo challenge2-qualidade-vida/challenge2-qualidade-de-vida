@@ -1,6 +1,6 @@
 # Andamento da entrega multimodal (semana 5)
 
-> Registro de onde a implementação parou, para retomar sem perder contexto. Atualizado em 30/11/2026, por volta da 01h40. Plano aprovado: foto da nota + pergunta → resposta (#80, #93). Prazo: 30/11/2026, 08h00.
+> Registro de onde a implementação parou, para retomar sem perder contexto. Atualizado em 30/11/2026, por volta das 02h30. Plano aprovado: foto da nota + pergunta → resposta (#80, #93). Prazo: 30/11/2026, 08h00.
 
 ## Situação por etapa do plano
 
@@ -12,10 +12,10 @@
 | 3 | Infraestrutura | ✅ `infraestrutura/ocr.py` (docTR com 4 rotações e RapidOCR na página desvirada) e `infraestrutura/estruturador_llm.py` (Ollama e prompt do Langfuse). **O prompt `recibaldo/estruturar_itens` ainda não existe no Langfuse** (precisa de confirmação para publicar) |
 | 4 | Caso de uso, worker e API | ✅ `aplicacao/ler_nota_fiscal.py` (`LerNotaFiscal`, `aplicar_revisao`, serialização), o worker sem o placeholder, o `POST` com `X-Identificador-Anonimo` e o novo `POST /api/v1/documentos/{id}/revisao` |
 | 5 | Gasto do mês no PostgreSQL | ✅ `migracoes/V1__gasto_do_mes.sql`, `infraestrutura/repositorio_gastos_postgres.py` (upsert com SQLAlchemy Core) e os serviços `flyway` e `worker` no `docker-compose.yml`. Visto de ponta a ponta: soma por mês e categoria, acumula entre notas e não soma duas vezes na revisão; sem data lida, usa o mês do envio (`mes_presumido`) |
-| 6 | Spec e testes | ⬜ A suíte existente passa (701 testes) e o import-linter também (10 contratos). Faltam: cenários novos da spec 93 (categoria, alimento, receita, farmácia, gasto), os testes de unidade do domínio e do caso de uso, os passos BDD e o contrato do prompt novo |
+| 6 | Spec e testes | ✅ 795 testes, 90% de cobertura, 15 cenários BDD da spec 93 (2 marcados `@pendente`). Falta só o contrato do prompt novo, que depende da etapa 7. Texto antigo: A suíte existente passa (701 testes) e o import-linter também (10 contratos). Faltam: cenários novos da spec 93 (categoria, alimento, receita, farmácia, gasto), os testes de unidade do domínio e do caso de uso, os passos BDD e o contrato do prompt novo |
 | 7 | Prompt no Langfuse | ⬜ Criar `recibaldo/estruturar_itens` com o rótulo `production` (pedir confirmação antes) |
-| 8 | Documento da entrega | ⬜ `docs/semana-5/entrega-multimodal.md` |
-| 9 | Evidências e PR | 🟡 Os 4 casos rodaram pela API (JSONs na pasta de rascunho da sessão); falta copiar para `docs/semana-5/evidencias/`, push e PR |
+| 8 | Documento da entrega | ✅ [entrega-multimodal.md](entrega-multimodal.md) |
+| 9 | Evidências e PR | 🟡 Evidências em [evidencias/](evidencias/) (itens não alimentícios trocados por marcador); faltam push e PR |
 
 ## Último ponto de trabalho
 
@@ -31,7 +31,7 @@ Ajustes feitos nesta rodada:
 - O caso de uso tenta outras combinações de ingredientes (`combinacoes_para_receita`): a lista inteira, a lista sem um de cada vez e os três primeiros. Sem resultado, responde que a base não tem receita com aqueles ingredientes.
 - O gasto ganhou `mes_presumido`, para quando a data da nota não foi lida.
 
-**Próximo passo:** etapa 6 (testes de unidade do domínio e do caso de uso, cenários novos da spec 93 e passos BDD).
+**Próximo passo:** com a confirmação da pessoa, criar o prompt `recibaldo/estruturar_itens` no Langfuse (etapa 7), dar push e abrir o PR.
 
 ## Ambiente da demo (local)
 

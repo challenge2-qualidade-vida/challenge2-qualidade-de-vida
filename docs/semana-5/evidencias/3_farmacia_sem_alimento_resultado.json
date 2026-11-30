@@ -1,0 +1,67 @@
+{
+  "documento_id": "d8ca8067-c4d0-45a3-a75b-53f13f9b63f5",
+  "tipo": "imagem",
+  "pergunta": "Quero uma receita",
+  "status": "concluido",
+  "resposta": "Esta é uma nota fiscal de farmácia e não encontrei nela itens que possam ser usados numa receita.",
+  "itens": [],
+  "mensagem_erro": null,
+  "tipo_de_resposta": "sem_alimentos",
+  "nota": {
+    "cnpj_emitente": "06626253096248",
+    "data_emissao": "2019-02-07",
+    "total_centavos": 4257,
+    "desconto_documento_centavos": 0,
+    "categoria": "farmacia",
+    "motivos": [],
+    "mecanismo": "ocr",
+    "itens": [
+      {
+        "indice": 0,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1",
+        "unidade": "FR",
+        "preco_unitario_centavos": 2884,
+        "valor_total_centavos": 2884,
+        "desconto_centavos": 404,
+        "confianca": 0.9998,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 1,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1",
+        "unidade": "UN",
+        "preco_unitario_centavos": 1363,
+        "valor_total_centavos": 1363,
+        "desconto_centavos": 266,
+        "confianca": 0.9986,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      },
+      {
+        "indice": 2,
+        "descricao": "[item não alimentício]",
+        "quantidade": "1",
+        "unidade": "UN",
+        "preco_unitario_centavos": 847,
+        "valor_total_centavos": 847,
+        "desconto_centavos": 167,
+        "confianca": 0.9937,
+        "situacao": "confirmado",
+        "motivos": [],
+        "alimento": false
+      }
+    ]
+  },
+  "alimentos": [],
+  "gasto_do_mes": {
+    "mes": "2019-02",
+    "categoria": "farmacia",
+    "valor_da_nota_centavos": 4257,
+    "acumulado_centavos": 4257
+  }
+}
