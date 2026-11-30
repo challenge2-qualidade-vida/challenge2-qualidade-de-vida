@@ -1018,3 +1018,15 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .faltando ul { margin: 4px 0 0; padding-left: 18px; }
 .fontes-resposta { margin: 10px 0 0; padding-left: 0; list-style: none; font-size: 0.78rem; overflow-wrap: anywhere; }
 .fontes-resposta li { margin-bottom: 4px; }
+
+/* ---------- Chat da Mia: anexo e respostas dos gatos ---------- */
+.botao-anexo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--fundo); border: 2px solid var(--borda); cursor: pointer; font-size: 1.1rem; }
+.botao-anexo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.botao-anexo:focus-within { outline: 2px solid var(--marca); }
+.anexo-escolhido { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; margin: 6px 0; overflow-wrap: anywhere; }
+.anexo-msg { display: block; margin-top: 4px; font-size: 0.78rem; opacity: 0.85; }
+.situacao-mia { display: block; color: var(--suave); font-style: italic; }
+.quem-respondeu { margin: 0 0 6px; }
+.aviso-mia { margin: 8px 0 0; font-size: 0.85rem; color: var(--marca-escura); }
+.documento-na-conversa { margin-top: 8px; white-space: normal; }
+.documento-na-conversa .cartao { margin-bottom: 8px; box-shadow: none; }

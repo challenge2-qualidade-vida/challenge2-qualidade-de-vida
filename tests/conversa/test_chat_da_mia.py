@@ -148,6 +148,19 @@ def test_receita_com_o_que_comprei_usa_o_ultimo_recibo():
     ]
 
 
+def test_receita_do_recibo_tenta_outra_combinacao_quando_nao_encontra():
+    recibaldo = Recibaldo(alimentos=["tomate", "cebola"])
+    mia, agentes = _mia(recibaldo=recibaldo, miauricio=MiauRicio(encontra_na=2))
+    conversa = mia.criar_conversa()
+    _eventos(mia, conversa, "", anexo={})
+    eventos = _eventos(mia, conversa, "e com isso, o que cozinho?")
+    assert agentes["miauricio"].perguntas == [
+        "Que receita posso fazer com tomate e cebola?",
+        "Que receita posso fazer com tomate?",
+    ]
+    assert eventos[-2].dados["receitas"]["encontrou"] is True
+
+
 def test_sem_recibo_na_conversa_a_pergunta_vai_como_esta():
     mia, agentes = _mia()
     _eventos(mia, mia.criar_conversa(), "Que receita posso fazer com o que comprei?")

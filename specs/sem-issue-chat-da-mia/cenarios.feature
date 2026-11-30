@@ -33,6 +33,13 @@ Funcionalidade: Chat da Mia com texto e imagem
     Quando eu escrevo "Que receita posso fazer com o que comprei?"
     Então o Miau-ricio recebe a pergunta com "tomate" e "cebola"
 
+  Cenário: Sem receita para a lista inteira, a Mia tenta menos alimentos
+    Dado que a conversa já tem um recibo lido com "tomate" e "cebola"
+    E que o Miau-ricio só encontra receita na segunda tentativa
+    Quando eu escrevo "Que receita posso fazer com o que comprei?"
+    Então o Miau-ricio recebe primeiro "tomate" e "cebola" e depois só "tomate"
+    E a resposta traz o texto do Miau-ricio com as fontes
+
   Cenário: Resposta sem fonte não chega à tela
     Dado que o Miau-ricio diz que encontrou a resposta, mas sem nenhuma fonte
     Quando eu escrevo "Como guardar alface?"

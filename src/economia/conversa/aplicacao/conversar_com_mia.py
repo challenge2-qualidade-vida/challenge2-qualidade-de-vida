@@ -76,7 +76,7 @@ class Recibaldo(Protocol):
 
     def consultar(self, documento_id: str) -> dict[str, Any] | None: ...
 
-    def pergunta_de_receita(self, documento_id: str, texto: str) -> str | None: ...
+    def perguntas_de_receita(self, documento_id: str, texto: str) -> list[str]: ...
 
 
 class MemoriaDaConversa(Protocol):
@@ -236,15 +236,19 @@ class ConversarComMia:
         }
 
     def _no_miauricio(self, estado: EstadoDaMia) -> EstadoDaMia:
-        pergunta = estado.texto
+        """Com o último recibo, tenta as combinações de alimentos até achar receita."""
+        perguntas = [estado.texto]
         if estado.ultimo_documento and usa_o_ultimo_recibo(estado.texto):
-            pergunta = (
-                self._recibaldo.pergunta_de_receita(
+            perguntas = (
+                self._recibaldo.perguntas_de_receita(
                     estado.ultimo_documento, estado.texto
                 )
-                or pergunta
+                or perguntas
             )
-        receitas = self._miauricio.responder(pergunta)
+        for pergunta in perguntas:
+            receitas = self._miauricio.responder(pergunta)
+            if receitas.get("encontrou"):
+                break
         return replace(
             estado,
             receitas=receitas,

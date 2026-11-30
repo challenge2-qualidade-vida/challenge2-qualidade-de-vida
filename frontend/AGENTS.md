@@ -4,7 +4,7 @@ Vale para pessoas e assistentes de IA que mexem em `frontend/`. As regras gerais
 
 ## O que é
 
-App React + Vite + TypeScript que consome a API do grupo sob `/api/v1`, com o visual aprovado da `develop_gui`. Desde 30/11/2026 (#122), só tem as telas que o backend atende (Recibo, Receitas e Verificar); só o login é falso, em `src/api/login-falso`.
+App React + Vite + TypeScript que consome a API do grupo sob `/api/v1`, com o visual aprovado da `develop_gui`. Desde 30/11/2026 (#122), só tem as telas que o backend atende (Mia, Recibo, Receitas e Verificar); só o login é falso, em `src/api/login-falso`.
 
 ## Termos
 
@@ -24,7 +24,7 @@ Supermercado, preços de produtos, promoções, encartes e lista de compras saí
 ## Regras
 
 - **Visual:** não mude cores, textos, espaçamentos nem animações. O CSS é o original, em `src/estilos/estilo.css`. Mudança de visual só com pedido do Guilherme.
-- **API:** só pelo cliente gerado (`src/api/cliente.ts`). Nada de `fetch` escrito à mão para a API.
+- **API:** só pelo cliente gerado (`src/api/cliente.ts`). Nada de `fetch` escrito à mão para a API. A única exceção é o stream SSE do chat da Mia, em `src/api/sse.ts`, porque o openapi-fetch não lê streams.
 - **Contrato:** os tipos vêm de `openapi/provisorio.yaml` (`npm run tipos-api`). Não edite `src/api/esquema.d.ts` à mão.
 - **Erros:** toda resposta de erro é Problem Details. Use `ProblemaDaApi` e `mensagemDoProblema` (`src/api/problemas.ts`).
 - **Dinheiro:** a API manda centavos (inteiro). Formate só na tela, com `reais()` de `src/util/formato.ts`. O frontend não calcula valores (RN01).

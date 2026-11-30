@@ -9,10 +9,11 @@ import { Configuracoes } from "./telas/Configuracoes";
 import { Conversa } from "./telas/Conversa";
 import { Documento } from "./telas/Documento";
 import { Inicio } from "./telas/Inicio";
+import { Mia } from "./telas/Mia";
 import { Verificar } from "./telas/Verificar";
 
-// Só as telas que o backend atende (#122): Recibaldo (Documento), Miau-ricio (Conversa) e a
-// verificação de alegações da Mia. O login ainda é falso (src/api/login-falso).
+// Só as telas que o backend atende (#122): o chat da Mia, que chama os outros gatos, e uma tela
+// por gato: Recibaldo (Documento), Miau-ricio (Conversa) e a verificação de alegações. O login ainda é falso (src/api/login-falso).
 function Telas() {
   const { aba } = useNavegacao();
   useEffect(() => { prepararAnimacoes(); iniciarCena3d(); }, []);
@@ -21,6 +22,7 @@ function Telas() {
       <BarraDoTopo />
       <main>
         <Inicio visivel={aba === "inicio"} />
+        <Mia visivel={aba === "mia"} />
         <Documento visivel={aba === "documento"} />
         <Conversa visivel={aba === "chat"} />
         <Verificar visivel={aba === "verificar"} />

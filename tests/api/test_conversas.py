@@ -176,10 +176,9 @@ def test_adaptadores_dos_agentes(monkeypatch):
     assert encaminhados == [{"documento_id": "doc-1", "pergunta": "Quanto deu?"}]
     assert recibaldo.consultar("doc-1")["status"] == "concluido"
     assert recibaldo.consultar("outro") is None
-    assert recibaldo.pergunta_de_receita("doc-1", "com isso") == (
-        "Que receita posso fazer com tomate?"
-    )
-    assert recibaldo.pergunta_de_receita("outro", "com isso") is None
+    perguntas = recibaldo.perguntas_de_receita("doc-1", "com isso")
+    assert perguntas[0] == "Que receita posso fazer com tomate?"
+    assert recibaldo.perguntas_de_receita("outro", "com isso") == []
 
 
 def test_conversa_real_monta_o_grafo(monkeypatch):

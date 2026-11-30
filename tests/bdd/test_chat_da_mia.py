@@ -88,6 +88,11 @@ def recibo_lido(contexto, a, b):
     _enviar(contexto, "Quanto deu?", foto=True)
 
 
+@given("que o Miau-ricio só encontra receita na segunda tentativa")
+def segunda_tentativa(contexto):
+    contexto["miauricio"].encontra_na = len(contexto["miauricio"].perguntas) + 2
+
+
 @given("que o Miau-ricio diz que encontrou a resposta, mas sem nenhuma fonte")
 def sem_fonte(contexto):
     contexto["miauricio"].fontes = False
@@ -169,6 +174,14 @@ def pergunta_com_alimentos(contexto, a, b):
     assert contexto["miauricio"].perguntas[-1] == (
         f"Que receita posso fazer com {a} e {b}?"
     )
+
+
+@then(parsers.parse('o Miau-ricio recebe primeiro "{a}" e "{b}" e depois só "{c}"'))
+def tentativas(contexto, a, b, c):
+    assert contexto["miauricio"].perguntas[-2:] == [
+        f"Que receita posso fazer com {a} e {b}?",
+        f"Que receita posso fazer com {c}?",
+    ]
 
 
 @then("a Mia diz que não encontrou uma resposta com fonte")

@@ -353,11 +353,14 @@ def combinacoes_para_receita(alimentos: list[str]) -> list[list[str]]:
     return unicas[:TENTATIVAS_DE_RECEITA]
 
 
-def pergunta_de_receita_do_recibo(pergunta: str, alimentos: list[str]) -> str:
-    """Pergunta ao Miau-ricio com os alimentos de um recibo já lido (chat da Mia).
+def perguntas_de_receita_do_recibo(pergunta: str, alimentos: list[str]) -> list[str]:
+    """Perguntas ao Miau-ricio com os alimentos de um recibo já lido (chat da Mia).
 
-    Serviço da aplicação para outros contextos: a conversa não importa o domínio daqui.
+    Uma por combinação de `combinacoes_para_receita`, da lista inteira para a menor, como
+    na resposta da própria leitura. Serviço da aplicação para outros contextos: a conversa
+    não importa o domínio daqui.
     """
-    from economia.leitura_documentos.dominio.resposta import pergunta_para_o_miau_ricio
-
-    return pergunta_para_o_miau_ricio(pergunta, alimentos)
+    return [
+        regras_de_resposta.pergunta_para_o_miau_ricio(pergunta, lista)
+        for lista in combinacoes_para_receita(alimentos)
+    ]

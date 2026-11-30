@@ -5,12 +5,13 @@ Interface da EconoMIA com o visual da `develop_gui` (cena 3D, gatos e animaçõe
 | Tela | Gato | Rota do backend |
 | --- | --- | --- |
 | Início | a turma | nenhuma |
+| Mia | Mia, que chama os outros gatos | `POST /conversas`, `POST /conversas/{id}/mensagens` (SSE, com texto e foto) |
 | Recibo | Recibaldo | `POST /documentos`, `GET /documentos/{id}`, `POST /documentos/{id}/revisao` |
 | Receitas | Miau-ricio | `POST /receitas/perguntas` |
 | Verificar | Mia | `POST /verificacoes` |
 | Configurações | Mia | nenhuma |
 
-As telas de supermercado e preços (Cesta, Perto de mim, Tabela de preços e o Cupom pelo QR code da SEFAZ) saíram com o escopo novo e estão no histórico do Git. O Cifrão (diagnóstico financeiro) ainda não tem tela nem rota; aparece no Início como "em breve". O chat da Mia, que vai acionar todos os gatos por `POST /conversas` com SSE, também não existe ainda: a tela Receitas pergunta direto ao Miau-ricio.
+As telas de supermercado e preços (Cesta, Perto de mim, Tabela de preços e o Cupom pelo QR code da SEFAZ) saíram com o escopo novo e estão no histórico do Git. O Cifrão (diagnóstico financeiro) ainda não tem tela nem rota; aparece no Início como "em breve". A tela Mia é o assistente multimodal: recebe texto e a foto do recibo e chama o gato certo ([spec](../specs/sem-issue-chat-da-mia/spec.md)). As telas de cada gato continuam, para quem quer ir direto.
 
 ## Rodar
 
@@ -33,7 +34,7 @@ O Vite repassa `/api/v1` para a API (`vite.config.ts`). Para outra porta: `ECONO
 
 ## Contrato com o backend
 
-O contrato fica em [`openapi/provisorio.yaml`](openapi/provisorio.yaml) e gera os tipos com `npm run tipos-api`. Ele segue as rotas do FastAPI; a única rota que o backend não tem é o `/auth`. Dinheiro em centavos e erros em Problem Details (RFC 9457).
+O contrato fica em [`openapi/provisorio.yaml`](openapi/provisorio.yaml) e gera os tipos com `npm run tipos-api`. Ele segue as rotas do FastAPI; a única rota que o backend não tem é o `/auth`. O stream da conversa é lido à mão em `src/api/sse.ts`, porque o openapi-fetch não lê streams. Dinheiro em centavos e erros em Problem Details (RFC 9457).
 
 ## Testes
 

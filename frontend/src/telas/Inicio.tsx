@@ -51,8 +51,8 @@ export function Inicio({ visivel }: { visivel: boolean }) {
       <div id="palco-hero" className="hero" ref={palco}>
         <div className="hero-conteudo">
           <TituloDaAbertura />
-          <p className="hero-texto">Envie a foto do recibo. O Recibaldo lê os itens, você confere o que ficou duvidoso e o Miau-ricio sugere receitas com o que você comprou.</p>
-          <button type="button" className="botao botao-hero" data-ir="documento" onClick={() => irPara("documento")}>Enviar um recibo</button>
+          <p className="hero-texto">Converse com a Mia e mande a foto do recibo. Ela chama o Recibaldo para ler os itens, o Miau-ricio para sugerir receitas com o que você comprou e confere cada resposta.</p>
+          <button type="button" className="botao botao-hero" data-ir="mia" onClick={() => irPara("mia")}>Conversar com a Mia</button>
         </div>
         <div className="hero-palco">
           <GatoVivo nome="mia" src="img/gatos3d/mia.webp" alt="Mia, a gata da EconoMIA" className="hero-gato" />
@@ -69,7 +69,7 @@ export function Inicio({ visivel }: { visivel: boolean }) {
       <div className="acoes">
         <button type="button" className="acao acao-azul" data-ir="documento" onClick={() => irPara("documento")}><GatoVivo nome="recibaldo" src="img/recibaldo.webp" className="acao-gato" /><b>Enviar um recibo</b><small>O Recibaldo lê</small></button>
         <button type="button" className="acao acao-laranja" data-ir="chat" onClick={() => irPara("chat")}><GatoVivo nome="miauricio" src="img/miauricio.webp" className="acao-gato" /><b>Pedir uma receita</b><small>O Miau-ricio sugere</small></button>
-        <button type="button" className="acao acao-roxo" data-ir="verificar" onClick={() => irPara("verificar")}><GatoVivo nome="mia" src="img/mia.webp" className="acao-gato" /><b>Verificar uma alegação</b><small>A Mia confere</small></button>
+        <button type="button" className="acao acao-roxo" data-ir="mia" onClick={() => irPara("mia")}><GatoVivo nome="mia" src="img/mia.webp" className="acao-gato" /><b>Conversar com a Mia</b><small>Texto ou foto do recibo</small></button>
         <button type="button" className="acao acao-verde" disabled aria-describedby="cifrao-em-breve"><GatoVivo nome="cifrao" src="img/cifrao.webp" className="acao-gato" /><b>Ver meus gastos</b><small id="cifrao-em-breve">O Cifrão chega em breve</small></button>
       </div>
 

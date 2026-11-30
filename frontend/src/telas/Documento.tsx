@@ -29,7 +29,7 @@ type Estado =
 const consultarDocumento = (documentoId: string) =>
   exigir(api.GET("/documentos/{documento_id}", { params: { path: { documento_id: documentoId } } }));
 
-const revisarDocumento = (documentoId: string, itens: AcaoNaRevisao[]) =>
+export const revisarDocumento = (documentoId: string, itens: AcaoNaRevisao[]) =>
   exigir(api.POST("/documentos/{documento_id}/revisao", { params: { path: { documento_id: documentoId } }, body: { itens } }));
 
 interface PropsDoResultado {
@@ -39,6 +39,8 @@ interface PropsDoResultado {
   aoRevisar?: (acoes: AcaoNaRevisao[]) => Promise<void>;
   /** Limpa o arquivo para a pessoa escolher outra foto. */
   aoTrocarFoto?: () => void;
+  /** No chat da Mia: sem a lista de etapas (a leitura já terminou) e sem repetir a resposta. */
+  noChat?: boolean;
 }
 
 function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
@@ -93,7 +95,7 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
   );
 }
 
-export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTrocarFoto }: PropsDoResultado) {
+export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTrocarFoto, noChat = false }: PropsDoResultado) {
   const alcancadas = etapasAlcancadas(resultado.status);
   const aviso = demorou ? MENSAGEM_DE_DEMORA : avisoDaEtapa(resultado);
   const alerta = demorou || avisoEhAlerta(resultado.status);
@@ -138,7 +140,7 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
 
   return (
     <>
-      <div id="etapas-documento" className="cartao">
+      {noChat ? (aviso && resultado.status !== "foto_ilegivel" && <p className={alerta ? "erro" : "nota"} role={alerta ? "alert" : "status"}>{aviso}</p>) : <div id="etapas-documento" className="cartao">
         <h3 className="mercado-titulo">Processamento</h3>
         <ol className="itens-lista">
           {ETAPAS.map(({ etapa, texto }) => (
@@ -153,9 +155,9 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
         {resultado.status === "foto_ilegivel" && aoTrocarFoto && (
           <button id="trocar-foto" type="button" className="botao-secundario largo" onClick={aoTrocarFoto}>Enviar outra foto</button>
         )}
-      </div>
+      </div>}
 
-      {mostrarLeitura && resultado.resposta && (
+      {mostrarLeitura && resultado.resposta && !noChat && (
         <div id="resposta-documento" className="cartao">
           <h3 className="mercado-titulo">Resposta do Recibaldo</h3>
           <p className="nota">{resultado.tipo === "pdf" ? "Lida do PDF" : "Lida da imagem"}</p>

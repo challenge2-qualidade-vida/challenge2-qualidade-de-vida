@@ -21,13 +21,16 @@ class MemoriaEmDicionario:
 
 
 class MiauRicio:
-    def __init__(self, encontrou=True, fontes=True) -> None:
+    def __init__(self, encontrou=True, fontes=True, encontra_na=1) -> None:
         self.perguntas: list[str] = []
         self.encontrou = encontrou
         self.fontes = fontes
+        self.encontra_na = encontra_na
 
     def responder(self, pergunta):
         self.perguntas.append(pergunta)
+        if len(self.perguntas) < self.encontra_na:
+            return {"texto": "Não encontrei.", "encontrou": False, "fontes": []}
         return {
             "texto": "Faça um bolo de banana [1].\n\nUse a banana bem madura.",
             "encontrou": self.encontrou,
@@ -83,7 +86,10 @@ class Recibaldo:
             "alimentos": self.alimentos,
         }
 
-    def pergunta_de_receita(self, documento_id, texto):
+    def perguntas_de_receita(self, documento_id, texto):
         if not self.alimentos:
-            return None
-        return f"Que receita posso fazer com {' e '.join(self.alimentos)}?"
+            return []
+        return [
+            f"Que receita posso fazer com {' e '.join(self.alimentos)}?",
+            f"Que receita posso fazer com {self.alimentos[0]}?",
+        ]

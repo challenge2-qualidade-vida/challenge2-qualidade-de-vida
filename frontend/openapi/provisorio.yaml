@@ -129,6 +129,39 @@ paths:
               schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
         default: { $ref: "#/components/responses/Problema" }
 
+  /conversas:
+    post:
+      summary: Abre uma conversa com a Mia (memória de 24 horas)
+      responses:
+        "201":
+          description: Conversa aberta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversaAberta" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /conversas/{conversa_id}/mensagens:
+    post:
+      summary: Texto e, se quiser, a foto de um recibo; a Mia responde em SSE
+      description: >
+        Eventos: agente ({agente, intencao}), tarefa ({id} do documento), texto (um parágrafo),
+        blocos (BlocosDaMia), erro (Problem Details) e fim. O frontend lê com fetch (src/api/sse.ts).
+      parameters:
+        - { name: conversa_id, in: path, required: true, schema: { type: string } }
+        - { name: X-Identificador-Anonimo, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/MensagemParaAMia" }
+      responses:
+        "200":
+          description: Resposta em text/event-stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Problema" }
+
   /receitas/perguntas:
     post:
       summary: Pergunta ao Miau-ricio (RAG de receitas e alimentação, spec 24), com as fontes
@@ -407,3 +440,34 @@ components:
         trechos_recuperados: { type: array, items: { $ref: "#/components/schemas/TrechoDaBusca" } }
         limiar: { type: [number, "null"] }
         segundos: { type: number }
+
+    ConversaAberta:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+
+    MensagemParaAMia:
+      type: object
+      properties:
+        texto: { type: string, maxLength: 1000 }
+        arquivo: { type: string, format: binary, description: "Foto do recibo (JPEG ou PNG) ou PDF, até 10 MB" }
+
+    AgenteDaMia:
+      type: string
+      enum: [mia, miauricio, recibaldo, cifrao]
+
+    IntencaoDaMia:
+      type: string
+      enum: [ler_recibo, verificar_alegacao, ver_gastos, receitas_e_alimentacao]
+
+    BlocosDaMia:
+      type: object
+      required: [agente, intencao, aviso, receitas, veredito, documento]
+      properties:
+        agente: { $ref: "#/components/schemas/AgenteDaMia" }
+        intencao: { $ref: "#/components/schemas/IntencaoDaMia" }
+        aviso: { type: [string, "null"], description: "Resultado da conferência da Mia (RN14)" }
+        receitas: { oneOf: [{ $ref: "#/components/schemas/RespostaDaPergunta" }, { type: "null" }] }
+        veredito: { oneOf: [{ $ref: "#/components/schemas/ResultadoDaVerificacao" }, { type: "null" }] }
+        documento: { oneOf: [{ $ref: "#/components/schemas/ResultadoDoDocumento" }, { type: "null" }] }

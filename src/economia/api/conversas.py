@@ -80,14 +80,14 @@ class RecibaldoDaApi:
         estado = obter_repositorio_documentos().obter(documento_id)
         return dict(estado) if estado else None
 
-    def pergunta_de_receita(self, documento_id: str, texto: str) -> str | None:
+    def perguntas_de_receita(self, documento_id: str, texto: str) -> list[str]:
         from economia.leitura_documentos.aplicacao.ler_nota_fiscal import (
-            pergunta_de_receita_do_recibo,
+            perguntas_de_receita_do_recibo,
         )
 
         estado = self.consultar(documento_id)
         alimentos = (estado or {}).get("alimentos") or []
-        return pergunta_de_receita_do_recibo(texto, alimentos) if alimentos else None
+        return perguntas_de_receita_do_recibo(texto, alimentos) if alimentos else []
 
 
 @lru_cache(maxsize=1)

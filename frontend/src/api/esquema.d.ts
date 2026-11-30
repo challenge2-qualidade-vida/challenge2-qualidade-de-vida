@@ -307,6 +307,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/conversas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre uma conversa com a Mia (memória de 24 horas) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Conversa aberta */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConversaAberta"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/conversas/{conversa_id}/mensagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Texto e, se quiser, a foto de um recibo; a Mia responde em SSE
+         * @description Eventos: agente ({agente, intencao}), tarefa ({id} do documento), texto (um parágrafo), blocos (BlocosDaMia), erro (Problem Details) e fim. O frontend lê com fetch (src/api/sse.ts).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "X-Identificador-Anonimo"?: string;
+                };
+                path: {
+                    conversa_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["MensagemParaAMia"];
+                };
+            };
+            responses: {
+                /** @description Resposta em text/event-stream */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/receitas/perguntas": {
         parameters: {
             query?: never;
@@ -541,6 +626,30 @@ export interface components {
             trechos_recuperados: components["schemas"]["TrechoDaBusca"][];
             limiar: number | null;
             segundos: number;
+        };
+        ConversaAberta: {
+            id: string;
+        };
+        MensagemParaAMia: {
+            texto?: string;
+            /**
+             * Format: binary
+             * @description Foto do recibo (JPEG ou PNG) ou PDF, até 10 MB
+             */
+            arquivo?: string;
+        };
+        /** @enum {string} */
+        AgenteDaMia: "mia" | "miauricio" | "recibaldo" | "cifrao";
+        /** @enum {string} */
+        IntencaoDaMia: "ler_recibo" | "verificar_alegacao" | "ver_gastos" | "receitas_e_alimentacao";
+        BlocosDaMia: {
+            agente: components["schemas"]["AgenteDaMia"];
+            intencao: components["schemas"]["IntencaoDaMia"];
+            /** @description Resultado da conferência da Mia (RN14) */
+            aviso: string | null;
+            receitas: components["schemas"]["RespostaDaPergunta"] | null;
+            veredito: components["schemas"]["ResultadoDaVerificacao"] | null;
+            documento: components["schemas"]["ResultadoDoDocumento"] | null;
         };
     };
     responses: {

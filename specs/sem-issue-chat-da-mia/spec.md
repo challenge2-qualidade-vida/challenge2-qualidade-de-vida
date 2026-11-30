@@ -28,7 +28,7 @@ Uma tela **Mia** no frontend, com uma conversa em que a pessoa escreve e, se qui
 
    Nesta versão, a intenção sai de **regras determinísticas** sobre o texto. A identificação pelo LLM, prevista em `fluxos-e-contratos.md`, depende de um prompt novo no Langfuse (`mia/identificar_intencao`) e fica para depois (ver "Riscos e limitações").
 4. **Recibo anexado:** a Mia valida o arquivo como a #92 (formato, tamanho, conteúdo), encaminha ao Recibaldo e avisa que a leitura começou (evento `tarefa`). A resposta da Mia só sai quando a leitura termina: a mesma resposta da tela Recibo (receita, pedido de confirmação, resumo ou foto ilegível), com a nota lida para a pessoa revisar ali mesmo.
-5. **Receita com o que comprou:** se a pessoa pede uma receita "com isso", "com o que comprei" ou "com a nota" e a conversa tem um recibo lido, a Mia manda ao Miau-ricio os alimentos desse recibo.
+5. **Receita com o que comprou:** se a pessoa pede uma receita "com isso", "com o que comprei" ou "com a nota" e a conversa tem um recibo lido, a Mia manda ao Miau-ricio os alimentos desse recibo. Se ele não encontrar receita com a lista inteira, a Mia tenta as mesmas combinações da leitura do recibo (sem um alimento de cada vez, os três primeiros), até 8 tentativas.
 6. **Conferência (RN14):** antes de a resposta ir para a tela, a Mia confere o resultado do agente:
    - Miau-ricio: resposta que diz ter encontrado, mas sem nenhuma fonte, não é mostrada; a Mia diz que não encontrou com segurança (RN10, RN11).
    - Verificação: veredito sem aprovação da validação vai com o aviso de que não foi possível concluir.
