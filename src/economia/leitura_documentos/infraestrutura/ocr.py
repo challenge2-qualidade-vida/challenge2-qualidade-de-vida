@@ -85,10 +85,12 @@ class LeitorDocTR:
         for k in range(4):
             pagina = np.ascontiguousarray(np.rot90(original, k))
             leitura = self._ler_pagina(pagina)
+            # palavras de 3 letras ou mais: na rotação certa, muitas e com confiança alta
             confiaveis = [
-                linha.confianca
+                confianca
                 for linha in leitura.linhas
-                if linha.confianca is not None and len(linha.texto) >= 3
+                for palavra, confianca in linha.palavras
+                if len(palavra) >= 3
             ]
             pontuacao = sum(confiaveis)
             if melhor is None or pontuacao > melhor[0]:

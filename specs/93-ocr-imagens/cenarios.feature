@@ -13,7 +13,7 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Dado uma foto de nota fiscal em que todas as palavras foram lidas com confiança acima de 0,90
     E em que a soma dos itens fecha com o total
     Quando o worker processar a imagem
-    Então o documento deve ficar com a situação "pronto"
+    Então o documento deve ficar com a situação "concluido"
     E todos os itens devem ficar com a situação "confirmado"
     E o sistema não deve pedir revisão
 
@@ -77,18 +77,21 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Dado um documento com o item 2 na situação "a_confirmar" e valor de R$ 0,86
     Quando a pessoa corrigir o valor do item 2 para R$ 0,66
     Então o item 2 deve ficar com a situação "confirmado" e valor de R$ 0,66
-    E a origem do valor deve ser "informado pelo usuário"
 
+  # Pendente: depende do Cifrão (análise de preços), ainda não implementado
+  @pendente
   Cenário: Item a confirmar não entra nos cálculos
     Dado um documento com um item na situação "a_confirmar"
     Quando o Cifrão pedir os itens do documento para análise de preços
     Então o item a confirmar não deve ser entregue
     E os itens confirmados devem ser entregues
 
+  # Pendente: o evento ExtracaoRevisada ainda não é publicado (só o estado muda)
+  @pendente
   Cenário: Revisão concluída gera o evento de extração revisada
     Dado um documento com a situação "revisao_pendente"
     Quando a pessoa confirmar ou corrigir todos os itens a confirmar
-    Então o documento deve ficar com a situação "pronto"
+    Então o documento deve ficar com a situação "concluido"
     E o evento "ExtracaoRevisada" deve ser publicado
 
   Cenário: CPF e nome do consumidor não ficam registrados
@@ -96,3 +99,26 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Quando o worker processar a imagem
     Então o texto guardado e registrado não deve conter o CPF nem o nome
     E o CPF não deve aparecer no resultado da leitura
+
+  Cenário: Nota de mercado com pergunta de receita vai para o Miau-ricio
+    Dado uma nota de mercado lida com os alimentos "TOMATE ITALIA KG" e "PEITO BOVINO KG"
+    Quando a pessoa perguntar "O que posso cozinhar com isso e arroz?"
+    Então o Miau-ricio deve receber "Que receita posso fazer com tomate, carne bovina e arroz?"
+    E a resposta deve ser a receita do Miau-ricio
+
+  Cenário: Nota de farmácia com alimento pede confirmação
+    Dado uma nota de farmácia lida com o alimento "CHOC PRESTIGIO 33G"
+    Quando a pessoa perguntar "Quero uma receita"
+    Então a resposta deve dizer que é uma nota fiscal de farmácia
+    E deve citar o item "CHOC PRESTIGIO 33G" e pedir confirmação
+
+  Cenário: Nota de farmácia sem alimento não gera receita
+    Dado uma nota de farmácia lida sem nenhum alimento
+    Quando a pessoa perguntar "Quero uma receita"
+    Então a resposta deve dizer que não encontrou itens que possam ser usados numa receita
+
+  Cenário: Nota concluída soma no gasto do mês
+    Dado uma nota de mercado de R$ 36,06 emitida em 26/11/2026 e sem pendências
+    Quando a leitura terminar para a pessoa com identificador anônimo
+    Então o gasto de mercado de 2026-11 dessa pessoa deve aumentar R$ 36,06
+

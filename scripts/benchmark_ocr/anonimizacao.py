@@ -10,12 +10,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src"))
 
-from economia.compartilhado.mascaramento import (  # noqa: E402
+from economia.compartilhado.mascaramento import (
     _ROTULO_SOZINHO,
     ROTULO_BOLETO,
     ROTULO_CONTA_SOZINHO,
 )
-from economia.compartilhado.mascaramento import (  # noqa: E402
+from economia.compartilhado.mascaramento import (
     mascarar_documento as anonimizar,
 )
 

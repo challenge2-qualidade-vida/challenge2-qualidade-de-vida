@@ -25,7 +25,7 @@ O princípio de usabilidade do projeto é pedir o mínimo à pessoa. Então a re
    - **confirmado:** passou em todas as verificações;
    - **a confirmar:** falhou em pelo menos uma, com a lista de **motivos de revisão**.
 6. O documento termina numa de três situações:
-   - **pronto:** todos os itens e campos confirmados;
+   - **concluido:** todos os itens e campos confirmados;
    - **revisão pendente:** há itens ou campos a confirmar;
    - **foto ilegível:** a leitura não serve; o sistema pede outra foto, sem mostrar itens.
 7. Na revisão, a pessoa vê só o que está a confirmar, com o valor lido e o motivo em linguagem simples. Por exemplo: "Lemos R$ 21,20 para PEITO BOVINO, mas 0,606 kg × R$ 34,99 dá R$ 21,20. Confere?" ou "A soma dos itens (R$ 35,06) não fecha com o total (R$ 36,06). Algum valor está errado?".
@@ -73,6 +73,25 @@ Outras regras:
 - Confirmar uma revisão gera o evento `ExtracaoRevisada`. Só depois dele os itens corrigidos ou confirmados alimentam Preços e Receitas.
 - O modelo de visão (LLM) não participa da leitura nem da decisão de confirmar (decisão de 29/11/2026: fallback RapidOCR no lugar do qwen3.5).
 
+## Categoria da nota, alimentos, resposta e gasto do mês (30/11/2026)
+
+Implementado junto com o OCR, conforme a POC (seção 8.6) e as RN32 a RN34. As propostas foram aprovadas por lucasdray em 29/11/2026:
+
+- **Categoria da nota** (mercado, farmácia ou outro): regras sobre o nome da loja e, sem ele, sobre os itens (RN32).
+- **Alimento:** cada item é marcado como alimento ou não por uma lista de termos, sem LLM. Um erro de OCR de uma letra é tolerado ("CENDURA" → cenoura). O nome do cupom vira o nome genérico do alimento ("PEITO BOVINO KG" → "carne bovina") antes da busca.
+- **Resposta à pergunta** (as duas modalidades cruzadas):
+
+| Situação | Resposta |
+|---|---|
+| A pergunta não pede receita | Resumo da nota: categoria, total e quantidade de itens |
+| Pede receita e há alimentos confirmados numa nota de mercado | O Miau-ricio recebe "Que receita posso fazer com …?", com os alimentos da nota e os que a pessoa citou na pergunta |
+| Pede receita, nota de farmácia ou outra, com alimento | "Esta é uma nota fiscal de farmácia, mas identifiquei o item X, que pode ser usado numa receita. Confirma que quer usar?" A confirmação vem pelo `POST /revisao` |
+| Pede receita e só há alimentos a confirmar | Pede a confirmação desses itens antes da receita |
+| Pede receita e não há alimento | "Esta é uma nota fiscal de {categoria} e não encontrei nela itens que possam ser usados numa receita" |
+| O Miau-ricio não encontra receita (RN11) | Tenta outras combinações de ingredientes; sem resultado, diz que a base não tem receita com aqueles ingredientes |
+
+- **Gasto do mês** (RN33): quando a nota fica sem pendências, o valor pago soma na tabela `gasto_do_mes` (PostgreSQL), por identificador anônimo, mês da emissão e categoria. A revisão de uma nota já somada não soma de novo. Sem a data lida, vale o mês do envio, com `mes_presumido: true`.
+
 ## Entradas e saídas
 
 **Proposta**, a travar com o frontend. Resultado no `GET /api/v1/documentos/{documento_id}`:
@@ -80,7 +99,9 @@ Outras regras:
 ```json
 {
   "documento_id": "…",
-  "situacao": "revisao_pendente",
+  "status": "revisao_pendente",
+  "tipo_de_resposta": "receita",
+  "gasto_do_mes": null,
   "motivos_documento": ["soma_nao_fecha"],
   "campos": {
     "cnpj_emitente": {"valor": "02660007000165", "situacao": "confirmado"},
@@ -119,6 +140,8 @@ Revisão no `POST /api/v1/documentos/{documento_id}/revisao`:
 A resposta devolve o documento com as novas situações. Os erros seguem Problem Details (RFC 9457).
 
 ## Fora do escopo
+
+**Pendente nesta entrega (30/11/2026):** a publicação do evento `ExtracaoRevisada`, a entrega dos itens ao Cifrão e a origem "informado pelo usuário" (RN03) no preço corrigido dependem do contexto de Preços, que ainda não existe. Os cenários correspondentes estão marcados `@pendente`.
 
 - PDF digital e escaneado (#94).
 - Classificar o item como alimento e mandar para o Cifrão e o Miau-ricio (roteador da POC).

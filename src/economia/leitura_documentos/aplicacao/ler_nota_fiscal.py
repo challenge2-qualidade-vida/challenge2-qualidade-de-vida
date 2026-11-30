@@ -214,10 +214,11 @@ def _marcar_divergencias(nota: NotaLida, outra: NotaLida) -> None:
     if len(nota.itens) != len(outra.itens):
         return
     for item, alternativo in zip(nota.itens, outra.itens, strict=True):
+        # compara o líquido: a mesma linha pode virar bruto + desconto numa das leituras
         if (
-            item.valor_total_centavos is not None
-            and alternativo.valor_total_centavos is not None
-            and item.valor_total_centavos != alternativo.valor_total_centavos
+            item.valor_liquido_centavos is not None
+            and alternativo.valor_liquido_centavos is not None
+            and item.valor_liquido_centavos != alternativo.valor_liquido_centavos
         ):
             item.motivos.append(MotivoDeRevisao.LEITURAS_DIVERGENTES)
 
