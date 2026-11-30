@@ -133,6 +133,14 @@ def pergunta_para_o_miau_ricio(pergunta: str, alimentos: list[str]) -> str:
     pergunta ("e arroz?"). O texto livre da pessoa não vai junto: misturado com a lista, ele
     tira a busca do limiar (RN11) nos testes de 30/11/2026.
     """
+    nomes = nomes_genericos(pergunta, alimentos)
+    if len(nomes) == 1:
+        return f"Que receita posso fazer com {nomes[0]}?"
+    return f"Que receita posso fazer com {', '.join(nomes[:-1])} e {nomes[-1]}?"
+
+
+def nomes_genericos(pergunta: str, alimentos: list[str]) -> list[str]:
+    """Nomes genéricos dos alimentos da nota mais os citados na pergunta, sem repetir."""
     from economia.leitura_documentos.dominio.classificacao import (
         alimentos_citados,
         nome_generico,
@@ -142,6 +150,4 @@ def pergunta_para_o_miau_ricio(pergunta: str, alimentos: list[str]) -> str:
     for nome in [nome_generico(a) for a in alimentos] + alimentos_citados(pergunta):
         if nome not in nomes:
             nomes.append(nome)
-    if len(nomes) == 1:
-        return f"Que receita posso fazer com {nomes[0]}?"
-    return f"Que receita posso fazer com {', '.join(nomes[:-1])} e {nomes[-1]}?"
+    return nomes

@@ -59,10 +59,12 @@ class ResponderMiauRicio:
     def __init__(self, fabricar) -> None:
         self._fabricar = fabricar
 
-    def responder(self, pergunta: str) -> str:
+    def responder(self, pergunta: str) -> str | None:
         from economia.receitas.aplicacao.responder_pergunta import formatar_fonte
 
         resposta = self._fabricar().responder(pergunta)
+        if not resposta.encontrou:
+            return None  # RN11: a base não tem a informação
         if not resposta.trechos:
             return resposta.texto
         fontes = "\n".join(f"- {formatar_fonte(t)}" for t in resposta.trechos)

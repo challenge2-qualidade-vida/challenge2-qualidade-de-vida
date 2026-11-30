@@ -34,6 +34,9 @@ class EstruturadorDeItens(Protocol):
 
 
 class ResponderDeReceitas(Protocol):
-    """O Miau-ricio: responde uma pergunta com receitas e as fontes."""
+    """O Miau-ricio: responde uma pergunta com receitas e as fontes.
 
-    def responder(self, pergunta: str) -> str: ...
+    Devolve None quando a base de conhecimento não tem a informação (RN11).
+    """
+
+    def responder(self, pergunta: str) -> str | None: ...

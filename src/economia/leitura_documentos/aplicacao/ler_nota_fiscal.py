@@ -44,6 +44,8 @@ from economia.leitura_documentos.dominio.verificacao_de_leitura import (
 
 logger = logging.getLogger(__name__)
 
+TENTATIVAS_DE_RECEITA = 8
+
 
 class RepositorioDeGastos(Protocol):
     """Gasto do mês por pessoa (identificador anônimo), mês e categoria (RN33)."""
@@ -156,16 +158,32 @@ class LerNotaFiscal:
         return estruturada if soma_fecha(estruturada) else nota
 
     def _receita(self, pergunta: str, alimentos: list[str]) -> str:
+        """Pede a receita ao Miau-ricio; sem resultado, tenta com menos ingredientes.
+
+        A busca do RAG fica abaixo do limiar quando a lista cresce ou quando um ingrediente
+        destoa (testes de 30/11/2026). A tentativa que não encontra é barata: o RAG para na
+        busca, antes do LLM. Ver `combinacoes_para_receita`.
+        """
         if self.receitas is None:
             return "As receitas estão indisponíveis no momento."
-        consulta = regras_de_resposta.pergunta_para_o_miau_ricio(pergunta, alimentos)
+        tentativas = combinacoes_para_receita(alimentos)
         try:
-            return self.receitas.responder(consulta)
+            for lista in tentativas:
+                consulta = regras_de_resposta.pergunta_para_o_miau_ricio(
+                    pergunta, lista
+                )
+                if (texto := self.receitas.responder(consulta)) is not None:
+                    return texto
         except Exception:
             logger.exception("Falha ao pedir a receita ao Miau-ricio")
             return (
                 "Li a nota, mas não consegui buscar as receitas agora. Tente de novo."
             )
+        nomes = ", ".join(regras_de_resposta.nomes_genericos(pergunta, alimentos))
+        return (
+            "Li a nota, mas não encontrei na base de conhecimento receitas com "
+            f"{nomes}. Prefiro não inventar uma receita."
+        )
 
     def _registrar_gasto(
         self, nota: NotaLida, identificador: str | None
@@ -186,6 +204,8 @@ class LerNotaFiscal:
             "categoria": nota.categoria.value,
             "valor_da_nota_centavos": nota.total_centavos,
             "acumulado_centavos": acumulado,
+            # sem a data de emissão lida, o mês é o do envio da foto
+            "mes_presumido": nota.data_emissao is None,
         }
 
 
@@ -311,3 +331,22 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     if all(i.situacao is SituacaoDoItem.CONFIRMADO for i in nota.itens):
         nota.motivos = []
     return nota, alimentos_aprovados
+
+
+def combinacoes_para_receita(alimentos: list[str]) -> list[list[str]]:
+    """Listas de ingredientes a tentar, da mais completa para a menor, sem repetir.
+
+    Primeiro a lista inteira; depois a lista sem um ingrediente de cada vez (quando um
+    deles destoa); por fim, os três primeiros. No máximo `TENTATIVAS_DE_RECEITA`.
+    """
+    candidatas = [alimentos]
+    if len(alimentos) > 1:
+        candidatas += [
+            alimentos[:i] + alimentos[i + 1 :] for i in range(len(alimentos))
+        ]
+    candidatas.append(alimentos[:3])
+    unicas: list[list[str]] = []
+    for lista in candidatas:
+        if lista and lista not in unicas:
+            unicas.append(lista)
+    return unicas[:TENTATIVAS_DE_RECEITA]
