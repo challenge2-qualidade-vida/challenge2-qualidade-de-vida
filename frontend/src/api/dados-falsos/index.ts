@@ -12,7 +12,7 @@ import opcoes from "./gravacoes/opcoes.json";
 import precos from "./gravacoes/precos.json";
 import proximos from "./gravacoes/proximos.json";
 import regioes from "./gravacoes/regioes.json";
-import { conferirEnvioFalso, consultaFalsa, envioFalso } from "./documentos";
+import { conferirEnvioFalso, consultaFalsa, envioFalso, revisaoFalsa } from "./documentos";
 import { verificacaoFalsa } from "./verificacao";
 
 type Esquemas = components["schemas"];
@@ -173,6 +173,12 @@ export async function responderComDadosFalsos(pedido: Request): Promise<Response
     await esperar(900);
     const resultado = consultaFalsa(decodeURIComponent(documento[1]));
     return resultado ? json(resultado) : problema(404, "Documento não encontrado", "Documento não encontrado ou expirado.");
+  }
+  const revisao = pedido.method === "POST" ? /^\/documentos\/([^/]+)\/revisao$/.exec(caminho) : null;
+  if (revisao) {
+    await esperar(600);
+    const resultado = revisaoFalsa(decodeURIComponent(revisao[1]), await pedido.json());
+    return "documento_id" in resultado ? json(resultado) : problema(resultado.status, resultado.title, resultado.detail);
   }
   if (pedido.method === "POST" && /^\/conversas\/[^/]+\/mensagens$/.test(caminho)) {
     const { texto } = await pedido.json();

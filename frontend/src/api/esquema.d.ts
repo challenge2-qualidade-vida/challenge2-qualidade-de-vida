@@ -868,7 +868,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description UUID v4 do navegador, sem dado pessoal; soma o gasto do mês da pessoa (#93, RN33) */
+                    "X-Identificador-Anonimo"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -929,6 +932,49 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documentos/{documento_id}/revisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirma, corrige ou remove itens lidos e refaz a resposta (#93, RN09) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documento_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RevisaoDaNota"];
+                };
+            };
+            responses: {
+                /** @description Documento com a nota revisada e a nova resposta */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultadoDoDocumento"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1311,16 +1357,61 @@ export interface components {
             arquivo: string;
         };
         /** @enum {string} */
-        StatusDoDocumento: "recebido" | "validado" | "encaminhado" | "processando" | "extraido" | "falhou";
-        ItemDoDocumento: {
+        StatusDoDocumento: "recebido" | "validado" | "encaminhado" | "processando" | "concluido" | "revisao_pendente" | "foto_ilegivel" | "falhou";
+        ItemDaNota: {
+            /** @description Posição do item na nota; é o que a revisão usa */
+            indice: number;
             descricao: string;
-            quantidade: number | null;
+            /** @description Decimal em texto, ex.: "0.606" */
+            quantidade: string | null;
             unidade: string | null;
+            preco_unitario_centavos?: number | null;
             /** @description Centavos */
-            valor_total: number | null;
-            confianca: number;
-            /** @description Confiança abaixo de 0,85: a pessoa confere (RN09). Decidido pela API. */
-            revisar: boolean;
+            valor_total_centavos: number | null;
+            /** @description Centavos */
+            desconto_centavos: number;
+            confianca: number | null;
+            situacao: components["schemas"]["SituacaoDoItem"];
+            motivos: components["schemas"]["MotivoDeRevisao"][];
+            alimento: boolean;
+        };
+        /** @enum {string} */
+        SituacaoDoItem: "confirmado" | "a_confirmar" | "removido";
+        /** @enum {string} */
+        MotivoDeRevisao: "confianca_baixa" | "valor_incoerente" | "soma_nao_fecha" | "leituras_divergentes" | "campo_nao_lido";
+        /** @enum {string} */
+        CategoriaDaNota: "mercado" | "farmacia" | "outro";
+        /** @enum {string} */
+        TipoDeResposta: "receita" | "confirmar_alimentos" | "sem_alimentos" | "resumo" | "foto_ilegivel";
+        NotaLida: {
+            cnpj_emitente?: string | null;
+            /** Format: date */
+            data_emissao?: string | null;
+            total_centavos: number | null;
+            desconto_documento_centavos?: number;
+            categoria: components["schemas"]["CategoriaDaNota"];
+            motivos: components["schemas"]["MotivoDeRevisao"][];
+            mecanismo?: string;
+            itens: components["schemas"]["ItemDaNota"][];
+        };
+        GastoDoMes: {
+            /** @description AAAA-MM */
+            mes: string;
+            categoria: components["schemas"]["CategoriaDaNota"];
+            valor_da_nota_centavos: number;
+            acumulado_centavos: number;
+            /** @description A data da nota não foi lida; vale o mês do envio */
+            mes_presumido?: boolean;
+        };
+        AcaoNaRevisao: {
+            indice: number;
+            /** @enum {string} */
+            acao: "confirmar" | "corrigir" | "remover";
+            descricao?: string;
+            valor_total_centavos?: number;
+        };
+        RevisaoDaNota: {
+            itens: components["schemas"]["AcaoNaRevisao"][];
         };
         ResultadoDoDocumento: {
             documento_id: string;
@@ -1330,9 +1421,12 @@ export interface components {
             tipo: "imagem" | "pdf";
             pergunta: string;
             status: components["schemas"]["StatusDoDocumento"];
-            /** @description Resposta à pergunta; null até o status extraido */
+            /** @description Resposta à pergunta; null até a leitura terminar */
             resposta: string | null;
-            itens: components["schemas"]["ItemDoDocumento"][] | null;
+            tipo_de_resposta?: components["schemas"]["TipoDeResposta"] | null;
+            nota?: components["schemas"]["NotaLida"] | null;
+            alimentos?: string[];
+            gasto_do_mes?: components["schemas"]["GastoDoMes"] | null;
             /** @description Mensagem para a pessoa quando o status é falhou; só na consulta */
             mensagem_erro?: string | null;
         };

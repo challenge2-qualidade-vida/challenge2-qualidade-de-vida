@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:falso": "VITE_DADOS_FALSOS=1 VITE_FUNCIONALIDADES=todas vite",
     "dev:demo": "VITE_DADOS_FALSOS=1 VITE_FUNCIONALIDADES=todas,verificacao,documentos vite",
+    "dev:entrega": "VITE_DADOS_FALSOS=1 VITE_API_REAL=documentos VITE_FUNCIONALIDADES=documentos ECONOMIA_API=${ECONOMIA_API:-http://127.0.0.1:8010} vite",
     "build": "npm run tipos-api && tsc -b && vite build",
     "preview": "vite preview",
     "tipos-api": "openapi-typescript openapi/provisorio.yaml -o src/api/esquema.d.ts",

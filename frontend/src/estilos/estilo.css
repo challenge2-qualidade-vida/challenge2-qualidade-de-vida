@@ -493,6 +493,16 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
 .confianca-alta { color: var(--verde); font-weight: 800; }
 .confianca-revisar { color: var(--marca-escura); font-weight: 800; }
 
+/* ---------- Tela Documento: resposta e revisão da nota (#95, #93) ---------- */
+.texto-resposta { white-space: pre-line; overflow-wrap: anywhere; }
+.valor-total { margin: 0 0 6px; }
+.linha-revisao td { border-bottom: 1px solid var(--borda); padding-top: 0; }
+.revisao-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.revisao-acoes .chip { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 6px 12px; color: var(--texto); }
+.revisao-acoes .chip[aria-pressed="true"] { background: var(--verde-claro); border-color: var(--verde); }
+.revisao-correcao { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }
+#confirmar-alimentos .itens-lista { margin: 0 0 12px; padding-left: 4px; list-style: none; }
+
 /* ---------- Chat ---------- */
 .chat { display: flex; flex-direction: column; }
 .mensagens { display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
