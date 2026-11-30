@@ -70,10 +70,6 @@ Funcionalidade: Envio de imagens e PDFs no frontend
     Quando eu envio o documento
     Então aparece a mensagem "Formato de arquivo não suportado"
 
-  Cenário: Tela desligada por padrão
-    Dado o site sem a flag "documentos"
-    Quando eu abro o site
-    Então a aba Documento não aparece
 
   Cenário: Revisar um item lido errado
     Dado uma resposta com o item "CENDURA KG" para conferir

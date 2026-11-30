@@ -35,8 +35,3 @@ Funcionalidade: Interface da demo da verificação de alegações
     Quando eu peço a verificação
     Então aparece o pedido para escrever a alegação
     E a API não é chamada
-
-  Cenário: Tela desligada por padrão
-    Dado o site sem a flag "verificacao"
-    Quando eu abro o site
-    Então a aba Verificar não aparece

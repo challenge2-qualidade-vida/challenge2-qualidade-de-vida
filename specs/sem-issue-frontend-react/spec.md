@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Issue | Sem issue (nome provisório; a issue precisa ser criada pela equipe) |
-| Status | Em revisão |
+| Status | Em revisão. **Revista em 30/11/2026 (#122):** saíram as telas Cesta, Perto de mim, Tabela de preços e Cupom, as flags e os dados falsos (menos o login); o Início mostra os papéis novos dos gatos e a conversa pergunta ao Miau-ricio. A comparação visual com o site antigo deixou de valer |
 | Contexto delimitado | Todos (interface) |
 | Agente | Nenhum |
 

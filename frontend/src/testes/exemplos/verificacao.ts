@@ -1,7 +1,7 @@
 // Dados falsos da rota POST /verificacoes (#82), para a demo e os prints da tela Verificar (#98).
 // Exemplos fictícios, no formato da rota: o Research devolve só os ids dos trechos e os scores.
 // Não decidem nada: devolvem um de dois roteiros gravados à mão.
-import type { components } from "../esquema";
+import type { components } from "../../api/esquema";
 
 type Esquemas = components["schemas"];
 

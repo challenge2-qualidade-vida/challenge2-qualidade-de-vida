@@ -22,7 +22,7 @@ Uma tela **Verificar** no frontend da `develop_gui` (decisão do Pedro Lucas, 24
 3. Quando a verificação não foi conclusiva (`aprovado_pela_validacao` falso), o veredito traz o aviso em destaque.
 4. Erros da API aparecem como Problem Details, com a mensagem da API.
 
-A tela fica atrás da flag **`verificacao`**. Ela não entra em `VITE_FUNCIONALIDADES=todas`, porque a comparação visual com o site antigo usa `todas` e o site antigo não tem essa tela. Para a demo: `npm run dev:demo`.
+A tela aparece sempre, na aba "Verificar", e fala com a API de verdade. **Revisto em 30/11/2026 (#122):** a flag `verificacao` e os dados falsos saíram do frontend.
 
 ## Termos do domínio
 
@@ -59,7 +59,7 @@ Contrato provisório em `frontend/openapi/provisorio.yaml`, conferido com a rota
 }
 ```
 
-Com `VITE_DADOS_FALSOS=1`, os dados falsos devolvem dois exemplos fictícios: um aprovado direto e um com retorno ao Research (quando a alegação fala de "cura"). O perfil rápido devolve a mensagem curta.
+Os testes usam dois exemplos fictícios (`frontend/src/testes/exemplos/verificacao.ts`): um aprovado direto e um com retorno ao Research (quando a alegação fala de "cura"). O perfil rápido devolve a mensagem curta.
 
 ## Fora do escopo
 
@@ -73,10 +73,10 @@ Cenários em [cenarios.feature](cenarios.feature), cobertos pelos testes do Vite
 
 ## Dependências
 
-- **#82:** a rota `POST /api/v1/verificacoes` e o formato do `historico`. Até ela existir, a tela usa os dados falsos.
+- **#82:** a rota `POST /api/v1/verificacoes` e o formato do `historico`, já na `main`.
 - **#83:** o `Veredito` do Communication Agent.
 
 ## Riscos e limitações
 
 - O formato de `historico[].saida` segue o PR #88, ainda em revisão. A tela lê só esses campos e ignora o resto; se o formato mudar no merge, muda só o resumo de cada passo (`src/util/verificacao.ts`).
-- Os exemplos dos dados falsos são fictícios e servem só para a demo e os prints.
+- Os exemplos dos testes são fictícios e não entram no site.

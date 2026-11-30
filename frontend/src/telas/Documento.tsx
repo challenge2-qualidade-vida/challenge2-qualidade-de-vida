@@ -8,7 +8,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema } from "../api/problemas";
-import { documentosNaApiReal } from "../api/transporte";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
@@ -20,7 +19,6 @@ import {
 } from "../util/documentos";
 import { dataBR, reais } from "../util/formato";
 import { identificadorAnonimo } from "../util/identificadores";
-import { PERGUNTA_DE_EXEMPLO, criarNotaDeExemplo } from "../util/nota-de-exemplo";
 
 type Estado =
   | { tipo: "vazio" }
@@ -292,21 +290,10 @@ export function Documento({ visivel }: { visivel: boolean }) {
     campoDoArquivo.current?.click();
   }
 
-  async function testarComExemplo() {
-    try {
-      const nota = await criarNotaDeExemplo();
-      setArquivo(nota);
-      setPergunta(PERGUNTA_DE_EXEMPLO);
-      await enviar(undefined, PERGUNTA_DE_EXEMPLO, nota);
-    } catch (e) {
-      setEstado({ tipo: "erro", texto: mensagemDoProblema(e) });
-    }
-  }
-
   const tipo = arquivo ? tipoDoArquivo(arquivo) : null;
   return (
     <section id="aba-documento" className="painel" hidden={!visivel}>
-      <CabecalhoDaTela gato="recibaldo" titulo="Perguntar sobre a nota" nota="Envie a foto da nota e o Recibaldo responde." />
+      <CabecalhoDaTela gato="recibaldo" titulo="Enviar recibo" nota="Envie a foto do recibo e o Recibaldo lê os itens e os valores." />
       <div className="cartao">
         <ComoFunciona chave="documento" passos={PASSOS_DO_DOCUMENTO} />
         <p className="nota">Aceita imagem (JPEG ou PNG) ou PDF, até 10 MB. A nota não fica guardada no aparelho.</p>
@@ -323,13 +310,6 @@ export function Documento({ visivel }: { visivel: boolean }) {
           </label>
           <button type="submit" className="botao largo" disabled={estado.tipo === "enviando"}>Enviar</button>
         </form>
-        {/* A nota de exemplo é desenhada no navegador e só foi testada com os dados falsos, não no OCR. */}
-        {estado.tipo === "vazio" && !documentosNaApiReal && (
-          <p id="exemplo-documento" className="nota exemplos">
-            Não tem uma nota aqui agora?{" "}
-            <button type="button" className="link" onClick={() => void testarComExemplo()}>Testar com uma nota de exemplo</button>
-          </p>
-        )}
       </div>
       {estado.tipo === "enviando" && <div className="carregando" role="status">Enviando o documento…</div>}
       {estado.tipo === "erro" && <div id="erro-documento" className="erro" role="alert">{estado.texto}</div>}

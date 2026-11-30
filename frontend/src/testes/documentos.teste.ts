@@ -2,8 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { conferirEnvioFalso, consultaFalsa, documentoFalso, envioFalso, revisaoFalsa } from "../api/dados-falsos/documentos";
-import { criarTransporte, rotasReais, vaiParaApiReal } from "../api/transporte";
+import { conferirEnvioFalso, consultaFalsa, documentoFalso, envioFalso, revisaoFalsa } from "./exemplos/documentos";
 import { ResultadoDoEnvio } from "../telas/Documento";
 import {
   MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar, avisoDaEtapa,
@@ -340,25 +339,6 @@ describe("Identificador anônimo no envio", () => {
   });
 });
 
-describe("Modo da entrega: só os documentos na API real", () => {
-  it("lê a lista de rotas reais", () => {
-    expect(rotasReais("documentos, /verificacoes ,")).toEqual(["documentos", "verificacoes"]);
-    expect(rotasReais("")).toEqual([]);
-  });
-  it("manda /documentos à API e o resto aos dados falsos", async () => {
-    expect(vaiParaApiReal("/api/v1/documentos", ["documentos"])).toBe(true);
-    expect(vaiParaApiReal("http://localhost:5173/api/v1/documentos/abc/revisao", ["documentos"])).toBe(true);
-    expect(vaiParaApiReal("/api/v1/documentosx", ["documentos"])).toBe(false);
-    expect(vaiParaApiReal("/api/v1/auth/login", ["documentos"])).toBe(false);
-    const falso = vi.fn(async () => new Response("falso"));
-    const real = vi.fn(async () => new Response("real"));
-    const transporte = criarTransporte(true, ["documentos"], falso, real as unknown as typeof fetch);
-    expect(await (await transporte("http://localhost/api/v1/documentos/abc")).text()).toBe("real");
-    expect(await (await transporte("http://localhost/api/v1/auth/login", { method: "POST" })).text()).toBe("falso");
-    expect(criarTransporte(false, [], falso, real as unknown as typeof fetch)).toBe(real);
-  });
-});
-
 describe("Erros conferidos antes do envio", () => {
   const nota = { name: "nota.jpg", size: 2 * MB, type: "image/jpeg" };
   it.each([
@@ -395,28 +375,5 @@ describe("Erro da API", () => {
   });
   it("recusa arquivo vazio com 422, como a #92", () => {
     expect(enviar("Quanto gastei?", arquivo("vazio.png", "image/png", 0)).status).toBe(422);
-  });
-});
-
-describe("Tela desligada por padrão", () => {
-  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
-  const ligada = async (valor: string) => {
-    vi.stubEnv("VITE_FUNCIONALIDADES", valor);
-    vi.resetModules();
-    const { funcionalidadeLigada } = await import("../funcionalidades");
-    return funcionalidadeLigada("documentos");
-  };
-  it("fica desligada sem a flag e com \"todas\", e liga pelo nome", async () => {
-    expect(await ligada("")).toBe(false);
-    expect(await ligada("todas")).toBe(false);
-    expect(await ligada("todas,documentos")).toBe(true);
-  });
-});
-
-describe("Nota de exemplo para o primeiro uso", () => {
-  it("a pergunta de exemplo é aceita e responde sobre hortifrúti", async () => {
-    const { PERGUNTA_DE_EXEMPLO } = await import("../util/nota-de-exemplo");
-    expect(problemaDoEnvio(PERGUNTA_DE_EXEMPLO, { name: "nota-de-exemplo.png", size: 20_000, type: "image/png" })).toBeNull();
-    expect(documentoFalso(PERGUNTA_DE_EXEMPLO, "imagem").resposta).toMatch(/hortifrúti/);
   });
 });

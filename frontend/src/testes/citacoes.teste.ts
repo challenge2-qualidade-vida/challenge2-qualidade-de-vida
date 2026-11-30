@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paragrafos, separarCitacoes, separarNegrito } from "./citacoes";
+import { paragrafos, separarCitacoes, separarNegrito } from "../util/citacoes";
 
 describe("separarCitacoes", () => {
   it("separa o texto e as citações que têm fonte", () => {

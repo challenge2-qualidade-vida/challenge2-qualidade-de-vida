@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { lerProblema, mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
-import { lerEventos } from "../api/sse";
+import { ehRotaDeLogin, responderLoginFalso } from "../api/login-falso";
+import { criarTransporte } from "../api/transporte";
 
 describe("Problem Details", () => {
   it("lê o corpo application/problem+json", async () => {
@@ -16,17 +17,31 @@ describe("Problem Details", () => {
   });
 });
 
-describe("SSE da conversa", () => {
-  it("entrega os eventos texto, blocos e fim, mesmo quebrados entre pedaços", async () => {
-    const pedacos = ["event: texto\ndata: Olá, \n\nevent: tex", "to\ndata: tudo bem?\n\nevent: blocos\ndata: {\"aviso\":null}\n\n", "event: fim\ndata: {}\n\n"];
-    const corpo = new ReadableStream<Uint8Array>({ start(c) { pedacos.forEach((p) => c.enqueue(new TextEncoder().encode(p))); c.close(); } });
-    const eventos = [];
-    for await (const e of lerEventos(new Response(corpo))) eventos.push(e);
-    expect(eventos).toEqual([
-      { tipo: "texto", texto: "Olá, " },
-      { tipo: "texto", texto: "tudo bem?" },
-      { tipo: "blocos", blocos: { aviso: null } },
-      { tipo: "fim" },
-    ]);
+describe("Só o login é falso", () => {
+  it("reconhece as rotas de login", () => {
+    expect(ehRotaDeLogin("/api/v1/auth/login")).toBe(true);
+    expect(ehRotaDeLogin("http://localhost:5173/api/v1/auth/renovar")).toBe(true);
+    expect(ehRotaDeLogin("/api/v1/documentos")).toBe(false);
+    expect(ehRotaDeLogin("/api/v1/authx")).toBe(false);
+  });
+  it("manda o login ao falso e todas as outras rotas à API", async () => {
+    const falso = vi.fn(async () => new Response("falso"));
+    const real = vi.fn(async () => new Response("real"));
+    const transporte = criarTransporte(true, falso, real as unknown as typeof fetch);
+    expect(await (await transporte("http://localhost/api/v1/auth/login", { method: "POST" })).text()).toBe("falso");
+    for (const rota of ["documentos/abc", "verificacoes", "receitas/perguntas"]) {
+      expect(await (await transporte(`http://localhost/api/v1/${rota}`)).text()).toBe("real");
+    }
+    expect(criarTransporte(false, falso, real as unknown as typeof fetch)).toBe(real);
+  });
+  it("aceita qualquer e-mail e senha, renova pela sessão e sai", async () => {
+    const pedir = (rota: string, corpo?: unknown) => responderLoginFalso(new Request(`http://localhost/api/v1/auth/${rota}`, { method: "POST", body: corpo ? JSON.stringify(corpo) : undefined }));
+    expect((await pedir("login", { email: "", senha: "" })).status).toBe(422);
+    expect((await pedir("cadastro", { email: "a@exemplo.test", senha: "curta" })).status).toBe(422);
+    const sessao = await (await pedir("login", { email: "pessoa@exemplo.test", senha: "qualquer" })).json();
+    expect(sessao.pessoa).toEqual({ email: "pessoa@exemplo.test", nome: "pessoa" });
+    expect((await pedir("renovar")).status).toBe(200);
+    expect((await pedir("sair")).status).toBe(204);
+    expect((await pedir("renovar")).status).toBe(401);
   });
 });

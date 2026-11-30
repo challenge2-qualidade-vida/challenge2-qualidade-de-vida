@@ -1,8 +1,8 @@
 // Cenários de specs/98-interface-demo-verificacao/cenarios.feature.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { verificacaoFalsa } from "../api/dados-falsos/verificacao";
+import { afterEach, describe, expect, it } from "vitest";
+import { verificacaoFalsa } from "./exemplos/verificacao";
 import { VereditoDaVerificacao } from "../telas/Verificar";
 import { caminhoDosAgentes, destinoDoRetorno, problemaDaAlegacao, resumirPasso, type ResultadoDaVerificacao } from "../util/verificacao";
 
@@ -89,22 +89,5 @@ describe("Resumo de cada agente", () => {
   it("não quebra com saídas incompletas", () => {
     expect(resumirPasso({ agente: "research", entrada: {}, saida: {}, segundos: 0 })).toBe("0 trechos encontrados");
     expect(resumirPasso({ agente: "analysis", entrada: {}, saida: { classificacao: null }, segundos: 0 })).toBe("Não chegou a uma classificação.");
-  });
-});
-
-describe("Tela desligada por padrão", () => {
-  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
-  const ligada = async (valor: string) => {
-    vi.stubEnv("VITE_FUNCIONALIDADES", valor);
-    vi.resetModules();
-    const { funcionalidadeLigada } = await import("../funcionalidades");
-    return funcionalidadeLigada("verificacao");
-  };
-  it("fica desligada sem a flag e com \"todas\"", async () => {
-    expect(await ligada("")).toBe(false);
-    expect(await ligada("todas")).toBe(false);
-  });
-  it("liga pelo nome", async () => {
-    expect(await ligada("todas,verificacao")).toBe(true);
   });
 });

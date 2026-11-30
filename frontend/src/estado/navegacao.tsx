@@ -6,7 +6,7 @@ import { avisarAba, type NomeDaAba } from "../efeitos/ponte";
 interface Navegacao {
   aba: NomeDaAba;
   irPara: (aba: NomeDaAba) => void;
-  /** Texto que a tela Mia põe no campo ao abrir (atalho "Essa promoção vale?"). */
+  /** Texto que a tela de receitas põe no campo ao abrir (atalhos do Início). */
   perguntaPendente: string | null;
   perguntar: (texto: string) => void;
   limparPergunta: () => void;

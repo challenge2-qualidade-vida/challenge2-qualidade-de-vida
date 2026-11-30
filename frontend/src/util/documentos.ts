@@ -60,7 +60,7 @@ export function tamanhoDoArquivo(bytes: number): string {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DO_DOCUMENTO = [
-  { emoji: "📸", titulo: "Envie a nota", texto: "Foto do cupom do mercado ou da farmácia, reta e bem iluminada, até 10 MB." },
+  { emoji: "📸", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
   { emoji: "❓", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
   { emoji: "🐱", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
 ];

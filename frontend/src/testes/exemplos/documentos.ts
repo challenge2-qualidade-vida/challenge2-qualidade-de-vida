@@ -3,7 +3,7 @@
 // lida com um item a conferir ("revisao_pendente"). A revisão falsa aplica as ações e devolve
 // "concluido" com o gasto do mês. Nota fictícia, escrita à mão, com valores em centavos. Não lê o
 // arquivo: devolve sempre a mesma nota, com a resposta escolhida pela pergunta.
-import type { components } from "../esquema";
+import type { components } from "../../api/esquema";
 
 type Esquemas = components["schemas"];
 type Resultado = Esquemas["ResultadoDoDocumento"];

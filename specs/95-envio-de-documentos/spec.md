@@ -36,9 +36,9 @@ Uma tela **Documento** no frontend da `develop_gui`, com o Recibaldo:
 7. **Nota de farmácia com alimento** (`tipo_de_resposta` `confirmar_alimentos`, RN34): a tela lista os alimentos e pergunta se pode usá-los na receita. "Sim" confirma esses itens pela revisão e traz a receita; "Não" mantém a resposta.
 8. Erros da API aparecem como Problem Details, com a mensagem da API: 400, 404, 413, 415, 422, 500 e 503.
 
-A tela fica atrás da flag **`documentos`**, fora de `VITE_FUNCIONALIDADES=todas`, pelo mesmo motivo da tela Verificar: a comparação visual com o site antigo usa `todas`. Para a demo com dados falsos: `npm run dev:demo`. Para a entrega, com a leitura real: `npm run dev:entrega`, que manda só `/documentos` para a API (`ECONOMIA_API`, padrão `http://127.0.0.1:8010`) e deixa o login e as outras telas nos dados falsos, porque o backend ainda não tem essas rotas.
+A tela aparece sempre, na aba central "Recibo", e fala com a API de verdade. **Revisto em 30/11/2026 (#122):** a flag `documentos` e os dados falsos saíram; só o login continua falso, porque o backend ainda não tem o `/auth`.
 
-A tela **Cupom** continua como está: ela lê o QR code da NFC-e para registrar preços, um fluxo diferente deste.
+A tela **Cupom** (QR code da NFC-e para registrar preços) saiu com o escopo novo (#122).
 
 ## Termos do domínio
 
@@ -104,14 +104,14 @@ Contrato em `frontend/openapi/provisorio.yaml`, alinhado com as rotas da #92 (PR
 
 `POST /documentos/{documento_id}/revisao`, com `{ "itens": [{ "indice": 1, "acao": "corrigir", "descricao": "CENOURA KG", "valor_total_centavos": 66 }] }` (ações `confirmar`, `corrigir` e `remover`), devolve o estado inteiro atualizado. Erros: 400 (item inexistente), 404 e 409 (documento sem nota lida).
 
-Com `VITE_DADOS_FALSOS=1`, os dados falsos imitam a fila: o `POST` devolve `encaminhado`, a primeira consulta devolve `processando` e a segunda, a nota fictícia lida, com um item a conferir. A revisão falsa confirma os itens e devolve `concluido` com o gasto. Também simulam os erros 413, 415 e 422.
+Os testes usam exemplos que imitam a fila (`frontend/src/testes/exemplos/documentos.ts`): o `POST` devolve `encaminhado`, a primeira consulta devolve `processando` e a segunda, a nota fictícia lida, com um item a conferir. A revisão de exemplo confirma os itens e devolve `concluido` com o gasto. Também imitam os erros 413, 415 e 422. O site não usa esses exemplos.
 
 ## Fora do escopo
 
 - A rota de verdade, a validação no servidor, o OCR e a leitura de PDF (#92, #93 e #94, Isabel).
 - Áudio e vídeo.
 - Guardar o histórico de documentos enviados.
-- Login de verdade: no modo `dev:entrega`, o login continua nos dados falsos.
+- Login de verdade: até o backend ter o `/auth`, o login é falso.
 
 ## Critérios de aceitação
 

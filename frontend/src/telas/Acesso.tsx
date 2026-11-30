@@ -30,7 +30,7 @@ export function Acesso() {
 
   return (
     <section id={novo ? "aba-cadastro" : "aba-entrar"} className="painel">
-      <CabecalhoDaTela gato="mia" titulo={novo ? "Criar conta" : "Entrar"} nota={novo ? "Sua cesta e suas preferências ficam salvas na sua conta." : "Entre para montar a cesta e conversar com a Mia."} />
+      <CabecalhoDaTela gato="mia" titulo={novo ? "Criar conta" : "Entrar"} nota={novo ? "Seus recibos e o gasto do mês ficam ligados à sua conta." : "Entre para enviar recibos e conversar com a turma da EconoMIA."} />
       <form className="cartao formulario" onSubmit={enviar}>
         {novo && (
           <label className="campo">

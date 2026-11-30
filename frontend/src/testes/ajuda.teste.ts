@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { verificacaoFalsa } from "../api/dados-falsos/verificacao";
+import { verificacaoFalsa } from "./exemplos/verificacao";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { EXEMPLOS_DE_ALEGACAO, PASSOS_DA_VERIFICACAO, problemaDaAlegacao } from "../util/verificacao";
 
@@ -45,7 +45,7 @@ describe("Como funciona", () => {
 });
 
 describe("Exemplos de primeiro uso da tela Verificar", () => {
-  it("são alegações válidas que os dados falsos respondem (um aprovado direto e um com retorno)", () => {
+  it("são alegações válidas que os exemplos respondem (um aprovado direto e um com retorno)", () => {
     for (const exemplo of EXEMPLOS_DE_ALEGACAO) expect(problemaDaAlegacao(exemplo)).toBeNull();
     expect(EXEMPLOS_DE_ALEGACAO.map((e) => verificacaoFalsa(e).retornos)).toEqual([0, 1]);
   });

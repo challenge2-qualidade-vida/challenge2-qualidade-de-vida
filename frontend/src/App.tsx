@@ -1,77 +1,34 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ouvirSessao, pessoaLogada, renovar } from "./autenticacao/sessao";
-import { AvisoDosDados, BarraDoTopo, NavegacaoPrincipal, Rodape } from "./componentes/Estrutura";
+import { BarraDoTopo, NavegacaoPrincipal, Rodape } from "./componentes/Estrutura";
 import { prepararAnimacoes } from "./efeitos/animacoes";
 import { iniciarCena3d } from "./efeitos/cena3d";
-import { ProvedorDaCesta } from "./estado/cesta";
-import { ProvedorDeConfiguracoes } from "./estado/configuracoes";
-import { ProvedorDeDados, useCarregarDadosDaApi, type DadosDaApi } from "./estado/dados-da-api";
 import { ProvedorDeNavegacao, useNavegacao } from "./estado/navegacao";
-import { useNotificacoes } from "./estado/notificacoes";
-import { ProvedorDePosicao } from "./estado/posicao";
-import { funcionalidadeLigada } from "./funcionalidades";
 import { Acesso } from "./telas/Acesso";
-import { Cesta } from "./telas/Cesta";
 import { Configuracoes } from "./telas/Configuracoes";
 import { Conversa } from "./telas/Conversa";
-import { Cupom } from "./telas/Cupom";
 import { Documento } from "./telas/Documento";
 import { Inicio } from "./telas/Inicio";
-import { Perto } from "./telas/Perto";
-import { Precos } from "./telas/Precos";
 import { Verificar } from "./telas/Verificar";
 
-function Telas({ dados }: { dados: DadosDaApi }) {
+// Só as telas que o backend atende (#122): Recibaldo (Documento), Miau-ricio (Conversa) e a
+// verificação de alegações da Mia. O login ainda é falso (src/api/login-falso).
+function Telas() {
   const { aba } = useNavegacao();
-  useNotificacoes(true);
   useEffect(() => { prepararAnimacoes(); iniciarCena3d(); }, []);
-  const escondidas = [
-    ...(funcionalidadeLigada("perto") ? [] : (["perto"] as const)),
-    ...(funcionalidadeLigada("verificacao") ? [] : (["verificar"] as const)),
-    ...(funcionalidadeLigada("documentos") ? [] : (["documento"] as const)),
-  ];
   return (
     <>
-      <BarraDoTopo llm={dados.llm} />
-      <AvisoDosDados aviso={dados.opcoes.aviso_dados} />
+      <BarraDoTopo />
       <main>
         <Inicio visivel={aba === "inicio"} />
-        <Cesta visivel={aba === "cesta"} />
-        {funcionalidadeLigada("perto") && <Perto visivel={aba === "perto"} />}
-        <Configuracoes visivel={aba === "config"} />
+        <Documento visivel={aba === "documento"} />
         <Conversa visivel={aba === "chat"} />
-        {funcionalidadeLigada("precos") && <Precos visivel={aba === "precos"} />}
-        <Cupom visivel={aba === "cupom"} />
-        {funcionalidadeLigada("verificacao") && <Verificar visivel={aba === "verificar"} />}
-        {funcionalidadeLigada("documentos") && <Documento visivel={aba === "documento"} />}
+        <Verificar visivel={aba === "verificar"} />
+        <Configuracoes visivel={aba === "config"} />
         <Rodape />
       </main>
-      <NavegacaoPrincipal escondidas={escondidas} />
+      <NavegacaoPrincipal />
     </>
-  );
-}
-
-function AppComSessao() {
-  const { dados, erro } = useCarregarDadosDaApi();
-  if (erro) {
-    return (
-      <>
-        <BarraDoTopo llm={null} comBotoes={false} />
-        <main><div id="erro" className="erro">{"Não foi possível conectar à API: " + erro}</div><Rodape /></main>
-      </>
-    );
-  }
-  if (!dados) return <BarraDoTopo llm={null} comBotoes={false} />;
-  return (
-    <ProvedorDeDados dados={dados}>
-      <ProvedorDeConfiguracoes>
-        <ProvedorDePosicao>
-          <ProvedorDaCesta>
-            <Telas dados={dados} />
-          </ProvedorDaCesta>
-        </ProvedorDePosicao>
-      </ProvedorDeConfiguracoes>
-    </ProvedorDeDados>
   );
 }
 
@@ -84,10 +41,10 @@ export function App() {
     <ProvedorDeNavegacao>
       <div className="app">
         {!verificada
-          ? <BarraDoTopo llm={null} comBotoes={false} />
+          ? <BarraDoTopo comBotoes={false} />
           : pessoa
-            ? <AppComSessao />
-            : <><BarraDoTopo llm={null} comBotoes={false} /><main><Acesso /><Rodape /></main></>}
+            ? <Telas />
+            : <><BarraDoTopo comBotoes={false} /><main><Acesso /><Rodape /></main></>}
       </div>
     </ProvedorDeNavegacao>
   );
