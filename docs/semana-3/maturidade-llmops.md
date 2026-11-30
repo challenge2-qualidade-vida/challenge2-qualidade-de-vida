@@ -2,7 +2,7 @@
 
 Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps do Google (CI/CD de pipeline automatizado), adaptado para LLMOps, e lista o que falta como um backlog. A coluna **Feito** é atualizada a cada entrega de LLMOps (skill [atualizar-maturidade-llmops](../../.claude/skills/atualizar-maturidade-llmops/SKILL.md)).
 
-**Atualizado em:** 29/11/2026
+**Atualizado em:** 30/11/2026
 
 ## Como o nível 2 foi adaptado
 
@@ -81,6 +81,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | E2 | Comando `promover-prompt <nome> <versão>`: roda o contrato e o B2 com aquela versão e só então move o `production` no Langfuse | M | B2 | – | ⬜ |
 | E3 | Gatilho por versão nova de prompt: se o Langfuse tiver automação para isso (a conferir), ela dispara o E2 sem mover o rótulo. Se não tiver, um workflow agendado procura versões novas | P–M | E2 | Pesquisa nos docs do Langfuse | ⬜ |
 | E4 | Escolher o modelo de produção pela matriz da #69 e registrar no perfil | P | E1 | Decisão da equipe | ⬜ |
+| E5 | Prompt `recibaldo/estruturar_itens` (estruturação dos itens da nota pelo LLM, spec 93) no Langfuse com o rótulo `production` e no teste de contrato | P | – | – | 🔄 branch `feat/93-ocr-imagens` (30/11/2026) |
 
 ### F. CD
 

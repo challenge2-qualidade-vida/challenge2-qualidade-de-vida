@@ -9,13 +9,13 @@
 | 0 | Preparação: dependências e configuração | ✅ `python-doctr`, `torchvision`, `rapidocr`, `onnxruntime`, `sqlalchemy` e `psycopg` no `pyproject.toml`; campos `limiar_confianca_leitura` (0,90), `limiar_confianca_pagina` (0,75), `prompt_estruturacao_itens` e `database_url` na configuração; Stack do AGENTS.md atualizada; `libgl1` e `libglib2.0-0` no Dockerfile |
 | 1 | Domínio de `leitura_documentos` | ✅ `nota_fiscal.py`, `interpretacao.py` (parser NFC-e), `verificacao_de_leitura.py`, `classificacao.py` (categoria, alimento, nome genérico) e `resposta.py` (decisão da resposta). Testado à mão em 8 layouts reais; **faltam os testes de unidade** |
 | 2 | Mascaramento | ✅ `mascarar_documento` em `compartilhado/mascaramento.py`; o script do benchmark usa a mesma função. **Faltam os testes de unidade** |
-| 3 | Infraestrutura | ✅ `infraestrutura/ocr.py` (docTR com 4 rotações e RapidOCR na página desvirada) e `infraestrutura/estruturador_llm.py` (Ollama e prompt do Langfuse). **O prompt `recibaldo/estruturar_itens` ainda não existe no Langfuse** (precisa de confirmação para publicar) |
+| 3 | Infraestrutura | ✅ `infraestrutura/ocr.py` (docTR com 4 rotações e RapidOCR na página desvirada) e `infraestrutura/estruturador_llm.py` (Ollama e prompt do Langfuse). O prompt `recibaldo/estruturar_itens` foi criado na etapa 7 |
 | 4 | Caso de uso, worker e API | ✅ `aplicacao/ler_nota_fiscal.py` (`LerNotaFiscal`, `aplicar_revisao`, serialização), o worker sem o placeholder, o `POST` com `X-Identificador-Anonimo` e o novo `POST /api/v1/documentos/{id}/revisao` |
 | 5 | Gasto do mês no PostgreSQL | ✅ `migracoes/V1__gasto_do_mes.sql`, `infraestrutura/repositorio_gastos_postgres.py` (upsert com SQLAlchemy Core) e os serviços `flyway` e `worker` no `docker-compose.yml`. Visto de ponta a ponta: soma por mês e categoria, acumula entre notas e não soma duas vezes na revisão; sem data lida, usa o mês do envio (`mes_presumido`) |
-| 6 | Spec e testes | ✅ 795 testes passando, 90% de cobertura, import-linter com os 10 contratos; 15 cenários BDD da spec 93 (2 marcados `@pendente`: Cifrão e evento `ExtracaoRevisada`). Falta só o contrato do prompt novo, que depende da etapa 7 |
-| 7 | Prompt no Langfuse | ⬜ Criar `recibaldo/estruturar_itens` com o rótulo `production` (pedir confirmação antes). Sem ele, o caminho do LLM falha e a leitura por regras continua valendo |
+| 6 | Spec e testes | ✅ 795 testes passando, 90% de cobertura, import-linter com os 10 contratos; 15 cenários BDD da spec 93 (2 marcados `@pendente`: Cifrão e evento `ExtracaoRevisada`), mais o contrato do prompt `recibaldo/estruturar_itens` |
+| 7 | Prompt no Langfuse | ✅ `recibaldo/estruturar_itens` v1 com o rótulo `production` (30/11/2026); contrato em `tests/contrato/test_prompts_no_langfuse.py` passando (`latest` e `production`); item E5 da maturidade |
 | 8 | Documento da entrega | ✅ [entrega-multimodal.md](entrega-multimodal.md) |
-| 9 | Evidências e PR | 🟡 Evidências em [evidencias/](evidencias/) (itens não alimentícios trocados por marcador); faltam push e PR |
+| 9 | Evidências e PR | 🟡 Evidências em [evidencias/](evidencias/) (itens não alimentícios trocados por marcador); branch enviada ao GitHub; falta o PR |
 
 ## Último ponto de trabalho
 
@@ -31,7 +31,7 @@ Ajustes feitos nesta rodada:
 - O caso de uso tenta outras combinações de ingredientes (`combinacoes_para_receita`): a lista inteira, a lista sem um de cada vez e os três primeiros. Sem resultado, responde que a base não tem receita com aqueles ingredientes.
 - O gasto ganhou `mes_presumido`, para quando a data da nota não foi lida.
 
-**Próximo passo:** com a confirmação da pessoa, criar o prompt `recibaldo/estruturar_itens` no Langfuse (etapa 7), dar push e abrir o PR.
+**Próximo passo:** abrir o PR (com a confirmação da pessoa).
 
 ## Ambiente da demo (local)
 

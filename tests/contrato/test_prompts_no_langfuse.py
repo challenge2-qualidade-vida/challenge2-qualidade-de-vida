@@ -36,6 +36,16 @@ CONTRATOS = {
     "verificacao/validacao": ("contradiz", "explicacao"),
     # o Communication lê o campo do JSON (SaidaDaComunicacao, spec 83)
     "verificacao/comunicacao": ("mensagem",),
+    # o Recibaldo lê os campos do JSON (NotaEstruturada, spec 93)
+    "recibaldo/estruturar_itens": (
+        "descricao",
+        "quantidade",
+        "unidade",
+        "preco_unitario",
+        "valor_total",
+        "desconto",
+        "valor_a_pagar",
+    ),
     **{
         f"juiz/{a.prompt}": tuple("{{" + v + "}}" for v in a.variaveis)
         for a in AVALIADORES
