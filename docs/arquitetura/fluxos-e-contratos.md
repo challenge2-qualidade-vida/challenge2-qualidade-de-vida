@@ -103,7 +103,7 @@ sequenceDiagram
     A->>B: ExtracaoRevisada: histórico de compras e comparação (RN20, RN22)
 ```
 
-Itens com nível de confiança abaixo de 0,85 aparecem destacados na revisão (RN09). Se a nota já foi cadastrada, a tarefa termina com a notificação de nota repetida.
+Itens com nível de confiança abaixo de 0,90 aparecem destacados na revisão (RN09; o limite era 0,85 até 29/11/2026). Se a nota já foi cadastrada, a tarefa termina com a notificação de nota repetida.
 
 ## 5. Rotas iniciais da API
 

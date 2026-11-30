@@ -89,6 +89,9 @@ flowchart LR
 | Encarte | Folheto de promoções de um estabelecimento | Leitura de documentos | `Encarte` |
 | Item extraído | Produto, quantidade e valor lidos de uma imagem, com nível de confiança | Leitura de documentos | `ItemExtraido` |
 | Revisão | Confirmação ou correção de itens extraídos pelo usuário | Leitura de documentos | `Revisao` |
+| Verificação de leitura | Checagem determinística de um item ou campo lido de uma imagem: confiança, coerência entre quantidade, preço e valor, soma com o total, concordância entre os dois OCRs | Leitura de documentos | `VerificacaoDeLeitura` |
+| Motivo de revisão | Por que um item ou campo foi para revisão: `confianca_baixa`, `valor_incoerente`, `soma_nao_fecha`, `leituras_divergentes` ou `campo_nao_lido` | Leitura de documentos | `MotivoDeRevisao` |
+| Situação do item extraído | `confirmado` ou `a_confirmar` | Leitura de documentos | `SituacaoDoItem` |
 | Fonte de evidência | **Proposto (24/11/2026, #75).** Origem bibliográfica de um documento científico: título, instituição, ano e link | Pesquisa de evidências | `FonteEvidencia` |
 | Documento de evidência | **Proposto (24/11/2026, #75).** PDF científico ou de orientação incorporado à base de evidências, com `FonteEvidencia`, caminho do arquivo e hash SHA-256 do texto | Pesquisa de evidências | `DocumentoEvidencia` |
 | Trecho de evidência | **Proposto (24/11/2026, #75).** Parte recuperável de um documento de evidência, com as páginas inicial e final e a seção | Pesquisa de evidências | `TrechoEvidencia` |
@@ -169,7 +172,7 @@ flowchart LR
 | RN06 | O mais barato não é automaticamente a melhor escolha. Sugestões respeitam preferências e restrições | Planejamento |
 | RN07 | Quando a lista passa do orçamento, o sistema sugere ajustes, e a pessoa decide | Planejamento |
 | RN08 | Sem histórico suficiente, o sistema mostra só as oportunidades observadas e não afirma que um dia é sempre o melhor para comprar | Preços |
-| RN09 | Itens extraídos com nível de confiança abaixo de 0,85 (85%) passam por revisão do usuário antes de entrar em cálculos ou recomendações | Leitura de documentos |
+| RN09 | Itens extraídos com nível de confiança abaixo de 0,90 (90%) passam por revisão do usuário antes de entrar em cálculos ou recomendações. **Alterada em 29/11/2026:** o limite passou de 0,85 para 0,90 (ver [decisões](../decisoes.md)). **Ampliada em 29/11/2026 ([spec 93](../../specs/93-ocr-imagens/spec.md)):** o benchmark de OCR mostrou que a confiança não pega erro em valor (o único valor lido errado saiu com confiança 0,9999). Por isso também vão para revisão os itens que falham em qualquer verificação de leitura: confiança abaixo do limite, valor incoerente com quantidade e preço, soma que não fecha com o total, leituras divergentes entre os OCRs ou campo não lido | Leitura de documentos |
 | RN10 | Respostas baseadas na base de conhecimento citam a fonte | Receitas e nutrição |
 | RN11 | Quando a base não tem a informação, o sistema diz que não encontrou, sem inventar | Receitas e nutrição |
 | RN12 | Calorias e nutrientes vêm da tabela TACO, não do LLM. Vale quando a informação nutricional entrar (fora do MVP, ver seção 5) | Receitas e nutrição |
