@@ -12,8 +12,8 @@
 | 3 | Infraestrutura | ✅ `infraestrutura/ocr.py` (docTR com 4 rotações e RapidOCR na página desvirada) e `infraestrutura/estruturador_llm.py` (Ollama e prompt do Langfuse). **O prompt `recibaldo/estruturar_itens` ainda não existe no Langfuse** (precisa de confirmação para publicar) |
 | 4 | Caso de uso, worker e API | ✅ `aplicacao/ler_nota_fiscal.py` (`LerNotaFiscal`, `aplicar_revisao`, serialização), o worker sem o placeholder, o `POST` com `X-Identificador-Anonimo` e o novo `POST /api/v1/documentos/{id}/revisao` |
 | 5 | Gasto do mês no PostgreSQL | ✅ `migracoes/V1__gasto_do_mes.sql`, `infraestrutura/repositorio_gastos_postgres.py` (upsert com SQLAlchemy Core) e os serviços `flyway` e `worker` no `docker-compose.yml`. Visto de ponta a ponta: soma por mês e categoria, acumula entre notas e não soma duas vezes na revisão; sem data lida, usa o mês do envio (`mes_presumido`) |
-| 6 | Spec e testes | ✅ 795 testes, 90% de cobertura, 15 cenários BDD da spec 93 (2 marcados `@pendente`). Falta só o contrato do prompt novo, que depende da etapa 7. Texto antigo: A suíte existente passa (701 testes) e o import-linter também (10 contratos). Faltam: cenários novos da spec 93 (categoria, alimento, receita, farmácia, gasto), os testes de unidade do domínio e do caso de uso, os passos BDD e o contrato do prompt novo |
-| 7 | Prompt no Langfuse | ⬜ Criar `recibaldo/estruturar_itens` com o rótulo `production` (pedir confirmação antes) |
+| 6 | Spec e testes | ✅ 795 testes passando, 90% de cobertura, import-linter com os 10 contratos; 15 cenários BDD da spec 93 (2 marcados `@pendente`: Cifrão e evento `ExtracaoRevisada`). Falta só o contrato do prompt novo, que depende da etapa 7 |
+| 7 | Prompt no Langfuse | ⬜ Criar `recibaldo/estruturar_itens` com o rótulo `production` (pedir confirmação antes). Sem ele, o caminho do LLM falha e a leitura por regras continua valendo |
 | 8 | Documento da entrega | ✅ [entrega-multimodal.md](entrega-multimodal.md) |
 | 9 | Evidências e PR | 🟡 Evidências em [evidencias/](evidencias/) (itens não alimentícios trocados por marcador); faltam push e PR |
 
