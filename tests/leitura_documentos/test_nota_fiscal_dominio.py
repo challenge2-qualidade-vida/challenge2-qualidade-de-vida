@@ -243,6 +243,24 @@ def test_categoria_pelo_nome_da_loja_e_pelos_itens():
     )
 
 
+def test_comprovante_de_pagamento_nao_vira_farmacia():
+    """A sigla COMP, de comprimido, não casa com Comprovante nem com Compensacao."""
+    comprovante = NotaLida(
+        itens=[
+            ItemDaNota("Numero do Terminal: 3008 Codigo da Transacao: 508000"),
+            ItemDaNota(
+                "Comprovante de Pagamento de Ficha de Compensacao "
+                "Tipo: Fatura de Cartao de Credito"
+            ),
+        ]
+    )
+    assert categoria(comprovante) is CategoriaDoEstabelecimento.OUTRO
+    for remedio in ("DORFLEX 10 COMP", "PARACETAMOL 750 COMPR", "DIPIRONA COMPRIMIDOS"):
+        assert categoria(NotaLida(itens=[ItemDaNota(remedio)])) is (
+            CategoriaDoEstabelecimento.FARMACIA
+        ), remedio
+
+
 @pytest.mark.parametrize(
     ("descricao", "generico"),
     [

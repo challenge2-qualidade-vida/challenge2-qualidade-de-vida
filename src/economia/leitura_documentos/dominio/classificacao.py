@@ -132,7 +132,8 @@ _TERMOS_DE_ALIMENTO = [
 # termos que indicam que não é alimento, mesmo com um termo de alimento junto
 # (ex.: "LENCO", "SHAMPOO"; "MG" e "CPR" indicam medicamento)
 _TERMOS_DE_NAO_ALIMENTO = re.compile(
-    r"\b(\d+\s*MG|MG\b|CPR|COMP|CAPS|DRG|XAROPE|SUSP|GTS|POMADA|CREME|GEL|SPRAY|"
+    # "COMP" só como palavra inteira: "COMPROVANTE", "COMPENSACAO" e "COMPOTA" não são remédio
+    r"\b(\d+\s*MG|MG\b|CPR|COMP\b|COMPR\b|COMPRIMID|CAPS|DRG|XAROPE|SUSP|GTS|POMADA|CREME|GEL|SPRAY|"
     r"LENCO|LENC|FRALDA|SHAMPOO|SH\b|COND|SABONETE|DESOD|DEO\b|TALCO|ESCOVA|FIO\s+DENTAL|"
     r"SACOLA|PAPEL|DETERG|AMACIANTE|ALVEJANTE|TINT|ABSORV|PROTETOR|LOCION|SERUM|MULTIGRIP|"
     r"ARMACAO|MULTIFOCAL|CANECA)",
@@ -177,7 +178,8 @@ def categoria(nota: NotaLida) -> CategoriaDoEstabelecimento:
             medicamentos = sum(
                 bool(
                     re.search(
-                        r"\d+\s*MG|CPR|COMP|CAPS|XAROPE|GTS", _normalizar(i.descricao)
+                        r"\d+\s*MG|\bCPR|\bCOMP\b|\bCOMPR\b|\bCOMPRIMID|\bCAPS|XAROPE|\bGTS",
+                        _normalizar(i.descricao),
                     )
                 )
                 for i in nota.itens
