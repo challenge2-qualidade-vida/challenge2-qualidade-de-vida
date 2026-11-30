@@ -1,5 +1,7 @@
 # POC: Pipeline de Compras e Economia Doméstica
 
+> **Escopo antigo.** Este documento é uma entrega da semana 5, de quando o EconoMIA era um assistente de compras de supermercado com preços dos mercados. Em 30/11/2026 o escopo mudou (#122): a Mia é o chatbot, o Miau-ricio cuida das receitas, o Recibaldo lê recibos e boletos e o Cifrão faz o diagnóstico financeiro. Ver o [modelo de domínio](../arquitetura/modelo-de-dominio.md) e o [escopo do MVP](../produto/escopo-do-mvp.md).
+
 **Projeto:** EconoMIA
 **Frente:** Backend e Engenharia de Dados
 **Entrega:** Semana 5, 30/11/2026

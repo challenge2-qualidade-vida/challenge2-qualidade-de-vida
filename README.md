@@ -8,7 +8,22 @@ Residência em IA Brasília (TIC em Trilhas / Mentes em Modo IA em Ação) — T
 
 Projetar e desenvolver uma solução baseada em IA capaz de apoiar a tomada de decisão em um contexto relacionado à qualidade de vida.
 
-**Essential Question do grupo:** Como podemos utilizar inteligência artificial para otimizar o orçamento de compras e reduzir o desperdício de alimentos por meio da gestão automatizada de inventário doméstico e rastreamento de preços locais?
+**Essential Question do grupo:** Como podemos utilizar inteligência artificial para ajudar as pessoas a entender e organizar os próprios gastos a partir dos seus recibos e boletos, e aproveitar melhor os alimentos que compram?
+
+> Revista em 30/11/2026 (#122). A versão anterior falava em orçamento de compras de supermercado e rastreamento de preços locais, que saíram do escopo.
+
+## O EconoMIA
+
+Um assistente de finanças pessoais e alimentação com quatro agentes:
+
+| Agente | Papel |
+|--------|-------|
+| **Mia** | A cara do EconoMIA: o chatbot que conversa com a pessoa, aciona os outros agentes, confere as respostas e verifica alegações sobre alimentação |
+| **Miau-ricio** | Receitas e alimentação, com RAG e fontes citadas, inclusive com os alimentos dos recibos |
+| **Recibaldo** | Lê recibos (notas fiscais) e boletos por foto, com revisão do que ficou duvidoso |
+| **Cifrão** | Diagnóstico financeiro: gasto por mês e categoria, histórico e tendência, renda, orçamento e contas a pagar |
+
+O que já roda e o que falta está na [visão geral da arquitetura](docs/arquitetura/visao-geral.md#21-o-que-já-roda-30112026).
 
 ## Links do projeto
 
@@ -77,34 +92,18 @@ O backend do EconoMIA segue uma arquitetura de monólito modular, organizada por
 ```text
 src/
 └── economia/
-    ├── compartilhado/
-    ├── planejamento/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
-    ├── precos/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
-    ├── receitas/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
-    ├── leitura_documentos/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
-    ├── verificacao/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
-    ├── conversa/
-    │   ├── dominio/
-    │   ├── aplicacao/
-    │   └── infraestrutura/
+    ├── compartilhado/          Dinheiro, mascaramento, adaptador do LLM, embeddings, Langfuse, configuração
+    ├── conversa/               Mia: o chatbot
+    ├── verificacao/            Mia: conferência das respostas e verificação de alegações
+    ├── pesquisa_evidencias/    base de evidências da verificação
+    ├── receitas/               Miau-ricio
+    ├── leitura_documentos/     Recibaldo
+    ├── financas/               Cifrão
     ├── api/
     └── worker/
 ```
+
+Cada contexto (exceto `compartilhado`, `api` e `worker`) tem as pastas `dominio/`, `aplicacao/` e `infraestrutura/`.
 
 Cada contexto de negócio possui três camadas:
 

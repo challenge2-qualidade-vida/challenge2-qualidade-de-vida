@@ -4,7 +4,7 @@
 | --- | --- |
 | Issue | #<numero> |
 | Status | Rascunho / Em revisão / Aprovada / Implementada |
-| Contexto delimitado | Planejamento / Preços / Receitas e nutrição / Leitura de documentos / Verificação / Conversa |
+| Contexto delimitado | Conversa / Verificação / Pesquisa de evidências / Receitas e nutrição / Leitura de documentos / Finanças |
 | Agente | <agente responsável, se houver> |
 
 ## Problema

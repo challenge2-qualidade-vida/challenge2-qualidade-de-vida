@@ -61,7 +61,7 @@ Na nota de farmácia com um chocolate, a resposta é "Esta é uma nota fiscal de
 - **PDF e HEIC:** ainda não são lidos (seção 1).
 - **CPU:** cada foto leva de 3 a 12 s de OCR (até 4 rotações), mais o tempo do Miau-ricio.
 - **Gasto do mês sem data:** quando a data da nota não é lida, vale o mês do envio, marcado com `mes_presumido`.
-- **Pendentes (spec 93):** o evento `ExtracaoRevisada`, a entrega dos itens ao Cifrão e a origem "informado pelo usuário" (RN03) dependem do contexto de Preços.
+- **Pendentes (spec 93):** o evento `ExtracaoRevisada`, a entrega dos itens ao Cifrão e a origem "informado pelo usuário" (RN03) dependem do contexto `financas` (Cifrão).
 
 ## 5. Casos de falha e mitigação
 
