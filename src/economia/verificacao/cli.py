@@ -146,6 +146,73 @@ def criar_verificar_alegacao(configuracao: Configuracao, langfuse=None):
     )
 
 
+def mostrar_progresso_do_caso(n, total, r) -> None:
+    marca = "ok " if r.acertou else "ERR"
+    retornos = f"{r.retornos} retorno(s) {','.join(r.destinos)}" if r.retornos else ""
+    print(
+        f"[{n:>2}/{total}] {marca} {r.id:<5} esperada={r.esperada:<9} "
+        f"obtida={r.obtida!s:<11} {'aprovada' if r.aprovado else 'reprovada'} "
+        f"{r.segundos:6.1f} s {retornos}",
+        flush=True,
+    )
+
+
+def gravar_resultado(dados: dict, resumo, saida: Path) -> None:
+    from economia.verificacao.aplicacao.avaliacao import tabela_markdown
+
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print("\n" + tabela_markdown(resumo))
+    print(f"\nResultado gravado em {saida}")
+
+
+def avaliar_pela_api(
+    args: argparse.Namespace, configuracao: Configuracao, casos
+) -> None:
+    """Avaliação de ponta a ponta (spec 140): cada alegação vai para a rota da API.
+
+    Vale a configuração com que a API foi iniciada (o orquestrador com os prompts
+    `production`); o resultado grava o LLM de `--llm` ou `OLLAMA_MODELO`, que o workflow
+    passa igual para a API e para cá.
+    """
+    import uuid
+
+    from economia.verificacao.aplicacao.avaliacao import resumir
+    from economia.verificacao.infraestrutura.verificar_pela_api import VerificarPelaApi
+
+    sessao = args.sessao or str(uuid.uuid4())
+    pela_api = VerificarPelaApi(args.api_url, sessao=sessao)
+    print(
+        f"{len(casos)} alegações pela API {pela_api.url} | LLM {configuracao.ollama_modelo}"
+        f" | sessão {sessao}",
+        flush=True,
+    )
+    resultados = []
+    for n, caso in enumerate(casos, start=1):
+        resultado = pela_api.avaliar_caso(caso)
+        resultados.append(resultado)
+        mostrar_progresso_do_caso(n, len(casos), resultado)
+    resumo = resumir(resultados)
+    dados = {
+        "caminho": "api",
+        "api_url": pela_api.url,
+        "sessao": sessao,
+        "data": datetime.now(UTC).isoformat(timespec="seconds"),
+        "maquina": descrever_maquina(),
+        "casos_arquivo": str(args.casos),
+        "modelo_llm": configuracao.ollama_modelo,
+        "modelo_embeddings": configuracao.modelo_embeddings,
+        "colecao": configuracao.colecao_pesquisa_evidencias,
+        "limiar_confianca": configuracao.limiar_confianca_verificacao,
+        "prompt_de_analise": PROMPT_DE_ANALISE,
+        "prompt_de_validacao": PROMPT_DE_VALIDACAO,
+        **asdict(resumo),
+    }
+    gravar_resultado(dados, resumo, args.saida)
+
+
 def comando_avaliar(args: argparse.Namespace) -> None:
     from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
         RegistroDeGeracoes,
@@ -157,7 +224,6 @@ def comando_avaliar(args: argparse.Namespace) -> None:
     from economia.verificacao.aplicacao.avaliacao import (
         avaliar,
         carregar_casos,
-        tabela_markdown,
     )
 
     configuracao = obter_configuracao()
@@ -166,6 +232,9 @@ def comando_avaliar(args: argparse.Namespace) -> None:
     casos = carregar_casos(args.casos)
     if args.limite_de_casos:
         casos = casos[: args.limite_de_casos]
+    if args.api_url:
+        avaliar_pela_api(args, configuracao, casos)
+        return
 
     langfuse = criar_cliente(configuracao)
     prompts = PromptsDoLangfuse(langfuse)
@@ -184,17 +253,7 @@ def comando_avaliar(args: argparse.Namespace) -> None:
 
     print(f"{len(casos)} alegações | LLM {configuracao.ollama_modelo}", flush=True)
 
-    def progresso(n, total, r) -> None:
-        marca = "ok " if r.acertou else "ERR"
-        retornos = (
-            f"{r.retornos} retorno(s) {','.join(r.destinos)}" if r.retornos else ""
-        )
-        print(
-            f"[{n:>2}/{total}] {marca} {r.id:<5} esperada={r.esperada:<9} "
-            f"obtida={r.obtida!s:<11} {'aprovada' if r.aprovado else 'reprovada'} "
-            f"{r.segundos:6.1f} s {retornos}",
-            flush=True,
-        )
+    progresso = mostrar_progresso_do_caso
 
     resumo = avaliar(
         casos,
@@ -229,12 +288,7 @@ def comando_avaliar(args: argparse.Namespace) -> None:
         "versoes_dos_prompts": dict(prompts.versoes),
         **asdict(resumo),
     }
-    args.saida.parent.mkdir(parents=True, exist_ok=True)
-    args.saida.write_text(
-        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print("\n" + tabela_markdown(resumo))
-    print(f"\nResultado gravado em {args.saida}")
+    gravar_resultado(dados, resumo, args.saida)
 
 
 def criar_parser() -> argparse.ArgumentParser:
@@ -272,6 +326,14 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     avaliar.add_argument(
         "--limite-de-casos", type=int, help="Roda só os primeiros N casos (piloto)"
+    )
+    avaliar.add_argument(
+        "--api-url",
+        help="Avalia pela API (ex.: http://127.0.0.1:8010), com as mesmas métricas (spec 140)",
+    )
+    avaliar.add_argument(
+        "--sessao",
+        help="UUID v4 da sessão no Langfuse (padrão: um novo por execução; só com --api-url)",
     )
     avaliar.set_defaults(funcao=comando_avaliar)
     return parser
