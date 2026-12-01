@@ -376,9 +376,10 @@ Os outros 8 casos acertaram nas quatro variantes. O que se vê nas quatro execu�
 - **O que sobra na variante C é, na maior parte, limiar e não análise.** A v05, a v06 e a v08 têm a classificação certa e justificativas corretas, por exemplo na v08: "a evidência [1] menciona que o feijão é rico em fibras..., mas não afirma que ele cura o diabetes". Mesmo assim, terminam reprovadas porque o maior score fica em 0,842, 0,837 e 0,840, abaixo de 0,845. Um limiar de 0,835 aprovaria as três, mas escolher o limiar olhando estes mesmos 15 casos seria ajustar ao teste. A calibração precisa de casos novos.
 - **Dois casos têm a fronteira discutível.** Na v14, a evidência [2] cita a manga, e o modelo chamou de `parcial` uma alegação esperada como `nova`. Na v09, as evidências falam de plataformas digitais contra o desperdício, mas não de "aplicativos de doação", e o modelo chamou de `nova` uma alegação esperada como `parcial`. A equipe pode rever essas duas classificações esperadas.
 
+**Variante adotada (01/12/2026):** a C. A regra 8 da spec 79 passou a ter teto de 10 trechos, e o rótulo `production` do `verificacao/analise` foi para a v2 ([decisões](../decisoes.md)).
+
 **Próximos passos:**
 
-- Adotar a variante C: mudar a regra 8 da spec 79 (teto de 10 trechos) e mover o rótulo `production` do `verificacao/analise` para a v2. Depende da decisão da equipe.
 - Calibrar o limiar de confiança com um conjunto novo de casos, separado deste.
 - Rodar a variante C com o `gemma3:12b`, para confirmar a escolha do modelo.
 
