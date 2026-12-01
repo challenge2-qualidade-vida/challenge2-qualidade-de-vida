@@ -1,0 +1,21 @@
+# Aplicação na produção (#130): API, worker e frontend. As imagens são montadas no próprio
+# servidor e importadas no containerd do k3s, sem registro; o deploy troca a tag "local" pelo
+# commit (scripts/servidor/deploy.sh).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: economia
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: economia
+resources:
+  - configuracao.yaml
+  - volumes.yaml
+  - api.yaml
+  - worker.yaml
+  - frontend.yaml
+  - escalonamento.yaml
+images:
+  - name: economia-api
+    newTag: local
+  - name: economia-frontend
+    newTag: local
