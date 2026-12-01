@@ -210,7 +210,8 @@ def base_com_receitas(contexto, a, ingrediente_a, b, ingrediente_b):
                 documento_id=titulo,
                 titulo=titulo,
                 texto=titulo,
-                conteudo=titulo,
+                conteudo=f"# {titulo}\n\nIngredientes:\n- 1 {ingrediente}\n\n"
+                "Modo de preparo:\nMisture e sirva.",
                 fonte=Fonte(
                     titulo="Receitas de teste", instituicao="Exemplo", ano=2020
                 ),
@@ -253,3 +254,10 @@ def sugere(contexto, a, b):
     assert [s["titulo"] for s in sugestoes] == [a, b]
     assert all("Receitas de teste" in s["fonte"] for s in sugestoes)
     assert sugestoes[0]["usa"] == ["ovo"]
+
+
+@then("cada sugestão traz o modo de preparo da receita")
+def modo_de_preparo(contexto):
+    for sugestao in contexto["http"].json()["sugestoes"]:
+        assert sugestao["receita"].startswith("Ingredientes:")
+        assert "Modo de preparo:\nMisture e sirva." in sugestao["receita"]

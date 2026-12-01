@@ -430,7 +430,7 @@ components:
 
     SugestaoDeReceita:
       type: object
-      required: [titulo, usa, faltam, fonte, url, licenca]
+      required: [titulo, usa, faltam, fonte, url, licenca, receita]
       properties:
         titulo: { type: string }
         usa: { type: array, items: { type: string }, description: Ingredientes da pessoa que a receita usa }
@@ -438,6 +438,7 @@ components:
         fonte: { type: string, description: Citação completa, montada pelo código (RN10) }
         url: { type: [string, "null"] }
         licenca: { type: [string, "null"] }
+        receita: { type: string, description: "Texto da receita na base: ingredientes e modo de preparo" }
 
     RespostaDaPergunta:
       type: object

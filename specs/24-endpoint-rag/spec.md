@@ -24,7 +24,7 @@ Hoje o RAG do Miau-ricio só responde pela linha de comando (`perguntar "..."`) 
    - os ingredientes que faltam, quando a resposta sugere receitas;
    - uma mensagem clara quando a base não tem a informação (RN11), quando a pergunta é de preço (RN04) e quando a API está fora do ar.
 3. **Rota de saúde.** `GET /saude` responde se a API está no ar.
-4. **Receitas mais próximas (30/11/2026).** Quando a pessoa pede uma receita com alguns ingredientes, a busca acha receitas acima do limiar, mas nenhuma serve para a resposta (o LLM não cita nenhum trecho ou diz que não encontrou), a resposta continua sendo "não encontrei" (RN11), com `encontrou: false`. O texto diz que não há na base uma receita com todos aqueles ingredientes juntos e lista **até 3 receitas mais próximas**: as recuperadas acima do limiar que usam pelo menos um dos ingredientes da pessoa, primeiro as que usam mais deles e, no empate, as que pedem menos ingredientes a mais. Cada sugestão traz o título, os ingredientes da pessoa que ela usa, os que faltam e a fonte. A lista, os ingredientes e as fontes são montados pelo código, nunca pelo LLM (RN01, RN10).
+4. **Receitas mais próximas (30/11/2026).** Quando a pessoa pede uma receita com alguns ingredientes, a busca acha receitas acima do limiar, mas nenhuma serve para a resposta (o LLM não cita nenhum trecho ou diz que não encontrou), a resposta continua sendo "não encontrei" (RN11), com `encontrou: false`. O texto diz que não há na base uma receita com todos aqueles ingredientes juntos e lista **até 3 receitas mais próximas**: as recuperadas acima do limiar que usam pelo menos um dos ingredientes da pessoa, primeiro as que usam mais deles e, no empate, as que pedem menos ingredientes a mais. Cada sugestão traz o título, os ingredientes da pessoa que ela usa, os que faltam, a fonte e o texto da receita na base (ingredientes e modo de preparo), que a tela mostra quando a pessoa clica na sugestão. A lista, os ingredientes e as fontes são montados pelo código, nunca pelo LLM (RN01, RN10).
 
 ## Termos do domínio
 
@@ -88,7 +88,7 @@ Resposta 200:
 - `faltando` traz, para cada receita usada, o título e os ingredientes que faltam.
 - `trechos_recuperados` é a evidência da busca: os trechos enviados ao LLM, com o score de similaridade, e o número da fonte quando o trecho foi citado. Quando nenhum trecho passa do `limiar`, a lista traz os mais próximos, todos com `acima_do_limiar: false`, para mostrar por que a resposta foi "não encontrei".
 - Com `encontrou: false`, `fontes` e `faltando` vêm vazios e `texto` traz a mensagem da RN11 ou o aviso da RN04.
-- `sugestoes` só vem preenchida com `encontrou: false`, no caso do item 4: `[{ "titulo", "usa": ["ovo"], "faltam": ["farinha de trigo"], "fonte", "url", "licenca" }]`. Sem receita próxima, vem vazia.
+- `sugestoes` só vem preenchida com `encontrou: false`, no caso do item 4: `[{ "titulo", "usa": ["ovo"], "faltam": ["farinha de trigo"], "fonte", "url", "licenca", "receita": "Ingredientes:\n- …\n\nModo de preparo:\n…" }]`. Sem receita próxima, vem vazia.
 - Se o LLM ou o banco vetorial estiver fora do ar, a resposta é 503, com a mensagem "O Miau-ricio está indisponível agora. Tente de novo em instantes."
 
 `GET /saude` → `{"status": "ok"}`

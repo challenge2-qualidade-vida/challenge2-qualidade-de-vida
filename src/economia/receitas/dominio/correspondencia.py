@@ -58,6 +58,20 @@ def _contem(palavras: Sequence[str], procuradas: Sequence[str]) -> bool:
     )
 
 
+def separar_ingredientes(ingredientes: Iterable[str]) -> list[str]:
+    """Um item por ingrediente.
+
+    Algumas receitas da base trazem a lista inteira num item só, separada por ponto e
+    vírgula ("1 kg de bacalhau; 2 xícaras de arroz; …") ou por "•". Sem separar, o item inteiro
+    contava como disponível porque continha "arroz", e o bacalhau não aparecia faltando.
+    """
+    itens = []
+    for ingrediente in ingredientes:
+        partes = re.split(r"[;•]", ingrediente)
+        itens += [p.strip(" .") for p in partes if p.strip(" .")]
+    return itens
+
+
 def ingredientes_que_faltam(
     ingredientes: Iterable[str],
     disponiveis: Iterable[str],
@@ -72,7 +86,7 @@ def ingredientes_que_faltam(
     procurados = [normalizar(d, idioma) for d in (*disponiveis, *basicos)]
     procurados = [p for p in procurados if p]
     faltam = []
-    for ingrediente in ingredientes:
+    for ingrediente in separar_ingredientes(ingredientes):
         palavras = normalizar(ingrediente, idioma)
         if not any(_contem(palavras, p) for p in procurados):
             faltam.append(ingrediente)
@@ -88,7 +102,7 @@ def ingredientes_usados(
 
     Mesma regra de `ingredientes_que_faltam`: "ovo" está em "2 ovos caipiras".
     """
-    receita = [normalizar(i, idioma) for i in ingredientes]
+    receita = [normalizar(i, idioma) for i in separar_ingredientes(ingredientes)]
     usados = []
     for disponivel in disponiveis:
         procurado = normalizar(disponivel, idioma)

@@ -45,3 +45,4 @@ Funcionalidade: Perguntar ao Miau-ricio pela API
     Quando eu envio a pergunta "receita com arroz, bife e ovo" para a API
     Então a resposta diz que não encontrou uma receita com todos os ingredientes
     E a resposta sugere "Omelete" e "Bolo de arroz", com a fonte de cada uma
+    E cada sugestão traz o modo de preparo da receita

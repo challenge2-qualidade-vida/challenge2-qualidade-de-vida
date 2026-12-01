@@ -85,6 +85,10 @@ class SugestaoDeReceita(BaseModel):
     fonte: str = Field(description="Citação completa, montada pelo código (RN10)")
     url: str | None
     licenca: str | None
+    receita: str = Field(
+        default="",
+        description="Texto da receita na base: ingredientes e modo de preparo",
+    )
 
 
 class RespostaDaPergunta(BaseModel):
@@ -118,6 +122,14 @@ def _resumo(texto: str) -> str:
 
     trecho = texto[:TAMANHO_DO_RESUMO].rsplit(" ", 1)[0]
     return trecho + "…"
+
+
+def texto_da_receita(conteudo: str) -> str:
+    """Conteúdo da receita sem a linha do título ("# Bolo de Arroz"), que a tela já mostra."""
+    linhas = conteudo.strip().splitlines()
+    if linhas and linhas[0].startswith("#"):
+        linhas = linhas[1:]
+    return "\n".join(linhas).strip()
 
 
 def para_a_api(
@@ -159,6 +171,7 @@ def para_a_api(
                 fonte=formatar_fonte(s.receita),
                 url=s.receita.trecho.fonte.url,
                 licenca=s.receita.trecho.fonte.licenca,
+                receita=texto_da_receita(s.receita.trecho.conteudo),
             )
             for s in resposta.sugestoes
         ],

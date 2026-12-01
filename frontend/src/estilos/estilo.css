@@ -1036,3 +1036,8 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .sugestoes-de-receita li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--raio-pequeno); background: var(--fundo); white-space: normal; overflow-wrap: anywhere; }
 .sugestoes-de-receita span { font-size: 0.85rem; }
 .sugestoes-de-receita small { font-size: 0.72rem; }
+.sugestoes-de-receita summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
+.sugestoes-de-receita summary::-webkit-details-marker { display: none; }
+.sugestoes-de-receita .ver-receita { color: var(--marca-escura); font-weight: 700; }
+.sugestoes-de-receita details[open] .ver-receita { display: none; }
+.texto-da-receita { white-space: pre-line; font-size: 0.85rem; margin: 8px 0; }

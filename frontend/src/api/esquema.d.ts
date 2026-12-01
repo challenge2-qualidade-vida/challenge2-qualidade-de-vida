@@ -626,6 +626,8 @@ export interface components {
             fonte: string;
             url: string | null;
             licenca: string | null;
+            /** @description Texto da receita na base: ingredientes e modo de preparo */
+            receita: string;
         };
         RespostaDaPergunta: {
             texto: string;

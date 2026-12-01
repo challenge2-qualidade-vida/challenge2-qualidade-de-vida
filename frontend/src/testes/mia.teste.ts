@@ -107,7 +107,7 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     const comSugestoes = {
       ...receitas, encontrou: false, fontes: [],
       texto: "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos. Estas são as mais próximas:\n\n- Ovo molett: usa ovo",
-      sugestoes: [{ titulo: "Ovo molett", usa: ["ovo"], faltam: ["farinha de pão"], fonte: "Ovo molett. afrodite.json (dataset no GitHub). Licença: Não declarada. https://exemplo.org", url: "https://exemplo.org", licenca: null }],
+      sugestoes: [{ titulo: "Ovo molett", usa: ["ovo"], faltam: ["farinha de pão"], fonte: "Ovo molett. afrodite.json (dataset no GitHub). Licença: Não declarada. https://exemplo.org", url: "https://exemplo.org", licenca: null, receita: "Ingredientes:\n- 1 ovo\n\nModo de preparo:\nEmpane e frite." }],
     };
     const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
     expect(lugar.querySelectorAll(".paragrafo-resposta")).toHaveLength(1);
@@ -115,6 +115,11 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     const item = lugar.querySelector(".sugestoes-de-receita li");
     expect(item?.textContent).toMatch(/Ovo molett.*usa ovo; faltam farinha de pão/);
     expect(item?.querySelector("a")?.getAttribute("href")).toBe("https://exemplo.org");
+    const detalhes = item?.querySelector("details");
+    expect(detalhes?.open).toBe(false);
+    expect(item?.querySelector(".texto-da-receita")?.textContent).toBe("Ingredientes:\n- 1 ovo\n\nModo de preparo:\nEmpane e frite.");
+    act(() => { (item?.querySelector("summary") as HTMLElement).click(); });
+    expect(detalhes?.open).toBe(true);
   });
 });
 

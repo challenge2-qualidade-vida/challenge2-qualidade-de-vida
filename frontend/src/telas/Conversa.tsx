@@ -49,12 +49,18 @@ export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta;
         <ul className="sugestoes-de-receita">
           {sugestoes.map((s) => (
             <li key={s.titulo}>
-              <b>{s.titulo}</b>
-              <span>{`usa ${s.usa.join(", ")}`}{s.faltam.length > 0 && `; faltam ${s.faltam.join(", ")}`}</span>
-              <small className="suave">
-                {s.url ? s.fonte.replace(` ${s.url}`, "") : s.fonte}
-                {s.url && <> <a href={s.url} target="_blank" rel="noreferrer">abrir ↗</a></>}
-              </small>
+              <details>
+                <summary>
+                  <b>{s.titulo}</b>
+                  <span>{`usa ${s.usa.join(", ")}`}{s.faltam.length > 0 && `; faltam ${s.faltam.join(", ")}`}</span>
+                  <small className="ver-receita">{s.receita ? "Ver o modo de preparo" : "Ver a fonte"}</small>
+                </summary>
+                {s.receita && <p className="texto-da-receita">{s.receita}</p>}
+                <small className="suave">
+                  {s.url ? s.fonte.replace(` ${s.url}`, "") : s.fonte}
+                  {s.url && <> <a href={s.url} target="_blank" rel="noreferrer">abrir ↗</a></>}
+                </small>
+              </details>
             </li>
           ))}
         </ul>

@@ -78,3 +78,35 @@ def test_ingredientes_usados_pela_receita():
     assert ingredientes_usados(receita, ["arroz", "bife", "ovo"]) == ["arroz", "ovo"]
     assert ingredientes_usados(receita, ["bife"]) == []
     assert ingredientes_usados(receita, [""]) == []
+
+
+def test_lista_inteira_num_item_so_e_separada_pelo_ponto_e_virgula():
+    """Risotto de bacalhau da base: a lista vem num item só, separada por ";"."""
+    from economia.receitas.dominio.correspondencia import (
+        ingredientes_usados,
+        separar_ingredientes,
+    )
+
+    lista = (
+        "1 Kg de bacalhau do porto limpo, sem pele e espinhos; 2 xícaras de arroz; "
+        "1 cebola grande picada; 4 dentes de alho amassado; sal a gosto."
+    )
+    receita = (lista,)
+    assert separar_ingredientes(receita) == [
+        "1 Kg de bacalhau do porto limpo, sem pele e espinhos",
+        "2 xícaras de arroz",
+        "1 cebola grande picada",
+        "4 dentes de alho amassado",
+        "sal a gosto",
+    ]
+    assert ingredientes_que_faltam(receita, ["arroz", "cebola", "alho"], ["sal"]) == [
+        "1 Kg de bacalhau do porto limpo, sem pele e espinhos"
+    ]
+    assert ingredientes_usados(receita, ["arroz", "alho", "ovo"]) == ["arroz", "alho"]
+    assert separar_ingredientes(
+        ["• 2 xícaras de arroz cru• 4 ovos• 1 xícara de leite"]
+    ) == [
+        "2 xícaras de arroz cru",
+        "4 ovos",
+        "1 xícara de leite",
+    ]
