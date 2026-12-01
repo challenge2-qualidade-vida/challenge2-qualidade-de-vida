@@ -195,6 +195,10 @@ h2 { font-size: 1.08rem; font-weight: 800; }
   font-weight: 600;
   font-size: 0.95rem;
 }
+/* A Mia do cartão é um botão que abre a aba Mia (#144): sem o visual padrão de botão. */
+button.mascote { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 24px; transition: translate 0.2s ease; }
+button.mascote:hover { translate: 0 -4px; }
+button.mascote:focus-visible { outline: 3px solid #faf5ea; outline-offset: 4px; }
 @keyframes respirar { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04) rotate(-1deg); } }
 @media (prefers-reduced-motion: reduce) { .mascote, .pulando { animation: none; } }
 

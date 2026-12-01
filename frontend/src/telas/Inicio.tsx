@@ -61,7 +61,7 @@ export function Inicio({ visivel }: { visivel: boolean }) {
       </div>
 
       <div className="mascote-cartao">
-        <div className="mascote"><GatoVivo nome="mia" src="img/mia.webp" alt="Mia, a gata da EconoMIA" /><span className="humor" id="mascote" aria-hidden="true">✨</span></div>
+        <button type="button" className="mascote" data-ir="mia" aria-label="Conversar com a Mia" onClick={() => irPara("mia")}><GatoVivo nome="mia" src="img/mia.webp" alt="Mia, a gata da EconoMIA" /><span className="humor" id="mascote" aria-hidden="true">✨</span></button>
         <div className="balao" id="balao">Oi! Eu sou a Mia. Me mande um recibo ou uma dúvida sobre alimentação, e eu chamo o gato certo.</div>
       </div>
 
