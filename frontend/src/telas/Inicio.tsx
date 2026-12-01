@@ -12,7 +12,7 @@ const TITULO = "Entenda seus gastos e aproveite o que comprou";
 const DICAS: [string, string][] = [
   ["Para economizar em legumes, verduras e frutas, prefira os da safra: eles sempre têm o menor preço.", "Guia Alimentar para a População Brasileira, cap. 5"],
   ["Compre em sacolões, varejões e feiras, onde há menos intermediários, ou direto do produtor: o preço tende a ser menor.", "Guia Alimentar para a População Brasileira, cap. 5"],
-  ["Comida de verdade sai mais barata: no Brasil, comer alimentos in natura custa menos do que comer ultraprocessados.", "Guia Alimentar para a População Brasileira, cap. 5"],
+  ["Comida de verdade sai mais barata: no Brasil, cozinhar com arroz, feijão, legumes, frutas e ovos custa menos do que comer industrializados prontos.", "Guia Alimentar para a População Brasileira, cap. 5"],
   ["Uma horta pequena, até em vasos, dá temperos e verduras frescos a baixo custo.", "Guia Alimentar para a População Brasileira, cap. 5"],
   ["Ovos são acessíveis e podem substituir a carne em várias refeições.", "Guia Alimentar para a População Brasileira"],
   ["Banana muito madura vira vitamina, mingau ou bolo. Não precisa ir para o lixo!", "Aproveitamento de alimentos (EconoMIA)"],
