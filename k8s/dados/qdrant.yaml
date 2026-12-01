@@ -26,6 +26,11 @@ spec:
       labels:
         app: qdrant
     spec:
+      # sem o perfil AppArmor do containerd: no kernel do servidor ele bloqueia sinais entre os
+      # processos do próprio contêiner (ver k8s/dados/postgres.yaml)
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
       containers:
         - name: qdrant
           image: qdrant/qdrant:v1.20.0

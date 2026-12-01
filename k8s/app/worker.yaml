@@ -14,6 +14,11 @@ spec:
       labels:
         app: worker
     spec:
+      # sem o perfil AppArmor do containerd: no kernel do servidor ele bloqueia sinais entre os
+      # processos do próprio contêiner (ver k8s/dados/postgres.yaml)
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
       containers:
         - name: worker
           image: economia-api

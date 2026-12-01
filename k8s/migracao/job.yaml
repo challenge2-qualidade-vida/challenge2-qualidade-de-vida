@@ -13,6 +13,9 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
       containers:
         - name: flyway
           image: IMAGEM_MIGRACOES

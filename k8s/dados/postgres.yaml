@@ -23,6 +23,18 @@ spec:
       labels:
         app: postgres
     spec:
+      # Roda direto como o usuário postgres (uid 70 na imagem alpine). Como root, o entrypoint
+      # troca de usuário com o gosu, que no k3s deste servidor ficou preso a 100% de CPU sem
+      # nunca iniciar o PostgreSQL.
+      securityContext:
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        # O perfil AppArmor do containerd do k3s, empilhado no kernel do servidor
+        # (cri-containerd.apparmor.d//&unconfined), bloqueia sinais entre os processos do
+        # próprio contêiner, e o PostgreSQL não consegue nem pedir o checkpoint.
+        appArmorProfile:
+          type: Unconfined
       containers:
         - name: postgres
           image: postgres:17-alpine

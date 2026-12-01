@@ -195,8 +195,16 @@ etapa_segredos() {
   chown root:root "$arquivo"
   chmod 600 "$arquivo"
   grep -q '^POSTGRES_PASSWORD=' "$arquivo" || { echo "Falta POSTGRES_PASSWORD em $arquivo."; exit 1; }
-  kubectl -n economia create secret generic economia-segredos --from-env-file="$arquivo" \
+  # o kubectl guarda as aspas como parte do valor (NOME="valor"), ao contrário do Docker Compose:
+  # tira as aspas de fora, simples ou duplas, numa cópia temporária
+  local limpo
+  limpo=$(mktemp)
+  chmod 600 "$limpo"
+  sed -E "s/^([A-Za-z_][A-Za-z0-9_]*)=\"(.*)\"[[:space:]]*\$/\1=\2/; s/^([A-Za-z_][A-Za-z0-9_]*)='(.*)'[[:space:]]*\$/\1=\2/" \
+    "$arquivo" > "$limpo"
+  kubectl -n economia create secret generic economia-segredos --from-env-file="$limpo" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  rm -f "$limpo"
   echo "Secret economia-segredos atualizado com as chaves: $(cut -d= -f1 "$arquivo" | grep -v '^#' | tr '\n' ' ')"
   echo "Para a API ler os valores novos: kubectl -n economia rollout restart deployment/api deployment/worker"
 }
