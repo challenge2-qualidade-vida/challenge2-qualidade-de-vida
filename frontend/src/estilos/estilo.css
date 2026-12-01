@@ -569,6 +569,9 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
 .como-funciona .dica:first-child { margin-top: 0; }
 /* O texto dos passos tinha 12px, pequeno para ler no celular (#144). */
 .como-funciona .dica small { font-size: 0.85rem; line-height: 1.4; }
+/* Nos chats (Mia e Receitas), o "Como funciona" fica num cartão próprio acima das mensagens (#144). */
+.ajuda-do-chat { margin-bottom: 14px; }
+.ajuda-do-chat .como-funciona { margin-bottom: 0; }
 .exemplos { margin: 14px 0 0; }
 #form-verificar legend { margin-bottom: 10px; }
 

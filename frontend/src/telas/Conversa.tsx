@@ -7,11 +7,12 @@ import { api, exigir } from "../api/cliente";
 import type { components } from "../api/esquema";
 import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { ComoFunciona } from "../componentes/ComoFunciona";
 import { JanelaDaReceita } from "../componentes/JanelaDaReceita";
 import { useNavegacao } from "../estado/navegacao";
 import { paragrafos, separarCitacoes, separarNegrito } from "../util/citacoes";
 import { cabecalhosDeIdentificacao } from "../util/identificadores";
-import { resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
+import { PASSOS_DAS_RECEITAS, resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
 
 export type RespostaDaPergunta = components["schemas"]["RespostaDaPergunta"];
 
@@ -149,6 +150,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     <section id="aba-chat" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="miauricio" titulo="Receitas e alimentação" nota="O Miau-ricio responde com a base de conhecimento do EconoMIA e cita as fontes." />
       <div className="chat">
+        <div className="cartao ajuda-do-chat"><ComoFunciona chave="receitas" passos={PASSOS_DAS_RECEITAS} /></div>
         <div id="mensagens" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/miauricio.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Me diga os ingredientes que você tem e eu sugiro uma receita, ou pergunte sobre alimentação, aproveitamento e conservação dos alimentos.</div></div>
           {mensagens.map((m, i) => <LinhaDaMensagem key={m.id} m={m} fim={i === mensagens.length - 1 ? rolarAteOFim : () => {}} />)}

@@ -7,11 +7,12 @@ import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
 import { enviarMensagem } from "../api/sse";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { ComoFunciona } from "../componentes/ComoFunciona";
 import { useNavegacao } from "../estado/navegacao";
 import { ACEITA, mimeDoArquivo, tamanhoDoArquivo, type AcaoNaRevisao, type ResultadoDoDocumento } from "../util/documentos";
 import { identificadorAnonimo } from "../util/identificadores";
 import {
-  NOMES_DOS_AGENTES, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes,
+  NOMES_DOS_AGENTES, PASSOS_DA_MIA, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes,
   problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
 } from "../util/mia";
 import { TextoComFontes } from "./Conversa";
@@ -129,6 +130,7 @@ export function Mia({ visivel }: { visivel: boolean }) {
     <section id="aba-mia" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="mia" titulo="Conversar com a Mia" nota="Escreva ou mande a foto de um recibo: a Mia chama o gato certo e confere a resposta." />
       <div className="chat">
+        <div className="cartao ajuda-do-chat"><ComoFunciona chave="mia" passos={PASSOS_DA_MIA} /></div>
         <div id="mensagens-mia" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/mia.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Eu sou a Mia. Me mande a foto de um recibo, peça uma receita, tire uma dúvida sobre alimentação ou me peça para verificar se algo é verdade.</div></div>
           {mensagens.map((m, i) => (
