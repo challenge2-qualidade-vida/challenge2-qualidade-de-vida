@@ -11,7 +11,7 @@ Rodam com as chaves do `.env` (`pytest -m langfuse`) e são pulados sem elas.
 import pytest
 
 from economia.compartilhado.configuracao import Configuracao
-from economia.compartilhado.infraestrutura.avaliadores_langfuse import AVALIADORES
+from economia.compartilhado.infraestrutura.avaliadores_langfuse import TODOS_OS_AVALIADORES
 from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
     criar_cliente,
 )
@@ -48,7 +48,7 @@ CONTRATOS = {
     ),
     **{
         f"juiz/{a.prompt}": tuple("{{" + v + "}}" for v in a.variaveis)
-        for a in AVALIADORES
+        for a in TODOS_OS_AVALIADORES
     },
 }
 

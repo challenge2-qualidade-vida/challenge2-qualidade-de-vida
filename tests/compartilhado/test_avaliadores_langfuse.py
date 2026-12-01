@@ -169,3 +169,63 @@ def test_evaluator_pausado_e_atualizado_mesmo_sem_mudanca():
     assert api.evaluators.escritas == escritas + 1
     assert relevancia.status == "paused"  # o objeto antigo; o novo está ativo
     assert {a.status for a in api.evaluators.itens.values()} == {"active"}
+
+
+# --- avaliação de ponta a ponta (spec 140) ---------------------------------------------
+
+
+def test_avaliador_do_veredito_le_a_mensagem_e_as_evidencias_da_verificacao():
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AVALIADOR_DO_VEREDITO,
+    )
+
+    corpo = corpo_do_avaliador(AVALIADOR_DO_VEREDITO, "gemini", "m", "prompt")
+
+    assert corpo["variable_mapping"] == [
+        {"variable": "alegacao", "source": "input", "json_path": "$.alegacao"},
+        {"variable": "mensagem", "source": "output", "json_path": "$.mensagem"},
+        {
+            "variable": "evidencias",
+            "source": "output",
+            "json_path": "$.evidencias_citadas",
+        },
+    ]
+
+
+def test_ponta_a_ponta_cria_tres_avaliadores_e_duas_regras_so_no_ambiente_proprio():
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        REGRA_PONTA_A_PONTA_RECEITAS,
+        REGRA_PONTA_A_PONTA_VERIFICACAO,
+        criar_avaliacao_ponta_a_ponta,
+    )
+
+    api = ApiFalsa()
+    criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, ["producao", "local"], carregar)
+
+    ids = criar_avaliacao_ponta_a_ponta(ApiDoLangfuse(api), "m", carregar)
+
+    regras = {r.name: r for r in api.evaluation_rules.itens.values()}
+    assert set(regras) == {
+        NOME_DA_REGRA,
+        REGRA_PONTA_A_PONTA_RECEITAS,
+        REGRA_PONTA_A_PONTA_VERIFICACAO,
+    }
+    # a regra do tráfego real não muda
+    assert regras[NOME_DA_REGRA].sampling == 0.2
+    for nome, observacao, avaliadores in (
+        (
+            REGRA_PONTA_A_PONTA_RECEITAS,
+            "miau-ricio.pergunta",
+            {"fidelidade", "relevancia"},
+        ),
+        (REGRA_PONTA_A_PONTA_VERIFICACAO, "verificacao.alegacao", {"veredito"}),
+    ):
+        regra = regras[nome]
+        filtros = {f.column: f.value for f in regra.filter}
+        assert regra.sampling == 1.0
+        assert filtros["name"] == [observacao]
+        assert filtros["environment"] == ["ponta_a_ponta"]
+        assert {a.evaluator_id for a in regra.evaluator_assignments} == {
+            ids[n] for n in avaliadores
+        }
+    assert len(api.evaluators.itens) == 3

@@ -712,8 +712,10 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     from langfuse.api.core.api_error import ApiError
 
     from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AMBIENTE_PONTA_A_PONTA,
         ApiDoLangfuse,
         SemConexaoDoGemini,
+        criar_avaliacao_ponta_a_ponta,
         criar_avaliadores,
     )
     from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
@@ -725,13 +727,20 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     if langfuse is None:
         raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
     try:
-        ids = criar_avaliadores(
-            ApiDoLangfuse(langfuse.api),
-            configuracao.langfuse_modelo_juiz,
-            configuracao.langfuse_amostra_juiz,
-            configuracao.langfuse_ambientes_juiz,
-            criar_prompts(configuracao, langfuse).carregar,
-        )
+        if args.ponta_a_ponta:
+            ids = criar_avaliacao_ponta_a_ponta(
+                ApiDoLangfuse(langfuse.api),
+                configuracao.langfuse_modelo_juiz,
+                criar_prompts(configuracao, langfuse).carregar,
+            )
+        else:
+            ids = criar_avaliadores(
+                ApiDoLangfuse(langfuse.api),
+                configuracao.langfuse_modelo_juiz,
+                configuracao.langfuse_amostra_juiz,
+                configuracao.langfuse_ambientes_juiz,
+                criar_prompts(configuracao, langfuse).carregar,
+            )
     except SemConexaoDoGemini as erro:
         raise SystemExit(str(erro)) from erro
     except ApiError as erro:
@@ -741,6 +750,12 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
         ) from erro
     for nome, id in ids.items():
         print(f"{nome:<40} {id}")
+    if args.ponta_a_ponta:
+        print(
+            f"Juiz: {configuracao.langfuse_modelo_juiz}, 100% das respostas no ambiente "
+            f"{AMBIENTE_PONTA_A_PONTA}"
+        )
+        return
     print(
         f"Juiz: {configuracao.langfuse_modelo_juiz}, amostra de "
         f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
@@ -818,6 +833,47 @@ def comando_conferir_dados(args: argparse.Namespace) -> None:
     gravar(conferencia, args.saida)
     if not conferencia.ok:
         raise SystemExit(1)
+
+
+def comando_coletar_notas(args: argparse.Namespace) -> None:
+    """Notas do juiz (fidelidade e relevância) da avaliação pela API (spec 140)."""
+    import json
+
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AVALIADORES,
+        OBSERVACAO_AVALIADA,
+    )
+    from economia.compartilhado.infraestrutura.notas_langfuse import (
+        acrescentar_notas_ao_resultado,
+        formatar_notas,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+    from economia.receitas.aplicacao.avaliacao import carregar_perguntas
+
+    langfuse = criar_cliente(obter_configuracao())
+    if langfuse is None:
+        raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
+    dados = json.loads(args.resultado.read_text(encoding="utf-8"))
+    avaliadas = {r["id"] for r in dados.get("resultados", [])}
+    id_por_texto = {
+        p.pergunta: p.id
+        for p in carregar_perguntas(Path(dados["perguntas_arquivo"]))
+        if p.id in avaliadas
+    }
+    notas = acrescentar_notas_ao_resultado(
+        args.resultado,
+        langfuse,
+        OBSERVACAO_AVALIADA,
+        "pergunta",
+        id_por_texto,
+        [a.nome for a in AVALIADORES],
+        args.tempo_limite,
+        args.intervalo,
+    )
+    print(formatar_notas(notas))
+    print(f"\nNotas gravadas em {args.resultado} (campo juiz)")
 
 
 def criar_parser() -> argparse.ArgumentParser:
@@ -962,10 +1018,26 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     conferir_parser.set_defaults(funcao=comando_conferir_dados)
 
-    comandos.add_parser(
+    avaliadores_parser = comandos.add_parser(
         "criar-avaliadores",
         help="cria ou atualiza os evaluators do Langfuse (Gemini como juiz)",
-    ).set_defaults(funcao=comando_criar_avaliadores)
+    )
+    avaliadores_parser.add_argument(
+        "--ponta-a-ponta",
+        action="store_true",
+        help="cria o juiz da avaliação pela API: fidelidade, relevância e veredito, com "
+        "100%% das respostas no ambiente ponta_a_ponta (spec 140)",
+    )
+    avaliadores_parser.set_defaults(funcao=comando_criar_avaliadores)
+
+    notas_parser = comandos.add_parser(
+        "coletar-notas-do-juiz",
+        help="acrescenta ao resultado da avaliação pela API as notas do juiz (spec 140)",
+    )
+    notas_parser.add_argument("--resultado", type=Path, required=True)
+    notas_parser.add_argument("--tempo-limite", type=float, default=900)
+    notas_parser.add_argument("--intervalo", type=float, default=30)
+    notas_parser.set_defaults(funcao=comando_coletar_notas)
 
     return parser
 

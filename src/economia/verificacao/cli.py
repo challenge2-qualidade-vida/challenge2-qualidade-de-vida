@@ -345,6 +345,38 @@ def comando_conferir_dados(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def comando_coletar_notas(args: argparse.Namespace) -> None:
+    """Notas do juiz do veredito da avaliação pela API (spec 140)."""
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AVALIADOR_DO_VEREDITO,
+    )
+    from economia.compartilhado.infraestrutura.notas_langfuse import (
+        acrescentar_notas_ao_resultado,
+        formatar_notas,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+
+    langfuse = criar_cliente(obter_configuracao())
+    if langfuse is None:
+        raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
+    dados = json.loads(args.resultado.read_text(encoding="utf-8"))
+    id_por_texto = {r["alegacao"]: r["id"] for r in dados.get("resultados", [])}
+    notas = acrescentar_notas_ao_resultado(
+        args.resultado,
+        langfuse,
+        AVALIADOR_DO_VEREDITO.observacao,
+        "alegacao",
+        id_por_texto,
+        [AVALIADOR_DO_VEREDITO.nome],
+        args.tempo_limite,
+        args.intervalo,
+    )
+    print(formatar_notas(notas))
+    print(f"\nNotas gravadas em {args.resultado} (campo juiz)")
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="economia.verificacao.cli")
     comandos = parser.add_subparsers(required=True)
@@ -401,6 +433,15 @@ def criar_parser() -> argparse.ArgumentParser:
     conferir.add_argument("--base", type=Path, default=PASTA_DA_BASE)
     conferir.add_argument("--saida", type=Path, help="Grava a conferência em JSON")
     conferir.set_defaults(funcao=comando_conferir_dados)
+
+    notas = comandos.add_parser(
+        "coletar-notas-do-juiz",
+        help="Acrescenta ao resultado da avaliação pela API as notas do juiz (spec 140)",
+    )
+    notas.add_argument("--resultado", type=Path, required=True)
+    notas.add_argument("--tempo-limite", type=float, default=900)
+    notas.add_argument("--intervalo", type=float, default=30)
+    notas.set_defaults(funcao=comando_coletar_notas)
     return parser
 
 
