@@ -430,7 +430,7 @@ components:
 
     SugestaoDeReceita:
       type: object
-      required: [titulo, usa, faltam, fonte, url, licenca, receita]
+      required: [titulo, usa, faltam, fonte, url, licenca, receita, lista_completa]
       properties:
         titulo: { type: string }
         usa: { type: array, items: { type: string }, description: Ingredientes da pessoa que a receita usa }
@@ -439,6 +439,7 @@ components:
         url: { type: [string, "null"] }
         licenca: { type: [string, "null"] }
         receita: { type: string, description: "Texto da receita na base: ingredientes e modo de preparo" }
+        lista_completa: { type: boolean, description: "Falso quando a lista de ingredientes da base não permite contar o que falta" }
 
     RespostaDaPergunta:
       type: object

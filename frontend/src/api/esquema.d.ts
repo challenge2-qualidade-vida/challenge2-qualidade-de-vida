@@ -628,6 +628,8 @@ export interface components {
             licenca: string | null;
             /** @description Texto da receita na base: ingredientes e modo de preparo */
             receita: string;
+            /** @description Falso quando a lista de ingredientes da base não permite contar o que falta */
+            lista_completa: boolean;
         };
         RespostaDaPergunta: {
             texto: string;

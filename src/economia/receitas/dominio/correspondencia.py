@@ -109,3 +109,19 @@ def ingredientes_usados(
         if procurado and any(_contem(palavras, procurado) for palavras in receita):
             usados.append(disponivel)
     return usados
+
+
+TAMANHO_MAXIMO_DE_UM_INGREDIENTE = 90
+
+
+def lista_confiavel(ingredientes: Iterable[str]) -> bool:
+    """A lista da receita dá para contar o que falta?
+
+    Não dá quando ela tem um item só ("Purê de Batata") ou um item longo demais, que é uma
+    lista colada sem separador ("Caldo: 02 litros de água 02 cenouras picadas …"). Nesses
+    casos, "nada faltando" não quer dizer que a pessoa tem tudo.
+    """
+    itens = separar_ingredientes(ingredientes)
+    return len(itens) > 1 and all(
+        len(i) <= TAMANHO_MAXIMO_DE_UM_INGREDIENTE for i in itens
+    )

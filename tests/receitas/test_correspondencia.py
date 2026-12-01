@@ -110,3 +110,16 @@ def test_lista_inteira_num_item_so_e_separada_pelo_ponto_e_virgula():
         "4 ovos",
         "1 xícara de leite",
     ]
+
+
+def test_lista_confiavel():
+    from economia.receitas.dominio.correspondencia import lista_confiavel
+
+    assert lista_confiavel(["2 xícaras de arroz", "4 ovos"])
+    assert lista_confiavel(["1 kg de bacalhau; 2 xícaras de arroz"])
+    assert not lista_confiavel(["Purê de Batata"])
+    caldo = (
+        "Caldo: 02 litros de água 02 cenouras picadas 01 cebola pequena picada "
+        "01 talo de salsão picado sal e pimenta a gosto"
+    )
+    assert not lista_confiavel([caldo, "Risotto: 300g de arroz"])

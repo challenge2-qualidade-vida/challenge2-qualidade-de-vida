@@ -681,3 +681,49 @@ def test_sugestoes_so_valem_quando_nao_encontrou(trecho):
             fontes=(Fonte(titulo="f", instituicao="i"),),
             sugestoes=(s,),
         )
+
+
+def test_sugestoes_com_menos_ingredientes_faltando_primeiro(trecho):
+    recuperados = [
+        # usa os 2 ingredientes, mas faltam 3
+        recuperado(
+            trecho,
+            "risotto",
+            0.95,
+            ingredientes=("arroz", "tomate", "bacalhau", "vagem", "champignon"),
+        ),
+        # usa 1 e não falta nada
+        recuperado(trecho, "arroz-branco", 0.85, ingredientes=("arroz", "alho")),
+        # usa 1 e falta 1
+        recuperado(trecho, "molho", 0.90, ingredientes=("tomate", "manjericão")),
+        # lista incompleta na base: parece que não falta nada, mas vai por último
+        recuperado(trecho, "batata", 0.99, ingredientes=("Purê de tomate",)),
+    ]
+    caso, _ = criar_com_desempate(
+        recuperados,
+        {"ingredientes_pt": ["arroz", "tomate", "alho"]},
+        resposta="NAO_ENCONTRADO",
+    )
+    sugestoes = caso.responder("receita com arroz, tomate e alho").sugestoes
+    assert [s.receita.trecho.id for s in sugestoes] == [
+        "arroz-branco",
+        "molho",
+        "risotto",
+    ]
+    assert [len(s.faltam) for s in sugestoes] == [0, 1, 3]
+    assert all(s.lista_completa for s in sugestoes)
+
+
+def test_lista_incompleta_vai_por_ultimo_e_sai_marcada(trecho):
+    recuperados = [
+        recuperado(trecho, "batata", 0.99, ingredientes=("Purê de batata",)),
+        recuperado(trecho, "frita", 0.80, ingredientes=("batata", "farinha")),
+    ]
+    caso, _ = criar_com_desempate(
+        recuperados, {"ingredientes_pt": ["batata"]}, resposta="NAO_ENCONTRADO"
+    )
+    sugestoes = caso.responder("receita com batata").sugestoes
+    assert [(s.receita.trecho.id, s.lista_completa) for s in sugestoes] == [
+        ("frita", True),
+        ("batata", False),
+    ]

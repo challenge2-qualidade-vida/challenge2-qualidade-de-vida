@@ -103,24 +103,45 @@ describe("Pergunta sobre alimentação vai ao Miau-ricio", () => {
 });
 
 describe("Sem receita com todos os ingredientes, sugere as mais próximas", () => {
-  it("mostra a frase do não encontrei e cada sugestão com a fonte, sem repetir a lista do texto", () => {
-    const comSugestoes = {
-      ...receitas, encontrou: false, fontes: [],
-      texto: "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos. Estas são as mais próximas:\n\n- Ovo molett: usa ovo",
-      sugestoes: [{ titulo: "Ovo molett", usa: ["ovo"], faltam: ["farinha de pão"], fonte: "Ovo molett. afrodite.json (dataset no GitHub). Licença: Não declarada. https://exemplo.org", url: "https://exemplo.org", licenca: null, receita: "Ingredientes:\n- 1 ovo\n\nModo de preparo:\nEmpane e frite." }],
-    };
+  const molett = {
+    titulo: "Ovo molett", usa: ["ovo"], faltam: ["Farinha de trigo", "Farinha de pão grossa"], lista_completa: true,
+    fonte: "Ovo molett. afrodite.json (dataset no GitHub). Licença: Não declarada. https://exemplo.org", url: "https://exemplo.org", licenca: null,
+    receita: "Ingredientes:\n- 1 ovo extra ou caipira\n- Farinha de trigo\n- Farinha de pão grossa\n\nModo de preparo:\nEmpane e frite.",
+  };
+  const comSugestoes = {
+    ...receitas, encontrou: false, fontes: [],
+    texto: "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos. Estas são as mais próximas:\n\n- Ovo molett: usa ovo",
+    sugestoes: [molett],
+  };
+  it("mostra no cartão o que você tem e o que falta, antes de abrir", () => {
     const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
     expect(lugar.querySelectorAll(".paragrafo-resposta")).toHaveLength(1);
     expect(lugar.querySelector(".paragrafo-resposta")?.textContent).toMatch(/arroz, bife e ovo juntos/);
-    const item = lugar.querySelector(".sugestoes-de-receita li");
-    expect(item?.querySelector(".tem")?.textContent).toBe("✅ Você tem: ovo");
-    expect(item?.querySelector(".falta")?.textContent).toBe("🛒 Falta: farinha de pão");
-    expect(item?.querySelector("a")?.getAttribute("href")).toBe("https://exemplo.org");
-    const detalhes = item?.querySelector("details");
-    expect(detalhes?.open).toBe(false);
-    expect(item?.querySelector(".texto-da-receita")?.textContent).toBe("Ingredientes:\n- 1 ovo\n\nModo de preparo:\nEmpane e frite.");
-    act(() => { (item?.querySelector("summary") as HTMLElement).click(); });
-    expect(detalhes?.open).toBe(true);
+    const cartao = lugar.querySelector(".cartao-sugestao");
+    expect(cartao?.querySelector(".tem")?.textContent).toBe("✅ Você tem: ovo");
+    expect(cartao?.querySelector(".falta")?.textContent).toBe("🛒 Faltam 2 ingredientes: Farinha de trigo, Farinha de pão grossa");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it("abre a receita numa janela com o que falta marcado e o modo de preparo, e fecha no Esc", () => {
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
+    act(() => { (lugar.querySelector(".cartao-sugestao") as HTMLElement).click(); });
+    const janela = document.querySelector('[role="dialog"]');
+    expect(janela?.querySelector("h2")?.textContent).toBe("Ovo molett");
+    expect([...janela!.querySelectorAll(".lista-falta li")].map((l) => l.textContent)).toEqual(["Farinha de trigo", "Farinha de pão grossa"]);
+    expect([...janela!.querySelectorAll('.lista-ingredientes li[data-falta="true"]')].map((l) => l.textContent?.trim())).toEqual(["🛒 Farinha de trigo", "🛒 Farinha de pão grossa"]);
+    expect(janela?.querySelector(".texto-da-receita")?.textContent).toBe("Empane e frite.");
+    expect(janela?.querySelector(".fonte-janela a")?.getAttribute("href")).toBe("https://exemplo.org");
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+  it("com a lista incompleta na base, não diz que não falta nada", () => {
+    const incompleta = { ...molett, titulo: "Batata Recheada", usa: ["batata"], faltam: [], lista_completa: false, receita: "Ingredientes:\n- Purê de Batata\n\nModo de preparo:\nAsse." };
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: { ...comSugestoes, sugestoes: [incompleta] } }) }, { tipo: "fim" }]));
+    expect(lugar.querySelector(".cartao-sugestao .falta")?.textContent).toMatch(/não separa os ingredientes/);
+    act(() => { (lugar.querySelector(".cartao-sugestao") as HTMLElement).click(); });
+    expect(document.querySelector('[role="dialog"] .aviso-lista')?.textContent).toMatch(/não dá para contar o que falta/);
+    act(() => { (document.querySelector(".fechar-janela") as HTMLElement).click(); });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
 

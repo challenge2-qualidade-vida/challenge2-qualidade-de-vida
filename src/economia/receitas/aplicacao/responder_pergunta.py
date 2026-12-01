@@ -19,6 +19,7 @@ from economia.receitas.aplicacao.portas import (
 from economia.receitas.dominio.correspondencia import (
     ingredientes_que_faltam,
     ingredientes_usados,
+    lista_confiavel,
 )
 from economia.receitas.dominio.modelos import (
     Fonte,
@@ -412,8 +413,10 @@ class ResponderPergunta:
     ) -> tuple[SugestaoDeReceita, ...]:
         """Até 3 receitas recuperadas que usam algum ingrediente da pessoa.
 
-        Primeiro as que usam mais ingredientes dela; no empate, as que pedem menos
-        ingredientes a mais e, depois, a de maior score. Funções determinísticas (RN01).
+        Primeiro as de lista confiável com menos ingredientes faltando; no empate, as que
+        usam mais ingredientes da pessoa e, depois, a de maior score. As de lista
+        incompleta na base vão por último, porque "nada faltando" nelas não quer dizer
+        que a pessoa tem tudo. Funções determinísticas (RN01).
         """
         if not disponiveis.ingredientes_pt:
             return ()
@@ -431,9 +434,21 @@ class ResponderPergunta:
                 continue
             titulos.add(r.trecho.titulo)
             candidatas.append(
-                SugestaoDeReceita(r, tuple(usa), tuple(faltando.get(r.trecho.id, ())))
+                SugestaoDeReceita(
+                    r,
+                    tuple(usa),
+                    tuple(faltando.get(r.trecho.id, ())),
+                    lista_confiavel(r.trecho.ingredientes),
+                )
             )
-        candidatas.sort(key=lambda s: (-len(s.usa), len(s.faltam), -s.receita.score))
+        candidatas.sort(
+            key=lambda s: (
+                not s.lista_completa,
+                len(s.faltam),
+                -len(s.usa),
+                -s.receita.score,
+            )
+        )
         return tuple(candidatas[:MAXIMO_DE_SUGESTOES])
 
     def redigir(

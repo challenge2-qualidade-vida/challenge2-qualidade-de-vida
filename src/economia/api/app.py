@@ -89,6 +89,10 @@ class SugestaoDeReceita(BaseModel):
         default="",
         description="Texto da receita na base: ingredientes e modo de preparo",
     )
+    lista_completa: bool = Field(
+        default=True,
+        description="Falso quando a lista da base não permite contar o que falta",
+    )
 
 
 class RespostaDaPergunta(BaseModel):
@@ -172,6 +176,7 @@ def para_a_api(
                 url=s.receita.trecho.fonte.url,
                 licenca=s.receita.trecho.fonte.licenca,
                 receita=texto_da_receita(s.receita.trecho.conteudo),
+                lista_completa=s.lista_completa,
             )
             for s in resposta.sugestoes
         ],

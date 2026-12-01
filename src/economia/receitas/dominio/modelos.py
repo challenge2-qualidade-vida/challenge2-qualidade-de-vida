@@ -120,12 +120,14 @@ class SugestaoDeReceita:
     """Receita próxima do pedido, sugerida quando nenhuma usa todos os ingredientes.
 
     `usa` são os ingredientes da pessoa que a receita usa; `faltam`, os dela que a pessoa
-    não disse ter. Os dois são contados pelo código (RN01).
+    não disse ter. Os dois são contados pelo código (RN01). `lista_completa` é falso quando
+    a lista de ingredientes da base não permite contar o que falta (item único ou colado).
     """
 
     receita: TrechoRecuperado
     usa: tuple[str, ...]
     faltam: tuple[str, ...] = ()
+    lista_completa: bool = True
 
 
 @dataclass(frozen=True)

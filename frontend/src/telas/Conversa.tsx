@@ -7,9 +7,11 @@ import { api, exigir } from "../api/cliente";
 import type { components } from "../api/esquema";
 import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { JanelaDaReceita } from "../componentes/JanelaDaReceita";
 import { useNavegacao } from "../estado/navegacao";
 import { paragrafos, separarCitacoes, separarNegrito } from "../util/citacoes";
 import { cabecalhosDeIdentificacao } from "../util/identificadores";
+import { resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
 
 export type RespostaDaPergunta = components["schemas"]["RespostaDaPergunta"];
 
@@ -30,6 +32,7 @@ interface Mensagem {
 
 /** Texto da resposta com as citações [n] ligadas às fontes da mesma mensagem. */
 export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta; id: number }) {
+  const [aberta, setAberta] = useState<SugestaoDeReceita | null>(null);
   const numeros = new Set(resposta.fontes.map((f) => f.numero));
   const sugestoes = resposta.sugestoes ?? [];
   // com sugestões, o texto traz a frase do "não encontrei" e a mesma lista; a lista vem dos dados
@@ -49,23 +52,18 @@ export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta;
         <ul className="sugestoes-de-receita">
           {sugestoes.map((s) => (
             <li key={s.titulo}>
-              <details>
-                <summary>
-                  <b>{s.titulo}</b>
-                  <span className="tem">{`✅ Você tem: ${s.usa.join(", ")}`}</span>
-                  <span className="falta">{s.faltam.length ? `🛒 Falta: ${s.faltam.join(" · ")}` : "🛒 Falta: nada pela lista da base. Confira os ingredientes na receita"}</span>
-                  <small className="ver-receita">{s.receita ? "Ver o modo de preparo" : "Ver a fonte"}</small>
-                </summary>
-                {s.receita && <p className="texto-da-receita">{s.receita}</p>}
-                <small className="suave">
-                  {s.url ? s.fonte.replace(` ${s.url}`, "") : s.fonte}
-                  {s.url && <> <a href={s.url} target="_blank" rel="noreferrer">abrir ↗</a></>}
-                </small>
-              </details>
+              <button type="button" className="cartao-sugestao" onClick={() => setAberta(s)} aria-haspopup="dialog">
+                <b>{s.titulo}</b>
+                <span className="tem">{`✅ Você tem: ${s.usa.join(", ")}`}</span>
+                <span className={s.lista_completa ? "falta" : "falta incerta"}>{`🛒 ${resumoDoQueFalta(s)}`}</span>
+                <span className="ver-receita">Ver a receita completa →</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {aberta && <JanelaDaReceita sugestao={aberta} aoFechar={() => setAberta(null)} />}
+
       {resposta.faltando.length > 0 && (
         <div className="faltando">
           <b>Ingredientes que faltam</b>

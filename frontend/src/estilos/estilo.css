@@ -1036,10 +1036,27 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .sugestoes-de-receita li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--raio-pequeno); background: var(--fundo); white-space: normal; overflow-wrap: anywhere; }
 .sugestoes-de-receita span { font-size: 0.85rem; }
 .sugestoes-de-receita small { font-size: 0.72rem; }
-.sugestoes-de-receita summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
-.sugestoes-de-receita summary::-webkit-details-marker { display: none; }
-.sugestoes-de-receita .ver-receita { color: var(--marca-escura); font-weight: 700; }
-.sugestoes-de-receita details[open] .ver-receita { display: none; }
 .texto-da-receita { white-space: pre-line; font-size: 0.85rem; margin: 8px 0; }
-.sugestoes-de-receita .tem { color: var(--verde); }
-.sugestoes-de-receita .falta { color: var(--marca-escura); font-weight: 700; }
+
+/* ---------- Cartão da receita sugerida e janela da receita ---------- */
+.sugestoes-de-receita li { padding: 0; background: none; }
+.cartao-sugestao { display: grid; gap: 3px; width: 100%; text-align: left; font: inherit; color: var(--texto); background: var(--fundo); border: 2px solid var(--borda); border-radius: var(--raio-pequeno); padding: 10px 12px; cursor: pointer; }
+.cartao-sugestao:hover, .cartao-sugestao:focus-visible { border-color: var(--marca); outline: none; }
+.cartao-sugestao .tem { color: var(--verde); font-size: 0.85rem; }
+.cartao-sugestao .falta { color: var(--marca-escura); font-weight: 700; font-size: 0.85rem; }
+.cartao-sugestao .falta.incerta { color: var(--suave); font-weight: 600; }
+.cartao-sugestao .ver-receita { color: var(--marca-escura); font-weight: 800; font-size: 0.8rem; margin-top: 2px; }
+.fundo-janela { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
+.janela-receita { width: min(640px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--cartao); color: var(--texto); border-radius: var(--raio); box-shadow: var(--sombra); padding: 18px 20px 20px; white-space: normal; }
+.janela-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; position: sticky; top: -18px; background: var(--cartao); padding: 6px 0; }
+.janela-cabecalho h2 { margin: 0; font-size: 1.25rem; }
+.fechar-janela { flex: none; font-size: 1.1rem; }
+.janela-secao { margin-top: 14px; }
+.janela-secao h3 { margin: 0 0 6px; font-size: 1rem; }
+.chip-tem { cursor: default; background: var(--verde-claro); border-color: var(--verde); }
+.lista-falta { margin: 0; padding-left: 20px; color: var(--marca-escura); font-weight: 700; }
+.lista-falta li { margin-bottom: 3px; }
+.lista-ingredientes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lista-ingredientes li[data-falta="true"] { color: var(--marca-escura); font-weight: 700; }
+.aviso-lista { margin: 0; }
+.fonte-janela { margin-top: 14px; overflow-wrap: anywhere; }
