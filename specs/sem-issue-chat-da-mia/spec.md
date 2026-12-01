@@ -22,7 +22,7 @@ Uma tela **Mia** no frontend, com uma conversa em que a pessoa escreve e, se qui
    | Intenção | Quando | Quem responde |
    | --- | --- | --- |
    | `ler_recibo` | Há um arquivo anexado | Recibaldo: lê a foto no worker, com a pergunta como contexto (spec 93) |
-   | `verificar_alegacao` | O texto pede para conferir uma afirmação ("é verdade que…", "mito", "faz mal", "cura", "verifique") | Mia, pela verificação de alegações (spec 82) |
+   | `verificar_alegacao` | O texto pede para conferir uma afirmação ("é verdade que…", "mito", "faz mal", "cura", "verifique") | Mia, pela verificação de alegações (spec 82). Vai só a afirmação, sem o pedido em volta: "É verdade que ovo aumenta o colesterol?" vira "Ovo aumenta o colesterol", porque a moldura tira a busca de evidências do limiar |
    | `ver_gastos` | O texto fala de gastos, orçamento ou boletos | Cifrão, que ainda não existe: a Mia diz que ainda não consegue mostrar os gastos (RN11) |
    | `receitas_e_alimentacao` | Todo o resto | Miau-ricio (spec 24) |
 

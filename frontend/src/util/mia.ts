@@ -47,8 +47,8 @@ export function situacaoDaResposta(resposta: RespostaDaMia): string | null {
   return "A Mia está entendendo o pedido…";
 }
 
-/** O aviso da conferência só aparece à parte quando a tela do recibo não mostra o mesmo aviso. */
-export const avisoParaMostrar = (blocos: BlocosDaMia | null) => (blocos?.documento ? null : blocos?.aviso ?? null);
+/** O aviso da conferência só aparece à parte quando o cartão do recibo ou do veredito não o mostra. */
+export const avisoParaMostrar = (blocos: BlocosDaMia | null) => (blocos?.documento || blocos?.veredito ? null : blocos?.aviso ?? null);
 
 /** Usa o texto do Miau-ricio com as citações ligadas quando a Mia aprovou a resposta. */
 export const mostrarReceitasComFontes = (blocos: BlocosDaMia | null) => Boolean(blocos?.receitas && !blocos.aviso);

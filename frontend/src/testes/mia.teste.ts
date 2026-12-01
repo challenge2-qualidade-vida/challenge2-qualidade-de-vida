@@ -124,6 +124,12 @@ describe("Alegação vai à verificação", () => {
     const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ agente: "mia", intencao: "verificar_alegacao", veredito }) }, { tipo: "fim" }]));
     expect(lugar.textContent).toContain(veredito.veredito.mensagem.slice(0, 40));
   });
+  it("não repete o aviso da conferência, que o cartão do veredito já mostra", () => {
+    const veredito = verificacaoFalsa("Ovo aumenta o colesterol?", "consumidor_geral");
+    const comAviso = blocos({ agente: "mia", intencao: "verificar_alegacao", veredito, aviso: "A verificação não aprovou a análise." });
+    expect(avisoParaMostrar(comAviso)).toBeNull();
+    expect(mostrar(comEventos([{ tipo: "blocos", blocos: comAviso }, { tipo: "fim" }])).querySelector(".aviso-mia")).toBeNull();
+  });
 });
 
 describe("Foto do recibo vai ao Recibaldo", () => {

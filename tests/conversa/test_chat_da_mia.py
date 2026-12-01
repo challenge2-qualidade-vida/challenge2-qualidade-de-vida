@@ -18,6 +18,7 @@ from economia.conversa.aplicacao.conversar_com_mia import (
 )
 from economia.conversa.dominio.intencao import (
     Intencao,
+    alegacao_do_pedido,
     identificar_intencao,
     usa_o_ultimo_recibo,
 )
@@ -52,6 +53,24 @@ from tests.conversa.dubles import MemoriaEmDicionario, MiauRicio, Recibaldo, Ver
 )
 def test_identificar_intencao(texto, anexo, intencao):
     assert identificar_intencao(texto, anexo) is intencao
+
+
+@pytest.mark.parametrize(
+    "pedido, alegacao",
+    [
+        ("É verdade que ovo aumenta o colesterol?", "Ovo aumenta o colesterol"),
+        ("Será que leite faz mal?", "Leite faz mal"),
+        ("Verifique: café engorda", "Café engorda"),
+        ("Mia, é verdade que feijão cura diabetes?", "Feijão cura diabetes"),
+        ("Ovo aumenta o colesterol, é verdade?", "Ovo aumenta o colesterol"),
+        ("Confirme se açúcar vicia", "Açúcar vicia"),
+        ("É mito que manga com leite faz mal?", "Manga com leite faz mal"),
+        ("Leite faz mal", "Leite faz mal"),
+        ("?", "?"),
+    ],
+)
+def test_alegacao_sem_o_pedido_em_volta(pedido, alegacao):
+    assert alegacao_do_pedido(pedido) == alegacao
 
 
 def test_usa_o_ultimo_recibo():
@@ -209,9 +228,9 @@ def test_memoria_guarda_so_as_ultimas_mensagens():
 
 def test_grafo_do_langgraph_faz_o_mesmo_caminho():
     mia, agentes = _mia(orquestrador=GrafoDaMia())
-    eventos = _eventos(mia, mia.criar_conversa(), "Leite faz mal?")
+    eventos = _eventos(mia, mia.criar_conversa(), "É verdade que leite faz mal?")
     assert eventos[0].dados["agente"] == "mia"
-    assert agentes["verificador"].alegacoes == ["Leite faz mal?"]
+    assert agentes["verificador"].alegacoes == ["Leite faz mal"]
     assert eventos[-2].dados["veredito"]["veredito"]["classificacao"] == "parcial"
 
 

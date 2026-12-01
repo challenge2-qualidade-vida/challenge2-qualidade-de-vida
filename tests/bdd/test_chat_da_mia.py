@@ -146,6 +146,11 @@ def texto_do_miauricio(contexto):
     assert _eventos(contexto, "blocos")[0]["receitas"]["fontes"]
 
 
+@then(parsers.parse('a verificação recebe só "{alegacao}"'))
+def verificacao_recebe(contexto, alegacao):
+    assert contexto["verificador"].alegacoes == [alegacao]
+
+
 @then("a resposta traz o veredito")
 def traz_veredito(contexto):
     assert _eventos(contexto, "blocos")[0]["veredito"]["veredito"]["classificacao"]

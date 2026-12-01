@@ -15,6 +15,7 @@ Funcionalidade: Chat da Mia com texto e imagem
   Cenário: Alegação vai à verificação
     Quando eu escrevo "É verdade que ovo aumenta o colesterol?"
     Então a Mia aciona a "mia" com a intenção "verificar_alegacao"
+    E a verificação recebe só "Ovo aumenta o colesterol"
     E a resposta traz o veredito
 
   Cenário: Pergunta sobre gastos avisa que o Cifrão ainda não chegou

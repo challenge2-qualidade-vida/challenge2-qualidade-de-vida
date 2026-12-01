@@ -17,6 +17,7 @@ from typing import Any, Protocol
 from economia.conversa.dominio.intencao import (
     AGENTE_DA_INTENCAO,
     Intencao,
+    alegacao_do_pedido,
     identificar_intencao,
     usa_o_ultimo_recibo,
 )
@@ -257,9 +258,15 @@ class ConversarComMia:
         )
 
     def _no_verificacao(self, estado: EstadoDaMia) -> EstadoDaMia:
-        veredito = self._verificador.verificar(estado.texto)
+        alegacao = alegacao_do_pedido(estado.texto)
+        veredito = self._verificador.verificar(alegacao)
         mensagem = veredito.get("veredito", {}).get("mensagem", "")
-        return replace(estado, veredito=veredito, resposta=mensagem)
+        return replace(
+            estado,
+            veredito=veredito,
+            resposta=mensagem,
+            extras={"alegacao": alegacao},
+        )
 
     def _no_cifrao(self, estado: EstadoDaMia) -> EstadoDaMia:
         return replace(estado, resposta=TEXTO_DO_CIFRAO)

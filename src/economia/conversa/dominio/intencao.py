@@ -67,3 +67,31 @@ def identificar_intencao(texto: str, tem_anexo: bool) -> Intencao:
 def usa_o_ultimo_recibo(texto: str) -> bool:
     """O pedido se refere ao que a pessoa comprou ("com isso", "com o que comprei")."""
     return bool(_COM_O_RECIBO.search(_normalizar(texto)))
+
+
+# o pedido em volta da afirmação ("É verdade que…?", "Verifique:"), que tira a busca de
+# evidências do limiar: com a moldura, "ovo aumenta o colesterol" caiu de 0,852 para 0,841
+_MOLDURA_NO_INICIO = re.compile(
+    r"^\s*(?:(?:mia|ei|oi)\s*[,!:]?\s*)?"
+    r"(?:(?:é|e)\s+verdade\s+(?:que\s+)?|ser[áa]\s+que\s+|(?:isso\s+)?(?:é|e)\s+mito\s+(?:que\s+)?|"
+    r"verifi(?:que|ca|car)\s*(?:se\s+|que\s+|:\s*)?|confir(?:me|ma|mar)\s*(?:se\s+|que\s+|:\s*)?|"
+    r"confer(?:e|ir)\s*(?:se\s+|que\s+|:\s*)?|(?:me\s+)?diga\s+se\s+|(?:é|e)\s+certo\s+que\s+)",
+    re.IGNORECASE,
+)
+_MOLDURA_NO_FIM = re.compile(
+    r"[\s,]*(?:(?:é|e)\s+verdade|(?:é|e)\s+mito|n[ãa]o\s+(?:é|e)|procede)?\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def alegacao_do_pedido(texto: str) -> str:
+    """A afirmação a verificar, sem o pedido em volta.
+
+    "É verdade que ovo aumenta o colesterol?" → "Ovo aumenta o colesterol".
+    Sem moldura, o texto fica como está (só sem a pontuação final).
+    """
+    alegacao = _MOLDURA_NO_FIM.sub("", _MOLDURA_NO_INICIO.sub("", texto.strip()))
+    alegacao = alegacao.strip(" ,:;")
+    if not alegacao:
+        return texto.strip()
+    return alegacao[0].upper() + alegacao[1:]
