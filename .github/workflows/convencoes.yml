@@ -56,7 +56,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CORPO: ${{ github.event.pull_request.body }}
-        run: scripts/verificar-issues-pr.sh "$CORPO"
+        run: |
+          echo "=== DIAGNÓSTICO DO CORPO DO PR ==="
+          printf '%s\n' "$CORPO"
+          echo "=== REFERÊNCIAS ENCONTRADAS ==="
+          printf '%s\n' "$CORPO" | grep -Ein '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' || true
+          echo "=== EXECUTANDO VALIDAÇÃO ==="
+          scripts/verificar-issues-pr.sh "$CORPO"
       - name: Conferir spec em PR de funcionalidade
         env:
           BRANCH: ${{ github.head_ref }}
