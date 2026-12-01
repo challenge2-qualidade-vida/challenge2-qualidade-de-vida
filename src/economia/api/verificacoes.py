@@ -5,9 +5,11 @@ retornos do Validation. A resposta traz o veredito e o histórico das etapas.
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from economia.api.dependencias import obter_verificar_alegacao
 from economia.api.evidencias import RotaComProblemDetails
@@ -19,6 +21,7 @@ from economia.api.modelos import (
     VereditoResposta,
 )
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
+from economia.conversa.dominio.identificadores import IdentificadorDaConversa
 from economia.verificacao.aplicacao.verificar_alegacao import (
     ResultadoDaVerificacao,
     VerificarAlegacao,
@@ -65,6 +68,23 @@ ERROS_DE_INDISPONIBILIDADE = _erros_de_indisponibilidade()
 roteador = APIRouter(route_class=RotaComProblemDetails)
 
 
+@contextmanager
+def na_sessao(conversa: str | None) -> Iterator[None]:
+    """Põe o trace da verificação na sessão da conversa, como na rota das receitas.
+
+    A avaliação de ponta a ponta (spec 140) manda o mesmo `X-Conversa` em todas as alegações
+    da execução e lê as notas do juiz pela sessão. Sem UUID válido, não há sessão.
+    """
+    identificador = IdentificadorDaConversa.ler(conversa)
+    if identificador is None:
+        yield
+        return
+    from langfuse import propagate_attributes
+
+    with propagate_attributes(session_id=identificador.valor):
+        yield
+
+
 def para_a_resposta(resultado: ResultadoDaVerificacao) -> RespostaDaAlegacao:
     veredito = resultado.veredito
     return RespostaDaAlegacao(
@@ -104,6 +124,10 @@ def para_a_resposta(resultado: ResultadoDaVerificacao) -> RespostaDaAlegacao:
 def verificar_alegacao(
     requisicao: RequisicaoDaAlegacao,
     caso_de_uso: Annotated[VerificarAlegacao, Depends(obter_verificar_alegacao)],
+    conversa: Annotated[
+        str | None,
+        Header(alias="X-Conversa", description="UUID v4 da conversa"),
+    ] = None,
 ) -> RespostaDaAlegacao:
     """Veredito da alegação no perfil de leitura pedido, com as etapas de cada agente.
 
@@ -111,7 +135,8 @@ def verificar_alegacao(
     verdadeira. Sem análise aprovada, o veredito diz que não foi possível concluir (RN11).
     """
     try:
-        resultado = caso_de_uso.executar(requisicao.alegacao, requisicao.perfil)
+        with na_sessao(conversa):
+            resultado = caso_de_uso.executar(requisicao.alegacao, requisicao.perfil)
     except ERROS_DE_INDISPONIBILIDADE as erro:
         logger.exception("Serviço indisponível na verificação")
         raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro

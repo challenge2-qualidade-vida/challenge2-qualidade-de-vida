@@ -211,11 +211,38 @@ def test_observador_registra_a_verificacao_e_cada_etapa(
         "verificacao",
     ]
     assert registros[0][1] == {"alegacao": "Alegação", "perfil": "consumidor_geral"}
-    assert registros[-1][1] == {
+    final = registros[-1][1]
+    assert {
+        k: final[k] for k in ("classificacao", "aprovado_pela_validacao", "retornos")
+    } == {
         "classificacao": "reciclada",
         "aprovado_pela_validacao": True,
         "retornos": 0,
     }
+    # a mensagem e os trechos citados vão para o juiz do veredito (spec 140)
+    assert final["mensagem"]
+    assert final["evidencias_citadas"] == [
+        {
+            "fonte": "Guia Alimentar para a População Brasileira",
+            "texto": "Trecho 1 sobre alimentação.",
+        }
+    ]
+
+
+def test_sem_analise_o_registro_nao_tem_trechos_citados(llm_roteirizado, motor):
+    from economia.verificacao.aplicacao.orquestracao import (
+        ParametrosDaOrquestracao,
+        estado_inicial,
+    )
+    from economia.verificacao.aplicacao.verificar_alegacao import trechos_citados
+    from economia.verificacao.dominio.analise import Alegacao
+    from economia.verificacao.dominio.veredito import PerfilDeLeitura
+
+    estado = estado_inicial(
+        Alegacao("A"), PerfilDeLeitura("consumidor_geral"), ParametrosDaOrquestracao()
+    )
+
+    assert trechos_citados(estado) == []
 
 
 def test_falha_do_llm_interrompe_a_verificacao(fazer_evidencias, motor):
