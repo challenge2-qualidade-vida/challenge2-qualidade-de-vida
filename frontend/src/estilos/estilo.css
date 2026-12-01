@@ -1041,3 +1041,5 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .sugestoes-de-receita .ver-receita { color: var(--marca-escura); font-weight: 700; }
 .sugestoes-de-receita details[open] .ver-receita { display: none; }
 .texto-da-receita { white-space: pre-line; font-size: 0.85rem; margin: 8px 0; }
+.sugestoes-de-receita .tem { color: var(--verde); }
+.sugestoes-de-receita .falta { color: var(--marca-escura); font-weight: 700; }

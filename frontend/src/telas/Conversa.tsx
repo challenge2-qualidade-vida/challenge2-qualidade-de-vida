@@ -52,7 +52,8 @@ export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta;
               <details>
                 <summary>
                   <b>{s.titulo}</b>
-                  <span>{`usa ${s.usa.join(", ")}`}{s.faltam.length > 0 && `; faltam ${s.faltam.join(", ")}`}</span>
+                  <span className="tem">{`✅ Você tem: ${s.usa.join(", ")}`}</span>
+                  <span className="falta">{s.faltam.length ? `🛒 Falta: ${s.faltam.join(" · ")}` : "🛒 Falta: nada pela lista da base. Confira os ingredientes na receita"}</span>
                   <small className="ver-receita">{s.receita ? "Ver o modo de preparo" : "Ver a fonte"}</small>
                 </summary>
                 {s.receita && <p className="texto-da-receita">{s.receita}</p>}

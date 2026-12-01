@@ -113,7 +113,8 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     expect(lugar.querySelectorAll(".paragrafo-resposta")).toHaveLength(1);
     expect(lugar.querySelector(".paragrafo-resposta")?.textContent).toMatch(/arroz, bife e ovo juntos/);
     const item = lugar.querySelector(".sugestoes-de-receita li");
-    expect(item?.textContent).toMatch(/Ovo molett.*usa ovo; faltam farinha de pão/);
+    expect(item?.querySelector(".tem")?.textContent).toBe("✅ Você tem: ovo");
+    expect(item?.querySelector(".falta")?.textContent).toBe("🛒 Falta: farinha de pão");
     expect(item?.querySelector("a")?.getAttribute("href")).toBe("https://exemplo.org");
     const detalhes = item?.querySelector("details");
     expect(detalhes?.open).toBe(false);
