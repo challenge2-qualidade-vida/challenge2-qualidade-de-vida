@@ -48,7 +48,7 @@ flowchart LR
 | LLM | Ollama, rodando no servidor da equipe, atrás de um adaptador (decisão de 29/11/2026) | Interpretação do pedido, redação das respostas e do diagnóstico, e organização do texto do OCR quando as regras não fecham a conta. Nunca calcula valores (RN01). Na versão 1 do RAG, o adaptador usa o `qwen2.5:7b`. O modelo de produção sai da comparação da #69 |
 | LLMOps | Langfuse Cloud (plano gratuito, região US), fora do servidor | Prompts, registro das chamadas, custo, latência e avaliações. Os registros não levam dados pessoais nem sensíveis (RN30) |
 | Login | E-mail e senha no próprio backend | Senha com hash e token JWT |
-| Implantação | Servidor da equipe (um computador local) com Docker Compose, publicado pelo Cloudflare Tunnel (decisão de 29/11/2026) | Sobe API, worker, Redis, PostgreSQL, Qdrant, o frontend e o `cloudflared`. O Ollama roda direto na máquina, com a GPU. O Langfuse fica fora do servidor |
+| Implantação | Servidor da equipe (um computador local) com Kubernetes (k3s de nó único, decisão de 30/11/2026), publicado pelo Cloudflare Tunnel (decisão de 29/11/2026) | O k3s roda API, worker, frontend, Redis, PostgreSQL e Qdrant (manifests em `k8s/`). O `cloudflared` e o Ollama (com a GPU) rodam direto na máquina. O Langfuse fica fora do servidor |
 
 ### 2.1 O que já roda (30/11/2026)
 
@@ -150,7 +150,7 @@ Decisões de 29/11/2026: a produção roda num computador da equipe, e não mais
 | Ambiente | Onde roda | Para quê |
 | --- | --- | --- |
 | Local | Máquina de cada pessoa, com `docker compose` | Desenvolvimento e testes |
-| Produção | Servidor da equipe (um computador local), com `docker compose` | Uso real e demo, pelo celular ou pelo computador |
+| Produção | Servidor da equipe (um computador local), com k3s | Uso real e demo, pelo celular ou pelo computador |
 
 Não há ambiente de homologação nem um ambiente de desenvolvimento no servidor, por causa do espaço em disco. O que entra na `main` vai para a produção.
 
@@ -167,11 +167,13 @@ Não há ambiente de homologação nem um ambiente de desenvolvimento no servido
 flowchart LR
     Pessoa((Pessoa<br/>celular ou computador)) -->|HTTPS| CF[Cloudflare<br/>DNS do domínio + HTTPS]
     CF <-->|túnel de saída,<br/>sem porta aberta| Tunel
+    Dev((Equipe<br/>SSH + Cloudflare Access)) -->|ssh.dominio| CF
 
     subgraph Servidor["Servidor da equipe (computador local)"]
-        subgraph Compose["docker compose (produção)"]
-            Tunel[cloudflared]
-            Front[Frontend<br/>build do Vite]
+        Tunel[cloudflared<br/>systemd]
+        SSHD[sshd<br/>só 127.0.0.1]
+        subgraph K3s["k3s, namespace economia"]
+            Front[Frontend<br/>nginx + build do Vite]
             API[API<br/>FastAPI]
             Worker[Worker<br/>RQ]
             Redis[(Redis)]
@@ -181,14 +183,15 @@ flowchart LR
         Ollama[Ollama<br/>GPU RX 9060 XT]
     end
 
-    Tunel -->|/| Front
-    Tunel -->|/api| API
+    Tunel -->|economia.dominio<br/>NodePort 30080| Front
+    Tunel -->|ssh.dominio| SSHD
+    Front -->|/api| API
     API --> Redis --> Worker
     API --> PG
     API --> Qdrant
     Worker --> PG
     Worker --> Qdrant
-    API -->|host.docker.internal| Ollama
+    API -->|Service ollama<br/>10.42.0.1| Ollama
     Worker --> Ollama
     API -.->|registros mascarados, RN30| Langfuse[(Langfuse Cloud)]
     Worker -.-> Langfuse
@@ -196,9 +199,10 @@ flowchart LR
 
 ### Rede e HTTPS
 
-- O DNS do domínio da equipe está na **Cloudflare**. O **Cloudflare Tunnel** (`cloudflared`, num contêiner do compose) abre uma conexão de saída do servidor até a Cloudflare, que entrega o HTTPS e repassa as requisições pelo túnel. Não é preciso Caddy, IP fixo nem porta aberta no roteador.
-- O `cloudflared` manda `/api` para a API e o resto para o frontend. PostgreSQL, Qdrant e Redis só são acessíveis pela rede interna do Docker.
-- A credencial do túnel fica só no `.env` do servidor, fora do repositório.
+- O DNS do domínio da equipe está na **Cloudflare**. O **Cloudflare Tunnel** (`cloudflared`, serviço do systemd na máquina) abre uma conexão de saída do servidor até a Cloudflare, que entrega o HTTPS e repassa as requisições pelo túnel. Não é preciso Caddy, IP fixo nem porta aberta no roteador.
+- `economia.pedrolucasdourado.stream` vai para o frontend (NodePort 30080, aberto só no `127.0.0.1`), e o nginx do frontend repassa `/api` e `/saude` para a API. PostgreSQL, Qdrant e Redis só são acessíveis dentro do cluster.
+- `ssh.pedrolucasdourado.stream` vai para o `sshd` da máquina, atrás do Cloudflare Access. O passo a passo está em [servidor-producao.md](../processo/servidor-producao.md).
+- O token do túnel fica só na unidade do systemd do `cloudflared`, fora do repositório.
 - A Cloudflare encerra a requisição que fica mais de 100 segundos sem resposta (erro 524). As rotas que chamam o LLM precisam responder antes disso, ou começar a mandar o texto pelo SSE. A conferência de tempo da spec 82 (I7) passa a valer para esse limite, e não mais para o proxy da VM.
 - O servidor precisa ficar ligado, sem suspender e na rede durante o uso e a demo. Ele é um ponto único de falha (ver [Backup](#backup)).
 
@@ -210,12 +214,12 @@ As pessoas abrem os PRs para a `develop`. A `main` só recebe PR vindo da `devel
 flowchart LR
     Branch["tipo/N-descricao"] -->|PR| Develop[develop]
     Develop -->|"PR (só da develop)"| Main[main]
-    Main -->|merge| Deploy["Deploy no servidor<br/>(mecanismo a definir)"]
-    Deploy --> Build[Build da imagem<br/>no próprio servidor]
-    Build --> Mig[Migrações do Flyway]
-    Mig --> Up[docker compose up]
-    Up --> Saude[Confere /saude e<br/>uma pergunta de teste]
-    Saude -->|falhou| Volta[Volta para o<br/>commit anterior]
+    Main -->|merge| Deploy["Runner deploy no servidor<br/>(trava: só a main)"]
+    Deploy --> Build[Build das imagens<br/>no próprio servidor]
+    Build --> Mig[Job de migrações<br/>do Flyway]
+    Mig --> Up[kubectl apply<br/>e rollout]
+    Up --> Saude[Confere /saude]
+    Saude -->|falhou| Volta[kubectl rollout undo]
 
     CI["CI em todo PR: convenções, lint, contratos de importação,<br/>testes com cobertura, frontend, imagem e Trivy"] -.-> Develop
     CI -.-> Main
@@ -223,12 +227,13 @@ flowchart LR
 
 - O CI (workflows `Convenções` e `CI`) roda nos runners do GitHub em todo PR, para a `develop` e para a `main`.
 - O deploy só começa com um merge na `main`. Como o repositório é **público**, nada que roda no servidor pode ser disparado por um PR: um PR de fork executaria código de terceiros na máquina.
-- API e worker usam a mesma imagem, com comandos diferentes. O frontend é gerado no build.
-- As migrações usam o **Flyway**: arquivos SQL numerados em `migracoes/` (`V1__descricao.sql`), aplicados pelo contêiner oficial do Flyway antes de a API subir, tanto no deploy quanto no `docker compose` local.
+- API e worker usam a mesma imagem, com comandos diferentes. O frontend tem imagem própria (nginx com o build do Vite).
+- O deploy roda no runner self-hosted `deploy`, com o workflow `Deploy da produção` (`scripts/servidor/deploy.sh`). Uma trava no servidor recusa qualquer job que não seja esse workflow na `main` ([servidor-producao.md](../processo/servidor-producao.md)).
+- As migrações usam o **Flyway**: arquivos SQL numerados em `migracoes/` (`V1__descricao.sql`), aplicados pelo Flyway antes de a API subir: no deploy, por um Job do k3s com a imagem do commit; no ambiente local, pelo contêiner do `docker compose`.
 
 ### Segredos
 
-- Chave secreta do HMAC (RN15), senha do banco, segredo do JWT, chaves do Langfuse e a credencial do túnel ficam no `.env` do servidor, com permissão só para o usuário do serviço. As chaves que o CI usa (Langfuse) ficam nos **GitHub Secrets**.
+- Chave secreta do HMAC (RN15), senha do banco, segredo do JWT e chaves do Langfuse ficam em `/etc/economia/producao.env` no servidor (só o root lê), copiados para o Secret `economia-segredos` do cluster. O token do túnel fica na unidade do `cloudflared`. As chaves que o CI usa (Langfuse) ficam nos **GitHub Secrets**.
 - O `.env` nunca entra no repositório. Localmente, cada pessoa usa o `.env.example` com valores fictícios.
 
 ### Proteções da API
@@ -243,7 +248,7 @@ flowchart LR
 ### Monitoramento
 
 - **Logs** em JSON, com um identificador por requisição, lidos pelo Docker. Os logs seguem a RN30: sem dados pessoais nem sensíveis.
-- **Rotas de saúde** (`/saude`) na API e no worker, usadas pelo `docker compose` e pelo deploy.
+- **Rotas de saúde** (`/saude`) na API, usadas pelas sondas do k3s e pelo deploy.
 - **Uptime Kuma** roda **fora do servidor** (serviço externo ou outra máquina), consulta as rotas de saúde pelo domínio e avisa a equipe quando algo cai, inclusive o próprio servidor ou o túnel.
 - As chamadas ao LLM são acompanhadas no Langfuse Cloud (seção 3).
 
@@ -257,7 +262,6 @@ flowchart LR
 - **Modelo do LLM para a produção**, escolhido pela comparação da #69, e se o servidor que roda o Ollama aguenta a latência esperada (o alerta de p95 está em 60 s). A leitura das fotos ficou com o OCR (docTR e RapidOCR), sem modelo de visão: no benchmark da semana 5 ele inventou texto numa foto ilegível.
 - **Teto de gasto com o LLM:** com o Ollama, decidir se o teto de US$ 1 por dia passa a valer só para o juiz Gemini ou sai.
 - Para os embeddings, a versão 1 do RAG usa o `intfloat/multilingual-e5-base` (ver [decisoes.md](../decisoes.md)).
-- **Mecanismo do deploy** no merge da `main`: um runner self-hosted do GitHub Actions no servidor, só em `push` na `main` (nunca em `pull_request`, porque o repositório é público), ou um script no servidor que busca a `main` sozinho.
 - **Como servir o frontend:** um contêiner com o build estático do Vite, ou a própria API servindo os arquivos.
 - **Espaço em disco do servidor:** liberar espaço (o mínimo seria uns 40 GB livres) e definir quantas imagens antigas guardar.
 - **Destino do backup** sem a VM do Azure.

@@ -18,7 +18,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | C | **Dados e índice versionados** (o equivalente ao feature store) | 0–1 | PDFs e `fontes.json` no git, manifesto da pesquisa de evidências, `indexacao_*.json`; DVC com remoto no DagsHub para o conjunto anonimizado do benchmark de OCR, com manifesto de hashes ligado a cada resultado (C6 e C7, em branch) | Hash dos documentos, manifesto do índice, coleção versionada com alias, ligação entre índice, base e avaliação |
 | D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
-| F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)) | Branch `develop` e as regras dela, compose de produção com o túnel, deploy no merge da `main`, verificação depois do deploy, rollback, espaço em disco |
+| F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)). Na branch da #130: k3s com manifests em `k8s/`, imagem do frontend, workflow `Deploy da produção` no runner `deploy` com trava, rollback e script de preparação do servidor ([guia](../processo/servidor-producao.md)) | Preparar o servidor e rodar o primeiro deploy, criar o túnel no painel, branch `develop` e as regras dela, indexar o Qdrant da produção, espaço em disco |
 | G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz Gemini em 20%, 2 alertas que abrem issue | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
 | H | **Governança e segurança** | 1 | gitleaks, mascaramento, decisões registradas | Varredura de dependências e da imagem, LGPD, runbook |
 
@@ -87,14 +87,14 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 
 | Código | Item | Esforço | Depende de | Precisa de | Feito |
 |---|---|---|---|---|---|
-| F1 | Publicar a imagem no GHCR depois do merge (tags `sha-<commit>` e `main`) | P | A1 | – | ⬜ a rever: com a produção no servidor da equipe, a imagem pode ser montada lá mesmo, sem registro (29/11/2026) |
-| F2 | `docker-compose.prod.yml`: `cloudflared`, frontend, Redis, worker, Flyway e limites de memória, com o Ollama da máquina (sem Caddy) | M | F7 | Como servir o frontend (decisão) | ⬜ |
-| F3 | Deploy a cada merge na `main`, no próprio servidor (sem SSH): build, migrações e `docker compose up` | M | F2, F6 | Mecanismo: runner self-hosted só em `push` na `main` ou script que busca a `main` (decisão) | ⬜ |
-| F4 | Verificação depois do deploy (`/saude` e uma pergunta de teste com tempo limite) e rollback automático para o commit anterior | P | F3 | – | ⬜ |
+| F1 | Publicar a imagem no GHCR depois do merge (tags `sha-<commit>` e `main`) | P | A1 | – | ⬜ descartado: as imagens são montadas no próprio servidor e importadas no containerd do k3s, sem registro (30/11/2026) |
+| F2 | `docker-compose.prod.yml`: `cloudflared`, frontend, Redis, worker, Flyway e limites de memória, com o Ollama da máquina (sem Caddy) | M | F7 | Como servir o frontend (decisão) | 🟡 #130: manifests do k3s em `k8s/` no lugar do `docker-compose.prod.yml` (decisão de 30/11/2026), frontend em imagem nginx, `cloudflared` no systemd; validados com kubeconform e build do frontend; falta rodar no servidor (30/11/2026) |
+| F3 | Deploy a cada merge na `main`, no próprio servidor (sem SSH): build, migrações e `docker compose up` | M | F2, F6 | Mecanismo: runner self-hosted só em `push` na `main` ou script que busca a `main` (decisão) | 🟡 #130: workflow `Deploy da produção` no runner self-hosted `deploy` com trava no servidor (decisão de 30/11/2026), `scripts/servidor/deploy.sh` (build, Job do Flyway, `kubectl apply` e rollout); falta instalar o runner e o primeiro deploy (30/11/2026) |
+| F4 | Verificação depois do deploy (`/saude` e uma pergunta de teste com tempo limite) e rollback automático para o commit anterior | P | F3 | – | 🟡 #130: confere o `/saude` pelo NodePort do túnel e faz `kubectl rollout undo` se o rollout ou o `/saude` falhar; falta a pergunta de teste e rodar no servidor (30/11/2026) |
 | F5 | Ambiente `producao` no GitHub, com aprovação manual antes do deploy | P | F3 | Configuração do repositório (Admin) | ⬜ |
 | F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check **Branch de origem** no `Convenções`); o `nova-branch.sh` sai da `develop`; o Dependabot passa a abrir PRs para a `develop` (`target-branch`) | M | – | Pessoa Admin (proteção da `develop`) | 🟡 check **Branch de origem**, `nova-branch.sh` e regra no AGENTS.md na `main` (PR #116); falta criar a `develop`, a proteção dela e o `target-branch` do Dependabot (29/11/2026) |
-| F7 | Cloudflare Tunnel: túnel nomeado, rotas `/api` e `/` no domínio (DNS já na Cloudflare) e credencial só no `.env` do servidor | P | – | Criar o túnel no painel da Cloudflare (você) | ⬜ |
-| F8 | Espaço em disco do servidor: liberar até uns 40 GB livres e apagar imagens antigas a cada deploy | P | – | Liberar espaço na máquina (você) | ⬜ |
+| F7 | Cloudflare Tunnel: túnel nomeado, rotas `/api` e `/` no domínio (DNS já na Cloudflare) e credencial só no `.env` do servidor | P | – | Criar o túnel no painel da Cloudflare (você) | 🟡 #130: `preparar.sh cloudflared` instala o túnel com o token, rotas `economia` (app) e `ssh` (SSH com Cloudflare Access) documentadas; falta criar o túnel no painel e instalar (30/11/2026) |
+| F8 | Espaço em disco do servidor: liberar até uns 40 GB livres e apagar imagens antigas a cada deploy | P | – | Liberar espaço na máquina (você) | 🟡 #130: o deploy apaga as imagens antigas (mantém a atual e a anterior); falta liberar espaço (12 GB livres em 30/11/2026) |
 
 ### G. Monitoramento que dispara ação
 
@@ -124,7 +124,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 3. **A variável `AVALIACAO_NO_SERVIDOR` e o check obrigatório** (a #115 entrou pelo PR #116): a aprovação por avaliação em vigor. A partir daqui o projeto está de fato no nível 2.
    - **Atenção:** com a configuração padrão (a de produção), a acurácia das receitas é de 52%, com 32 falsas recusas. Na matriz da #69, com o prompt `resposta_com_fontes@v2`, a resposta estruturada e a segunda tentativa, ela foi de 92,5%. Trocar o padrão é o E1/E4, e pede uma linha de base nova.
 4. **E1, E2 e D1/D2**: a promoção controlada e o pipeline reproduzível.
-5. **F8, F7, F6 → F2 → F3 → F4**: o CD no servidor da equipe. O F3 espera a decisão do mecanismo do deploy.
+5. **F8, F7, F6 → F2 → F3 → F4**: o CD no servidor da equipe. Mecanismo decidido em 30/11/2026 (runner `deploy` com trava, k3s); o código está na #130, falta preparar o servidor ([guia](../processo/servidor-producao.md)).
 6. **G1, G2 e G5**, depois **G3, G4 e H**.
 
 ## 4. Inconsistências encontradas na análise (29/11/2026)
