@@ -1,0 +1,490 @@
+# CONTRATO PROVISÓRIO do frontend com a API do grupo.
+# Escrito a partir do que as telas usam hoje no protótipo (src/web e src/economia/api.py),
+# só até o backend publicar o OpenAPI real. Quando ele existir, troque este arquivo pelo
+# esquema do FastAPI e rode `npm run tipos-api`. As diferenças para o contrato do grupo
+# (docs/arquitetura/fluxos-e-contratos.md, na main) estão em frontend/README.md.
+#
+# Regras: rotas sob /api/v1; dinheiro em centavos (inteiro); erros em Problem Details.
+openapi: 3.1.0
+info:
+  title: EconoMIA (contrato provisório do frontend)
+  version: 0.1.0-provisorio
+servers:
+  - url: /api/v1
+security:
+  - tokenDeAcesso: []
+
+paths:
+  /auth/cadastro:
+    post:
+      summary: Cria a conta e já abre a sessão
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PedidoDeCadastro" }
+      responses:
+        "201": { $ref: "#/components/responses/Sessao" }
+        default: { $ref: "#/components/responses/Problema" }
+  /auth/login:
+    post:
+      summary: Entra com e-mail e senha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PedidoDeLogin" }
+      responses:
+        "200": { $ref: "#/components/responses/Sessao" }
+        default: { $ref: "#/components/responses/Problema" }
+  /auth/renovar:
+    post:
+      summary: Troca o token de renovação (cookie httpOnly de 7 dias) por um novo token de acesso de 15 minutos
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Sessao" }
+        default: { $ref: "#/components/responses/Problema" }
+  /auth/sair:
+    post:
+      summary: Encerra a sessão e apaga o cookie de renovação
+      responses:
+        "204": { description: Sessão encerrada }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /verificacoes:
+    post:
+      summary: Verifica uma alegação pelo fluxo multiagente (rota da #82; flag "verificacao")
+      description: >
+        Research, Analysis, Validation (com retorno) e Communication. Devolve o veredito e o
+        histórico de cada agente, na ordem em que rodaram (docs/semana-4/arquitetura-agentes.md).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PedidoDeVerificacao" }
+      responses:
+        "200":
+          description: Veredito e histórico dos agentes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDaVerificacao" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /documentos:
+    post:
+      summary: Recebe uma pergunta com uma imagem ou um PDF de nota fiscal (rota da #92; flag "documentos")
+      description: >
+        Rota da #92. A API valida extensão, MIME, conteúdo e tamanho (até 10 MB), guarda o estado
+        no Redis e encaminha a leitura ao worker. Responde 202 com o status "encaminhado": o
+        resultado sai na consulta GET /documentos/{documento_id}.
+      parameters:
+        - name: X-Identificador-Anonimo
+          in: header
+          required: false
+          description: UUID v4 do navegador, sem dado pessoal; soma o gasto do mês da pessoa (#93, RN33)
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/EnvioDeDocumento" }
+      responses:
+        "202":
+          description: Documento validado e encaminhado para leitura
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /documentos/{documento_id}:
+    get:
+      summary: Consulta o estado da leitura de um documento (rota da #92)
+      parameters:
+        - { name: documento_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Estado atual do documento
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /documentos/{documento_id}/revisao:
+    post:
+      summary: Confirma, corrige ou remove itens lidos e refaz a resposta (#93, RN09)
+      parameters:
+        - { name: documento_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevisaoDaNota" }
+      responses:
+        "200":
+          description: Documento com a nota revisada e a nova resposta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDoDocumento" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /conversas:
+    post:
+      summary: Abre uma conversa com a Mia (memória de 24 horas)
+      responses:
+        "201":
+          description: Conversa aberta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversaAberta" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /conversas/{conversa_id}/mensagens:
+    post:
+      summary: Texto e, se quiser, a foto de um recibo; a Mia responde em SSE
+      description: >
+        Eventos: agente ({agente, intencao}), tarefa ({id} do documento), texto (um parágrafo),
+        blocos (BlocosDaMia), erro (Problem Details) e fim. O frontend lê com fetch (src/api/sse.ts).
+      parameters:
+        - { name: conversa_id, in: path, required: true, schema: { type: string } }
+        - { name: X-Identificador-Anonimo, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/MensagemParaAMia" }
+      responses:
+        "200":
+          description: Resposta em text/event-stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /receitas/perguntas:
+    post:
+      summary: Pergunta ao Miau-ricio (RAG de receitas e alimentação, spec 24), com as fontes
+      parameters:
+        - { name: X-Identificador-Anonimo, in: header, required: false, schema: { type: string } }
+        - { name: X-Conversa, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PerguntaDeConhecimento" }
+      responses:
+        "200":
+          description: Resposta com as fontes citadas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RespostaDaPergunta" }
+        default: { $ref: "#/components/responses/Problema" }
+
+components:
+  securitySchemes:
+    tokenDeAcesso:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Sessao:
+      description: Sessão aberta. O token de renovação vem num cookie httpOnly.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Sessao" }
+    Problema:
+      description: Erro no formato Problem Details (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+
+  schemas:
+    Problema:
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+
+    PedidoDeCadastro:
+      type: object
+      required: [nome, email, senha]
+      properties:
+        nome: { type: string }
+        email: { type: string, format: email }
+        senha: { type: string, minLength: 8 }
+    PedidoDeLogin:
+      type: object
+      required: [email, senha]
+      properties:
+        email: { type: string, format: email }
+        senha: { type: string }
+    Sessao:
+      type: object
+      required: [token_acesso, expira_em_s, pessoa]
+      properties:
+        token_acesso: { type: string }
+        expira_em_s: { type: integer, description: "Vida do token de acesso, em segundos (900)" }
+        pessoa:
+          type: object
+          required: [nome, email]
+          properties:
+            nome: { type: string }
+            email: { type: string }
+
+    PerfilDeLeitura:
+      type: string
+      enum: [consumidor_geral, consumidor_rapido]
+
+    PedidoDeVerificacao:
+      type: object
+      required: [alegacao]
+      properties:
+        alegacao: { type: string, minLength: 1, maxLength: 500 }
+        perfil: { $ref: "#/components/schemas/PerfilDeLeitura" }
+
+    ClassificacaoDaAlegacao:
+      type: string
+      enum: [reciclada, parcial, nova]
+
+    FonteDoVeredito:
+      type: object
+      required: [titulo, instituicao]
+      properties:
+        titulo: { type: string }
+        instituicao: { type: string }
+        ano: { type: [integer, "null"] }
+        url: { type: [string, "null"] }
+
+    Veredito:
+      type: object
+      required: [classificacao, mensagem, fontes, aprovado_pela_validacao]
+      properties:
+        classificacao:
+          oneOf:
+            - { $ref: "#/components/schemas/ClassificacaoDaAlegacao" }
+            - { type: "null" }
+        mensagem: { type: string }
+        fontes: { type: array, items: { $ref: "#/components/schemas/FonteDoVeredito" } }
+        aprovado_pela_validacao: { type: boolean }
+
+    PassoDoAgente:
+      type: object
+      required: [agente, entrada, saida, segundos]
+      description: >
+        Um nó do grafo. A saída segue o contrato de cada agente (#82): Research devolve
+        {evidencias: [{trecho, score}]}, sem o texto; Analysis {classificacao, justificativa, citacoes, confianca};
+        Validation {aprovado, motivos, retornar_para}; Communication {classificacao, aprovado_pela_validacao}.
+      properties:
+        agente: { type: string, enum: [research, analysis, validation, communication] }
+        entrada: { type: object, additionalProperties: true }
+        saida: { type: object, additionalProperties: true }
+        segundos: { type: number }
+
+    ResultadoDaVerificacao:
+      type: object
+      required: [veredito, retornos, historico]
+      properties:
+        veredito: { $ref: "#/components/schemas/Veredito" }
+        retornos: { type: integer, minimum: 0, description: Quantas vezes o Validation mandou voltar }
+        historico: { type: array, items: { $ref: "#/components/schemas/PassoDoAgente" } }
+
+    EnvioDeDocumento:
+      type: object
+      required: [pergunta, arquivo]
+      properties:
+        pergunta: { type: string, minLength: 1 }
+        arquivo: { type: string, format: binary, description: "Imagem (JPEG ou PNG) ou PDF, até 10 MB" }
+
+    StatusDoDocumento:
+      type: string
+      enum: [recebido, validado, encaminhado, processando, concluido, revisao_pendente, foto_ilegivel, falhou]
+
+    ItemDaNota:
+      type: object
+      required: [indice, descricao, quantidade, unidade, valor_total_centavos, desconto_centavos, confianca, situacao, motivos, alimento]
+      properties:
+        indice: { type: integer, minimum: 0, description: Posição do item na nota; é o que a revisão usa }
+        descricao: { type: string }
+        quantidade: { type: [string, "null"], description: "Decimal em texto, ex.: \"0.606\"" }
+        unidade: { type: [string, "null"] }
+        preco_unitario_centavos: { type: [integer, "null"] }
+        valor_total_centavos: { type: [integer, "null"], description: Centavos, bruto }
+        desconto_centavos: { type: integer, description: Centavos }
+        confianca: { type: [number, "null"], minimum: 0, maximum: 1 }
+        situacao: { $ref: "#/components/schemas/SituacaoDoItem" }
+        motivos: { type: array, items: { $ref: "#/components/schemas/MotivoDeRevisao" } }
+        alimento: { type: boolean }
+
+    SituacaoDoItem:
+      type: string
+      enum: [confirmado, a_confirmar, removido]
+
+    MotivoDeRevisao:
+      type: string
+      enum: [confianca_baixa, valor_incoerente, soma_nao_fecha, leituras_divergentes, campo_nao_lido]
+
+    CategoriaDaNota:
+      type: string
+      enum: [mercado, farmacia, outro]
+
+    TipoDeResposta:
+      type: string
+      enum: [receita, confirmar_alimentos, sem_alimentos, resumo, foto_ilegivel]
+
+    NotaLida:
+      type: object
+      required: [total_centavos, categoria, motivos, itens]
+      properties:
+        cnpj_emitente: { type: [string, "null"] }
+        data_emissao: { type: [string, "null"], format: date }
+        total_centavos: { type: [integer, "null"] }
+        desconto_documento_centavos: { type: integer }
+        categoria: { $ref: "#/components/schemas/CategoriaDaNota" }
+        motivos: { type: array, items: { $ref: "#/components/schemas/MotivoDeRevisao" } }
+        mecanismo: { type: string }
+        itens: { type: array, items: { $ref: "#/components/schemas/ItemDaNota" } }
+
+    GastoDoMes:
+      type: object
+      required: [mes, categoria, valor_da_nota_centavos, acumulado_centavos]
+      properties:
+        mes: { type: string, description: "AAAA-MM" }
+        categoria: { $ref: "#/components/schemas/CategoriaDaNota" }
+        valor_da_nota_centavos: { type: integer }
+        acumulado_centavos: { type: integer }
+        mes_presumido: { type: boolean, description: A data da nota não foi lida; vale o mês do envio }
+
+    AcaoNaRevisao:
+      type: object
+      required: [indice, acao]
+      properties:
+        indice: { type: integer, minimum: 0 }
+        acao: { type: string, enum: [confirmar, corrigir, remover] }
+        descricao: { type: string }
+        valor_total_centavos: { type: integer, minimum: 0 }
+
+    RevisaoDaNota:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, minItems: 1, items: { $ref: "#/components/schemas/AcaoNaRevisao" } }
+
+    ResultadoDoDocumento:
+      type: object
+      required: [documento_id, tipo, pergunta, status, resposta]
+      properties:
+        documento_id: { type: string }
+        tarefa_id: { type: string, description: "Id da tarefa no RQ; só na resposta do POST" }
+        tipo: { type: string, enum: [imagem, pdf] }
+        pergunta: { type: string }
+        status: { $ref: "#/components/schemas/StatusDoDocumento" }
+        resposta: { type: [string, "null"], description: "Resposta à pergunta; null até a leitura terminar" }
+        tipo_de_resposta: { oneOf: [{ $ref: "#/components/schemas/TipoDeResposta" }, { type: "null" }] }
+        nota: { oneOf: [{ $ref: "#/components/schemas/NotaLida" }, { type: "null" }] }
+        alimentos: { type: array, items: { type: string } }
+        gasto_do_mes: { oneOf: [{ $ref: "#/components/schemas/GastoDoMes" }, { type: "null" }] }
+        mensagem_erro: { type: [string, "null"], description: "Mensagem para a pessoa quando o status é falhou; só na consulta" }
+
+    PerguntaDeConhecimento:
+      type: object
+      required: [pergunta]
+      properties:
+        pergunta: { type: string, minLength: 1, maxLength: 500 }
+
+    FonteDaResposta:
+      type: object
+      required: [numero, titulo, descricao, url, licenca, tipo]
+      properties:
+        numero: { type: integer, description: "Número usado no texto: [1], [2]..." }
+        titulo: { type: string }
+        descricao: { type: string, description: Citação completa, montada pelo código (RN10) }
+        url: { type: [string, "null"] }
+        licenca: { type: [string, "null"] }
+        tipo: { type: string, enum: [receita, conhecimento] }
+
+    IngredientesQueFaltam:
+      type: object
+      required: [receita, ingredientes]
+      properties:
+        receita: { type: string }
+        ingredientes: { type: array, items: { type: string } }
+
+    TrechoDaBusca:
+      type: object
+      required: [posicao, titulo, tipo, origem, score, acima_do_limiar, fonte, resumo]
+      properties:
+        posicao: { type: integer }
+        titulo: { type: string }
+        tipo: { type: string, enum: [receita, conhecimento] }
+        origem: { type: string }
+        score: { type: number }
+        acima_do_limiar: { type: boolean }
+        fonte: { type: [integer, "null"] }
+        resumo: { type: string }
+
+    SugestaoDeReceita:
+      type: object
+      required: [titulo, usa, faltam, fonte, url, licenca, receita, lista_completa]
+      properties:
+        titulo: { type: string }
+        usa: { type: array, items: { type: string }, description: Ingredientes da pessoa que a receita usa }
+        faltam: { type: array, items: { type: string }, description: Ingredientes da receita que a pessoa não citou }
+        fonte: { type: string, description: Citação completa, montada pelo código (RN10) }
+        url: { type: [string, "null"] }
+        licenca: { type: [string, "null"] }
+        receita: { type: string, description: "Texto da receita na base: ingredientes e modo de preparo" }
+        lista_completa: { type: boolean, description: "Falso quando a lista de ingredientes da base não permite contar o que falta" }
+
+    RespostaDaPergunta:
+      type: object
+      required: [texto, encontrou, fontes, ingredientes_disponiveis, faltando, trechos_recuperados, limiar, segundos, sugestoes]
+      properties:
+        texto: { type: string }
+        encontrou: { type: boolean, description: "false quando a base não tem a informação (RN11)" }
+        fontes: { type: array, items: { $ref: "#/components/schemas/FonteDaResposta" } }
+        ingredientes_disponiveis: { type: array, items: { type: string } }
+        faltando: { type: array, items: { $ref: "#/components/schemas/IngredientesQueFaltam" } }
+        trechos_recuperados: { type: array, items: { $ref: "#/components/schemas/TrechoDaBusca" } }
+        limiar: { type: [number, "null"] }
+        segundos: { type: number }
+        sugestoes:
+          type: array
+          items: { $ref: "#/components/schemas/SugestaoDeReceita" }
+          description: "Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso)"
+
+    ConversaAberta:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+
+    MensagemParaAMia:
+      type: object
+      properties:
+        texto: { type: string, maxLength: 1000 }
+        arquivo: { type: string, format: binary, description: "Foto do recibo (JPEG ou PNG) ou PDF, até 10 MB" }
+
+    AgenteDaMia:
+      type: string
+      enum: [mia, miauricio, recibaldo, cifrao]
+
+    IntencaoDaMia:
+      type: string
+      enum: [ler_recibo, verificar_alegacao, ver_gastos, receitas_e_alimentacao]
+
+    BlocosDaMia:
+      type: object
+      required: [agente, intencao, aviso, receitas, veredito, documento]
+      properties:
+        agente: { $ref: "#/components/schemas/AgenteDaMia" }
+        intencao: { $ref: "#/components/schemas/IntencaoDaMia" }
+        aviso: { type: [string, "null"], description: "Resultado da conferência da Mia (RN14)" }
+        receitas: { oneOf: [{ $ref: "#/components/schemas/RespostaDaPergunta" }, { type: "null" }] }
+        veredito: { oneOf: [{ $ref: "#/components/schemas/ResultadoDaVerificacao" }, { type: "null" }] }
+        documento: { oneOf: [{ $ref: "#/components/schemas/ResultadoDoDocumento" }, { type: "null" }] }

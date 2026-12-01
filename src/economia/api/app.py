@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from economia.api.conversas import roteador as roteador_de_conversas
 from economia.api.documentos import roteador as roteador_de_documentos
 from economia.api.evidencias import roteador as roteador_de_evidencias
 from economia.api.observabilidade import ObservadorDePerguntas
@@ -75,6 +76,25 @@ class IngredientesQueFaltam(BaseModel):
     ingredientes: list[str]
 
 
+class SugestaoDeReceita(BaseModel):
+    titulo: str
+    usa: list[str] = Field(description="Ingredientes da pessoa que a receita usa")
+    faltam: list[str] = Field(
+        description="Ingredientes da receita que a pessoa não citou"
+    )
+    fonte: str = Field(description="Citação completa, montada pelo código (RN10)")
+    url: str | None
+    licenca: str | None
+    receita: str = Field(
+        default="",
+        description="Texto da receita na base: ingredientes e modo de preparo",
+    )
+    lista_completa: bool = Field(
+        default=True,
+        description="Falso quando a lista da base não permite contar o que falta",
+    )
+
+
 class RespostaDaPergunta(BaseModel):
     texto: str
     encontrou: bool
@@ -86,6 +106,11 @@ class RespostaDaPergunta(BaseModel):
     )
     limiar: float | None = Field(description="Score mínimo para um trecho ser usado")
     segundos: float
+    sugestoes: list[SugestaoDeReceita] = Field(
+        default_factory=list,
+        description="Receitas mais próximas quando nenhuma usa todos os ingredientes "
+        "(só com encontrou falso)",
+    )
 
 
 TAMANHO_DO_RESUMO = 280
@@ -101,6 +126,14 @@ def _resumo(texto: str) -> str:
 
     trecho = texto[:TAMANHO_DO_RESUMO].rsplit(" ", 1)[0]
     return trecho + "…"
+
+
+def texto_da_receita(conteudo: str) -> str:
+    """Conteúdo da receita sem a linha do título ("# Bolo de Arroz"), que a tela já mostra."""
+    linhas = conteudo.strip().splitlines()
+    if linhas and linhas[0].startswith("#"):
+        linhas = linhas[1:]
+    return "\n".join(linhas).strip()
 
 
 def para_a_api(
@@ -133,6 +166,19 @@ def para_a_api(
                 ingredientes=list(itens),
             )
             for id, itens in resposta.faltando
+        ],
+        sugestoes=[
+            SugestaoDeReceita(
+                titulo=s.receita.trecho.titulo,
+                usa=list(s.usa),
+                faltam=list(s.faltam),
+                fonte=formatar_fonte(s.receita),
+                url=s.receita.trecho.fonte.url,
+                licenca=s.receita.trecho.fonte.licenca,
+                receita=texto_da_receita(s.receita.trecho.conteudo),
+                lista_completa=s.lista_completa,
+            )
+            for s in resposta.sugestoes
         ],
         trechos_recuperados=[
             TrechoDaBusca(
@@ -188,7 +234,8 @@ app = FastAPI(
     title="EconoMIA",
     description=(
         "API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), "
-        "a pesquisa de evidências, a verificação de alegações e a entrada de documentos."
+        "a pesquisa de evidências, a verificação de alegações, a entrada de documentos e o "
+        "chat da Mia."
     ),
     version="0.1.0",
 )
@@ -196,6 +243,7 @@ app = FastAPI(
 app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)
+app.include_router(roteador_de_conversas)
 
 
 @app.exception_handler(PromptIndisponivel)
