@@ -79,10 +79,12 @@ sudo scripts/servidor/preparar.sh segredos
 
 Na página **Settings > Actions > Runners**, ele aparece como `servidor-deploy`, só com o rótulo `deploy`.
 
-**kubectl para a pessoa administradora** (opcional, para não precisar de `sudo` a cada comando):
+**kubectl para a pessoa administradora** (opcional, para não precisar de `sudo` a cada comando; o `kubectl` do k3s exige `KUBECONFIG` definida para não cair em `/etc/rancher/k3s/k3s.yaml`):
 
 ```bash
 mkdir -p ~/.kube && sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/config && chmod 600 ~/.kube/config
+grep -q 'KUBECONFIG=' ~/.bashrc || echo 'export KUBECONFIG="$HOME/.kube/config"' >> ~/.bashrc
+export KUBECONFIG="$HOME/.kube/config"
 ```
 
 ## 4. Primeiro deploy
