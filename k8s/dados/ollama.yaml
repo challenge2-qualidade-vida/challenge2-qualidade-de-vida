@@ -1,0 +1,27 @@
+# O Ollama roda fora do cluster, na própria máquina (usa a GPU). Este Service sem seletor aponta
+# para a máquina pelo endereço da ponte cni0 do k3s (10.42.0.1), a mesma em todo o nó.
+# O Ollama precisa escutar nesse endereço (scripts/servidor/preparar.sh ollama).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+spec:
+  ports:
+    - name: http
+      port: 11434
+      targetPort: 11434
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ollama-maquina
+  labels:
+    kubernetes.io/service-name: ollama
+addressType: IPv4
+ports:
+  - name: http
+    port: 11434
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.42.0.1

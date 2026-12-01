@@ -1,5 +1,7 @@
 # Semana 1 — Definições do projeto
 
+> **Escopo antigo.** Este documento é uma entrega da semana 1, de quando o EconoMIA era um assistente de compras de supermercado com preços dos mercados. Em 30/11/2026 o escopo mudou (#122): a Mia é o chatbot, o Miau-ricio cuida das receitas, o Recibaldo lê recibos e boletos e o Cifrão faz o diagnóstico financeiro. Ver o [modelo de domínio](../arquitetura/modelo-de-dominio.md) e o [escopo do MVP](../produto/escopo-do-mvp.md).
+
 ## 1. Essential Question
 
 _Qual pergunta específica, derivada da Big Idea "Qualidade de Vida", o grupo vai responder?_

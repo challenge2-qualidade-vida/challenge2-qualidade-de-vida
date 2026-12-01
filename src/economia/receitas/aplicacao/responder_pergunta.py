@@ -1,6 +1,6 @@
 """Caso de uso: responder uma pergunta com os trechos da base e as fontes.
 
-Fluxo: preço atual (RN04) → recuperar → limiar (RN11) → ingredientes da pergunta → desempate
+Fluxo: preço atual (RN04) → calorias e nutrientes pela TACO (RN12, #22) → recuperar → limiar (RN11) → ingredientes da pergunta → desempate
 pelos ingredientes que faltam → LLM com trechos numerados → fontes (RN10).
 As fontes e os ingredientes que faltam são montados pelo código, nunca escritos pelo LLM (RN01).
 """
@@ -11,6 +11,9 @@ from collections.abc import Iterable, Sequence
 
 from pydantic import BaseModel, ValidationError
 
+from economia.receitas.aplicacao.consultar_nutricao import (
+    ConsultarInformacaoNutricional,
+)
 from economia.receitas.aplicacao.portas import (
     GeradorDeEmbeddings,
     ModeloDeLinguagem,
@@ -28,6 +31,7 @@ from economia.receitas.dominio.modelos import (
     TipoDeTrecho,
     TrechoRecuperado,
 )
+from economia.receitas.dominio.nutricao import e_pergunta_nutricional
 from economia.receitas.dominio.ordenacao import desempatar
 
 AVISO_DE_PRECO = (
@@ -229,6 +233,7 @@ class ResponderPergunta:
         tolerancia: float = 0.0,
         resposta_estruturada: bool = False,
         pedido_de_citacao: str | None = None,
+        consulta_nutricional: ConsultarInformacaoNutricional | None = None,
     ):
         self._gerador = gerador
         self._repositorio = repositorio
@@ -243,6 +248,8 @@ class ResponderPergunta:
         # com o pedido, uma resposta sem citação ganha uma segunda tentativa antes de virar
         # "não encontrei"; sem ele, vale a regra da versão 1 (descarta na primeira)
         self._pedido_de_citacao = pedido_de_citacao
+        # com a consulta, perguntas de calorias e nutrientes saem da TACO, nunca do LLM (RN12)
+        self._consulta_nutricional = consulta_nutricional
 
     @property
     def limiar(self) -> float:
@@ -352,6 +359,8 @@ class ResponderPergunta:
     def responder(self, pergunta: str) -> RespostaComFontes:
         if e_pergunta_de_preco(pergunta):
             return RespostaComFontes(texto=AVISO_DE_PRECO, encontrou=False)
+        if self._consulta_nutricional and e_pergunta_nutricional(pergunta):
+            return self._consulta_nutricional.responder(pergunta)
 
         mais_proximos = self.buscar(pergunta)
         recuperados = self._acima_do_limiar(mais_proximos)

@@ -82,10 +82,10 @@ Corpo opcional explicando o porquê.
 Refs #24
 ```
 
-- **Escopos sugeridos:** os contextos (`planejamento`, `precos`, `receitas`, `leitura`, `verificacao`, `conversa`), e também `api`, `rag`, `spec`, `infra`, `deps`
+- **Escopos sugeridos:** os contextos (`conversa`, `verificacao`, `receitas`, `leitura`, `financas`), e também `api`, `rag`, `spec`, `infra`, `deps`
 - **Exemplos:**
   - `feat(precos): adiciona comparação por preço por unidade`
-  - `fix(planejamento): corrige soma do custo estimado da lista`
+  - `fix(financas): corrige a soma do gasto do mês`
   - `docs(spec): adiciona spec do endpoint do RAG`
   - `test(receitas): adiciona cenários de resposta sem fonte`
 - **Mudança incompatível:** `!` depois do tipo (`feat(api)!: ...`)

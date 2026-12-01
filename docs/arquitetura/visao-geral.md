@@ -1,6 +1,6 @@
 # Visão geral da arquitetura do EconoMIA
 
-> **Status:** proposta inicial, decidida pela equipe em 03/11/2026 (épico #30), com o que já roda na semana 2 descrito na seção 2.1. As justificativas de cada escolha ficam em [decisoes.md](../decisoes.md).
+> **Status:** decidida pela equipe em 03/11/2026 (épico #30) e revista em 30/11/2026 para o escopo novo (#122): Mia, Miau-ricio, Recibaldo e Cifrão. O que já roda está na seção 2.1. As justificativas de cada escolha ficam em [decisoes.md](../decisoes.md).
 > Os contextos, termos e regras de negócio estão no [modelo de domínio](modelo-de-dominio.md).
 
 ## 1. Estilo: monolito modular
@@ -11,8 +11,8 @@ Do mesmo código saem dois processos:
 
 | Processo | O que faz |
 | --- | --- |
-| **API** (FastAPI) | Atende o frontend: conversa, cadastro, lista de compras, notas fiscais |
-| **Worker** (RQ) | Roda tarefas demoradas ou agendadas: busca de receitas sob demanda (RN26, a definir), extração bimestral dos preços de salvaguarda (RN19), leitura de notas fiscais e encartes |
+| **API** (FastAPI) | Atende o frontend: conversa com a Mia, envio e revisão de documentos, gastos e diagnóstico, perguntas ao Miau-ricio, verificação de alegações |
+| **Worker** (RQ) | Roda as tarefas demoradas: leitura de recibos e boletos pelo Recibaldo (OCR) e, quando houver fonte, a busca de receitas sob demanda (RN26, a definir) |
 
 Um contexto pode virar um serviço separado no futuro sem mudar o domínio, porque os contextos só se falam pelas interfaces descritas na seção 4.
 
@@ -22,37 +22,44 @@ Um contexto pode virar um serviço separado no futuro sem mudar o domínio, porq
 flowchart LR
     Pessoa((Pessoa)) --> Frontend[Frontend<br/>React + Vite]
     Frontend -->|HTTP| API[API<br/>FastAPI]
-    API --> Orq[Orquestrador<br/>LangGraph]
-    Orq --> Agentes[Agentes<br/>módulos dos contextos]
-    API -->|enfileira| Redis[(Redis<br/>fila)]
-    Redis --> Worker[Worker<br/>RQ]
+    API --> Mia[Mia<br/>LangGraph]
+    Mia --> Agentes[Miau-ricio, Recibaldo, Cifrão<br/>módulos dos contextos]
+    API -->|enfileira| Redis[(Redis<br/>fila e memória)]
+    Redis --> Worker[Worker RQ<br/>Recibaldo]
     Agentes --> PG[(PostgreSQL)]
     Worker --> PG
     Agentes --> Qdrant[(Qdrant<br/>embeddings)]
-    Worker --> Qdrant
     Agentes --> LLM[Ollama<br/>LLM local]
+    Worker --> OCR[docTR e RapidOCR<br/>CPU]
     Worker --> LLM
     Agentes -.->|registro das chamadas| Langfuse[Langfuse]
     Worker -.-> Langfuse
-    Worker --> Fontes[Fontes externas<br/>Ceasa-DF, Sefaz-DF]
 ```
 
 | Componente | Escolha | Papel |
 | --- | --- | --- |
 | Frontend | React + Vite, na pasta `frontend/` do mesmo repositório | Web responsiva que consome a API |
 | API | FastAPI | Rotas HTTP, autenticação, enfileiramento de tarefas |
-| Orquestração dos agentes | LangGraph | Grafo do orquestrador: interpreta o pedido, aciona os agentes e passa a resposta pela Mia |
-| Fila e worker | Redis + RQ | Tarefas assíncronas e agendamento da extração bimestral |
-| Banco relacional | PostgreSQL, acessado com SQLAlchemy Core (sem ORM) e migrações em SQL com Flyway | Contas, perfil, listas, notas, preços, catálogo de alimentos, receitas estruturadas |
-| Banco vetorial | Qdrant | Embeddings das receitas e da base de conhecimento do RAG, com payload para filtrar na busca por tipo, alimentos, ingredientes restritos e tema. O payload é sincronizado com o catálogo de alimentos do PostgreSQL |
-| LLM | Ollama, rodando no servidor da equipe, atrás de um adaptador (decisão de 29/11/2026) | Interpretação, redação das respostas e leitura de imagens. Na versão 1 do RAG, o adaptador usa o `qwen2.5:7b`. O modelo de produção sai da comparação da #69 |
-| LLMOps | Langfuse Cloud (plano gratuito, região US), fora do servidor | Registro de prompts, respostas, custo, latência e avaliações. Acesso das 2 pessoas de DevOps. Os registros não levam dados pessoais nem sensíveis (RN30) |
+| Orquestração dos agentes | LangGraph | Grafo da Mia: interpreta o pedido, aciona o agente e confere o resultado antes de redigir. O mesmo LangGraph roda o fluxo de verificação de alegações (Research → Analysis → Validation → Communication) |
+| Fila e worker | Redis + RQ | Leitura assíncrona dos documentos enviados |
+| OCR | docTR (principal) e RapidOCR (fallback), na CPU (decisões de 29/11/2026) | Leitura das fotos de recibos e boletos pelo Recibaldo. Ver o [benchmark de OCR](../semana-5/benchmark-ocr.md) |
+| Banco relacional | PostgreSQL, acessado com SQLAlchemy Core (sem ORM) e migrações em SQL com Flyway | Gastos do mês, contas a pagar, renda e orçamento, códigos dos recibos já enviados, catálogo de alimentos |
+| Banco vetorial | Qdrant | Embeddings das receitas, da base de conhecimento do Miau-ricio e da base de evidências da Mia, com payload para filtrar na busca. O payload é sincronizado com o catálogo de alimentos do PostgreSQL |
+| LLM | Ollama, rodando no servidor da equipe, atrás de um adaptador (decisão de 29/11/2026) | Interpretação do pedido, redação das respostas e do diagnóstico, e organização do texto do OCR quando as regras não fecham a conta. Nunca calcula valores (RN01). Na versão 1 do RAG, o adaptador usa o `qwen2.5:7b`. O modelo de produção sai da comparação da #69 |
+| LLMOps | Langfuse Cloud (plano gratuito, região US), fora do servidor | Prompts, registro das chamadas, custo, latência e avaliações. Os registros não levam dados pessoais nem sensíveis (RN30) |
 | Login | E-mail e senha no próprio backend | Senha com hash e token JWT |
-| Implantação | Servidor da equipe (um computador local) com Docker Compose, publicado pelo Cloudflare Tunnel (decisão de 29/11/2026) | Sobe API, worker, Redis, PostgreSQL, Qdrant, o frontend e o `cloudflared`. O Ollama roda direto na máquina, com a GPU. O Langfuse fica fora do servidor |
+| Implantação | Servidor da equipe (um computador local) com Kubernetes (k3s de nó único, decisão de 30/11/2026), publicado pelo Cloudflare Tunnel (decisão de 29/11/2026) | O k3s roda API, worker, frontend, Redis, PostgreSQL e Qdrant (manifests em `k8s/`). O `cloudflared` e o Ollama (com a GPU) rodam direto na máquina. O Langfuse fica fora do servidor |
 
-### 2.1 O que já roda: RAG do Miau-ricio (semana 2)
+### 2.1 O que já roda (30/11/2026)
 
-Da arquitetura acima, a semana 2 entregou o caminho da pergunta ao Miau-ricio: a tela de perguntas, a rota da API, o caso de uso `ResponderPergunta`, o Qdrant e o LLM local. Ainda não há orquestrador, fila, PostgreSQL nem Langfuse; a API chama o caso de uso do contexto `receitas` diretamente.
+| Agente | O que roda | Onde está | O que falta |
+| --- | --- | --- | --- |
+| **Miau-ricio** | Perguntas sobre receitas e alimentação com RAG: busca no Qdrant, limiar (RN11), ingredientes que faltam e desempate (RN31), resposta com as fontes montadas pelo código (RN10), aviso de preço (RN04). Rota `POST /api/v1/receitas/perguntas`, tela de perguntas no frontend, CLI e avaliação | `receitas/` | Restrições alimentares (RN27), substituições (RN28) e a entrada tipada de pedido de receitas |
+| **Mia** | Verificação de alegações sobre alimentação: grafo LangGraph Research → Analysis → Validation → Communication, com retornos pedidos pela validação. Rota `POST /api/v1/verificacoes` | `verificacao/`, `pesquisa_evidencias/` | O chatbot: a conversa (`conversa/`, só com os identificadores), o roteamento para os agentes, a memória no Redis, o SSE e a conferência das respostas dos outros agentes (RN14) |
+| **Recibaldo** | Envio de foto com pergunta (`POST /api/v1/documentos`), validação do arquivo, fila, OCR no worker, verificações de leitura, categoria do recibo, revisão (`POST /api/v1/documentos/{id}/revisao`) e encaminhamento dos alimentos ao Miau-ricio | `leitura_documentos/`, `worker/` | Boletos (RN36), leitura de PDF (#94) e o evento `ExtracaoRevisada` |
+| **Cifrão** | O gasto do mês por categoria (RN33) já é somado e gravado no PostgreSQL, mas pelo Recibaldo | `leitura_documentos/infraestrutura/repositorio_gastos_postgres.py`, `migracoes/V1__gasto_do_mes.sql` | O contexto `financas`: mover o gasto do mês para ele, histórico e tendência, renda e orçamento, contas a pagar e o diagnóstico |
+
+O caminho da pergunta ao Miau-ricio, entregue na semana 2:
 
 ```mermaid
 flowchart LR
@@ -73,7 +80,7 @@ flowchart LR
 | --- | --- | --- |
 | Tela de perguntas | `frontend/` (React, Vite, TypeScript) | Envia a pergunta e mostra a resposta, as fontes citadas, os ingredientes que faltam e os trechos recuperados com o score |
 | API | `src/economia/api/app.py` (FastAPI) | `POST /api/v1/receitas/perguntas` e `GET /saude`; documentação em `/docs` |
-| Caso de uso | `src/economia/receitas/aplicacao/responder_pergunta.py` | RN04, busca, limiar (RN11), busca por ingrediente, desempate (RN13), LLM e montagem das fontes (RN10) |
+| Caso de uso | `src/economia/receitas/aplicacao/responder_pergunta.py` | RN04, busca, limiar (RN11), busca por ingrediente, desempate (RN31), LLM e montagem das fontes (RN10) |
 | Embeddings | `receitas/infraestrutura/embeddings_e5.py` | `intfloat/multilingual-e5-base`, 768 dimensões, na CPU ou na GPU |
 | Banco vetorial | Qdrant 1.20 (`docker-compose.yml`) | Uma coleção por modelo de embeddings, distância cosseno, payload com a fonte |
 | LLM | Ollama com `qwen2.5:7b` (`compartilhado/infraestrutura/llm_ollama.py`) | Extrai os ingredientes da pergunta e redige a resposta, nos dois casos com saída JSON |
@@ -82,38 +89,40 @@ flowchart LR
 
 O LLM nunca é fonte: as fontes e os ingredientes que faltam são montados pelo código a partir dos trechos citados.
 
+O caminho do recibo, entregue na semana 5, está na [entrega multimodal](../semana-5/entrega-multimodal.md).
+
 ## 3. Onde o LLM entra
 
-O LLM só interpreta texto e imagens e redige respostas. Cálculos, comparações, filtros e a decisão de qual receita serve são funções determinísticas (RN01).
+O LLM só interpreta texto e redige respostas. A leitura das imagens é feita pelo OCR, e o LLM só organiza o texto lido quando as regras não fecham a conta, com o resultado conferido pelo código. Cálculos, somas, comparações, filtros e a decisão de qual receita serve são funções determinísticas (RN01).
 
 - O LLM roda localmente pelo **Ollama**, atrás de um **adaptador** na camada de infraestrutura. Trocar de modelo (ou, no futuro, de Ollama para um provedor) não muda o domínio.
 - Os **prompts** ficam no prompt management do Langfuse, fora do código Python e do repositório, lidos pelo rótulo `production` (decisão de 15/11/2026).
-- Toda chamada ao LLM é registrada no Langfuse Cloud, com o modelo, a versão do prompt, os tokens, o custo e a latência. Como o Langfuse Cloud guarda os dados fora do Brasil, os registros não levam dados pessoais nem sensíveis: nome, e-mail, restrições de saúde e dados das notas são retirados ou mascarados antes do envio (RN30).
-- O LangGraph fica em `conversa/infraestrutura`. Cada agente expõe seus casos de uso como ferramentas para o grafo, e o domínio dos agentes não importa o LangGraph.
+- Toda chamada ao LLM é registrada no Langfuse Cloud, com o modelo, a versão do prompt, os tokens, o custo e a latência. Como o Langfuse Cloud guarda os dados fora do Brasil, os registros não levam dados pessoais nem sensíveis: nome, e-mail, restrições de saúde, dados dos recibos e boletos, renda e gastos são retirados ou mascarados antes do envio (RN30).
+- O grafo da Mia fica em `conversa/infraestrutura`, e o da verificação de alegações em `verificacao/infraestrutura`. Cada agente expõe seus casos de uso como ferramentas para o grafo, e o domínio dos agentes não importa o LangGraph.
 
 ## 4. Como os contextos se falam
 
-- Cada contexto expõe **serviços na camada de aplicação**. Outro contexto chama esses serviços para consultas e comandos (ex.: o Miau-ricio adiciona os ingredientes que faltam à lista, RN29).
-- Reações entre contextos usam **eventos de domínio** do modelo (ex.: `ExtracaoRevisada`, `BuscaDeReceitasConcluida`). Eventos que precisam de tarefa demorada vão para a fila do worker.
+- Cada contexto expõe **serviços na camada de aplicação**. Outro contexto chama esses serviços para consultas e comandos (ex.: o Recibaldo pede ao Miau-ricio receitas com os alimentos de um recibo).
+- Reações entre contextos usam **eventos de domínio** do modelo (ex.: `ExtracaoRevisada`, `BoletoRevisado`, `OrcamentoExcedido`). Eventos que precisam de tarefa demorada vão para a fila do worker.
 - Um contexto **nunca importa o domínio** de outro. O que é comum a vários contextos (`Alimento`, `Dinheiro`, `Quantidade`, os eventos) fica no módulo `compartilhado`.
 
 ## 5. Organização do código
 
 ```
 src/economia/
-  compartilhado/        Alimento, Dinheiro, Quantidade, eventos, adaptador do LLM, configuração (pydantic-settings)
-  planejamento/
-    AGENTS.md           instruções do contexto para pessoas e agentes de IA
+  compartilhado/        Alimento, Dinheiro, Quantidade, eventos, mascaramento, adaptador do LLM,
+                        embeddings, Langfuse, configuração (pydantic-settings)
+  conversa/             Mia: o chatbot (grafo do LangGraph em infraestrutura/)
     dominio/            entidades, objetos de valor, regras (sem dependência externa)
     aplicacao/          casos de uso e serviços expostos aos outros contextos
     infraestrutura/     banco, LLM, APIs externas
-  precos/
-  receitas/
-  leitura_documentos/
-  verificacao/
-  conversa/             orquestrador (grafo do LangGraph em infraestrutura/)
+  verificacao/          Mia: conferência das respostas e verificação de alegações
+  pesquisa_evidencias/  base de evidências usada pela verificação
+  receitas/             Miau-ricio
+  leitura_documentos/   Recibaldo
+  financas/             Cifrão
   api/                  rotas FastAPI
-  worker/               tarefas do RQ e agendamentos
+  worker/               tarefas do RQ
 migracoes/              migrações SQL do Flyway (V1__descricao.sql)
 frontend/               React + Vite com TypeScript
 tests/
@@ -127,7 +136,6 @@ A camada `dominio` não importa nada de `infraestrutura`, de frameworks nem de L
 
 Convenções para a equipe e para os agentes de IA:
 
-- **`AGENTS.md` em cada contexto:** termos, regras de negócio e limites de importação daquele contexto, lidos por quem for mexer nele.
 - **import-linter no CI:** barra o PR quando o `dominio` importa infraestrutura, framework ou LLM, ou quando um contexto importa o domínio de outro.
 - **Configuração** lida das variáveis de ambiente num único lugar, com pydantic-settings.
 - **Prompts** no prompt management do Langfuse, um prompt por nome (`<agente>/<nome>`), com o histórico de versões e o rótulo `production` no que está em uso. Cada geração fica ligada à versão que a produziu. Revisto em 15/11/2026: antes, os prompts ficavam em `prompts/<agente>/`.
@@ -142,7 +150,7 @@ Decisões de 29/11/2026: a produção roda num computador da equipe, e não mais
 | Ambiente | Onde roda | Para quê |
 | --- | --- | --- |
 | Local | Máquina de cada pessoa, com `docker compose` | Desenvolvimento e testes |
-| Produção | Servidor da equipe (um computador local), com `docker compose` | Uso real e demo, pelo celular ou pelo computador |
+| Produção | Servidor da equipe (um computador local), com k3s | Uso real e demo, pelo celular ou pelo computador |
 
 Não há ambiente de homologação nem um ambiente de desenvolvimento no servidor, por causa do espaço em disco. O que entra na `main` vai para a produção.
 
@@ -159,11 +167,13 @@ Não há ambiente de homologação nem um ambiente de desenvolvimento no servido
 flowchart LR
     Pessoa((Pessoa<br/>celular ou computador)) -->|HTTPS| CF[Cloudflare<br/>DNS do domínio + HTTPS]
     CF <-->|túnel de saída,<br/>sem porta aberta| Tunel
+    Dev((Equipe<br/>SSH + Cloudflare Access)) -->|ssh.dominio| CF
 
     subgraph Servidor["Servidor da equipe (computador local)"]
-        subgraph Compose["docker compose (produção)"]
-            Tunel[cloudflared]
-            Front[Frontend<br/>build do Vite]
+        Tunel[cloudflared<br/>systemd]
+        SSHD[sshd<br/>só 127.0.0.1]
+        subgraph K3s["k3s, namespace economia"]
+            Front[Frontend<br/>nginx + build do Vite]
             API[API<br/>FastAPI]
             Worker[Worker<br/>RQ]
             Redis[(Redis)]
@@ -173,14 +183,15 @@ flowchart LR
         Ollama[Ollama<br/>GPU RX 9060 XT]
     end
 
-    Tunel -->|/| Front
-    Tunel -->|/api| API
+    Tunel -->|economia.dominio<br/>NodePort 30080| Front
+    Tunel -->|ssh.dominio| SSHD
+    Front -->|/api| API
     API --> Redis --> Worker
     API --> PG
     API --> Qdrant
     Worker --> PG
     Worker --> Qdrant
-    API -->|host.docker.internal| Ollama
+    API -->|Service ollama<br/>10.42.0.1| Ollama
     Worker --> Ollama
     API -.->|registros mascarados, RN30| Langfuse[(Langfuse Cloud)]
     Worker -.-> Langfuse
@@ -188,9 +199,10 @@ flowchart LR
 
 ### Rede e HTTPS
 
-- O DNS do domínio da equipe está na **Cloudflare**. O **Cloudflare Tunnel** (`cloudflared`, num contêiner do compose) abre uma conexão de saída do servidor até a Cloudflare, que entrega o HTTPS e repassa as requisições pelo túnel. Não é preciso Caddy, IP fixo nem porta aberta no roteador.
-- O `cloudflared` manda `/api` para a API e o resto para o frontend. PostgreSQL, Qdrant e Redis só são acessíveis pela rede interna do Docker.
-- A credencial do túnel fica só no `.env` do servidor, fora do repositório.
+- O DNS do domínio da equipe está na **Cloudflare**. O **Cloudflare Tunnel** (`cloudflared`, serviço do systemd na máquina) abre uma conexão de saída do servidor até a Cloudflare, que entrega o HTTPS e repassa as requisições pelo túnel. Não é preciso Caddy, IP fixo nem porta aberta no roteador.
+- `economia.pedrolucasdourado.stream` vai para o frontend (NodePort 30080, aberto só no `127.0.0.1`), e o nginx do frontend repassa `/api` e `/saude` para a API. PostgreSQL, Qdrant e Redis só são acessíveis dentro do cluster.
+- `ssh.pedrolucasdourado.stream` vai para o `sshd` da máquina, atrás do Cloudflare Access. O passo a passo está em [servidor-producao.md](../processo/servidor-producao.md).
+- O token do túnel fica só na unidade do systemd do `cloudflared`, fora do repositório.
 - A Cloudflare encerra a requisição que fica mais de 100 segundos sem resposta (erro 524). As rotas que chamam o LLM precisam responder antes disso, ou começar a mandar o texto pelo SSE. A conferência de tempo da spec 82 (I7) passa a valer para esse limite, e não mais para o proxy da VM.
 - O servidor precisa ficar ligado, sem suspender e na rede durante o uso e a demo. Ele é um ponto único de falha (ver [Backup](#backup)).
 
@@ -202,12 +214,12 @@ As pessoas abrem os PRs para a `develop`. A `main` só recebe PR vindo da `devel
 flowchart LR
     Branch["tipo/N-descricao"] -->|PR| Develop[develop]
     Develop -->|"PR (só da develop)"| Main[main]
-    Main -->|merge| Deploy["Deploy no servidor<br/>(mecanismo a definir)"]
-    Deploy --> Build[Build da imagem<br/>no próprio servidor]
-    Build --> Mig[Migrações do Flyway]
-    Mig --> Up[docker compose up]
-    Up --> Saude[Confere /saude e<br/>uma pergunta de teste]
-    Saude -->|falhou| Volta[Volta para o<br/>commit anterior]
+    Main -->|merge| Deploy["Runner deploy no servidor<br/>(trava: só a main)"]
+    Deploy --> Build[Build das imagens<br/>no próprio servidor]
+    Build --> Mig[Job de migrações<br/>do Flyway]
+    Mig --> Up[kubectl apply<br/>e rollout]
+    Up --> Saude[Confere /saude]
+    Saude -->|falhou| Volta[kubectl rollout undo]
 
     CI["CI em todo PR: convenções, lint, contratos de importação,<br/>testes com cobertura, frontend, imagem e Trivy"] -.-> Develop
     CI -.-> Main
@@ -215,12 +227,13 @@ flowchart LR
 
 - O CI (workflows `Convenções` e `CI`) roda nos runners do GitHub em todo PR, para a `develop` e para a `main`.
 - O deploy só começa com um merge na `main`. Como o repositório é **público**, nada que roda no servidor pode ser disparado por um PR: um PR de fork executaria código de terceiros na máquina.
-- API e worker usam a mesma imagem, com comandos diferentes. O frontend é gerado no build.
-- As migrações usam o **Flyway**: arquivos SQL numerados em `migracoes/` (`V1__descricao.sql`), aplicados pelo contêiner oficial do Flyway antes de a API subir, tanto no deploy quanto no `docker compose` local.
+- API e worker usam a mesma imagem, com comandos diferentes. O frontend tem imagem própria (nginx com o build do Vite).
+- O deploy roda no runner self-hosted `deploy`, com o workflow `Deploy da produção` (`scripts/servidor/deploy.sh`). Uma trava no servidor recusa qualquer job que não seja esse workflow na `main` ([servidor-producao.md](../processo/servidor-producao.md)).
+- As migrações usam o **Flyway**: arquivos SQL numerados em `migracoes/` (`V1__descricao.sql`), aplicados pelo Flyway antes de a API subir: no deploy, por um Job do k3s com a imagem do commit; no ambiente local, pelo contêiner do `docker compose`.
 
 ### Segredos
 
-- Chave secreta do HMAC (RN15), senha do banco, segredo do JWT, chaves do Langfuse e a credencial do túnel ficam no `.env` do servidor, com permissão só para o usuário do serviço. As chaves que o CI usa (Langfuse) ficam nos **GitHub Secrets**.
+- Chave secreta do HMAC (RN15), senha do banco, segredo do JWT e chaves do Langfuse ficam em `/etc/economia/producao.env` no servidor (só o root lê), copiados para o Secret `economia-segredos` do cluster. O token do túnel fica na unidade do `cloudflared`. As chaves que o CI usa (Langfuse) ficam nos **GitHub Secrets**.
 - O `.env` nunca entra no repositório. Localmente, cada pessoa usa o `.env.example` com valores fictícios.
 
 ### Proteções da API
@@ -235,7 +248,7 @@ flowchart LR
 ### Monitoramento
 
 - **Logs** em JSON, com um identificador por requisição, lidos pelo Docker. Os logs seguem a RN30: sem dados pessoais nem sensíveis.
-- **Rotas de saúde** (`/saude`) na API e no worker, usadas pelo `docker compose` e pelo deploy.
+- **Rotas de saúde** (`/saude`) na API, usadas pelas sondas do k3s e pelo deploy.
 - **Uptime Kuma** roda **fora do servidor** (serviço externo ou outra máquina), consulta as rotas de saúde pelo domínio e avisa a equipe quando algo cai, inclusive o próprio servidor ou o túnel.
 - As chamadas ao LLM são acompanhadas no Langfuse Cloud (seção 3).
 
@@ -246,10 +259,9 @@ flowchart LR
 
 ## 7. A definir
 
-- **Modelo do LLM para a produção**, escolhido pela comparação da #69, e se o servidor que roda o Ollama aguenta a latência esperada (o alerta de p95 está em 60 s). Inclui um modelo de visão no Ollama para a leitura de notas e encartes (semana 5).
+- **Modelo do LLM para a produção**, escolhido pela comparação da #69, e se o servidor que roda o Ollama aguenta a latência esperada (o alerta de p95 está em 60 s). A leitura das fotos ficou com o OCR (docTR e RapidOCR), sem modelo de visão: no benchmark da semana 5 ele inventou texto numa foto ilegível.
 - **Teto de gasto com o LLM:** com o Ollama, decidir se o teto de US$ 1 por dia passa a valer só para o juiz Gemini ou sai.
 - Para os embeddings, a versão 1 do RAG usa o `intfloat/multilingual-e5-base` (ver [decisoes.md](../decisoes.md)).
-- **Mecanismo do deploy** no merge da `main`: um runner self-hosted do GitHub Actions no servidor, só em `push` na `main` (nunca em `pull_request`, porque o repositório é público), ou um script no servidor que busca a `main` sozinho.
 - **Como servir o frontend:** um contêiner com o build estático do Vite, ou a própria API servindo os arquivos.
 - **Espaço em disco do servidor:** liberar espaço (o mínimo seria uns 40 GB livres) e definir quantas imagens antigas guardar.
 - **Destino do backup** sem a VM do Azure.

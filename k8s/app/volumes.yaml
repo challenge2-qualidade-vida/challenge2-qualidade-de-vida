@@ -1,0 +1,24 @@
+# Volumes compartilhados entre a API e o worker. O local-path do k3s é uma pasta da máquina:
+# com um nó só, vários pods montam o mesmo volume, mesmo sendo ReadWriteOnce.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-modelos
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+# fotos recebidas pela API e lidas pelo worker
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: documentos-temporarios
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi

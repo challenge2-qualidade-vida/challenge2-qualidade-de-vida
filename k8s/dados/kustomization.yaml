@@ -1,0 +1,13 @@
+# Serviços de dados da produção (#130). O namespace "economia" é criado pela preparação do
+# servidor (scripts/servidor/preparar.sh), porque o usuário do deploy só tem acesso a ele.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: economia
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: economia
+resources:
+  - ollama.yaml
+  - postgres.yaml
+  - redis.yaml
+  - qdrant.yaml
