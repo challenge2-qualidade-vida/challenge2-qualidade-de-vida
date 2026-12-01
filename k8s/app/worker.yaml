@@ -1,0 +1,52 @@
+# lê as fotos (OCR), pede a receita ao Miau-ricio e soma o gasto do mês
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: economia-api
+          imagePullPolicy: Never
+          command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos"]
+          envFrom:
+            - configMapRef:
+                name: economia-configuracao
+            - secretRef:
+                name: economia-segredos
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: economia-segredos
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql+psycopg://economia:$(POSTGRES_PASSWORD)@postgres:5432/economia
+          volumeMounts:
+            - name: cache-modelos
+              mountPath: /var/cache/huggingface
+            - name: documentos-temporarios
+              mountPath: /tmp/economia/documentos
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              memory: 6Gi
+      volumes:
+        - name: cache-modelos
+          persistentVolumeClaim:
+            claimName: cache-modelos
+        - name: documentos-temporarios
+          persistentVolumeClaim:
+            claimName: documentos-temporarios

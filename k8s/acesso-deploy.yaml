@@ -1,0 +1,40 @@
+# Acesso do runner de deploy ao cluster: só o namespace economia. Aplicado pela preparação do
+# servidor, com a conta de administração do k3s (scripts/servidor/preparar.sh runner).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy
+  namespace: economia
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deploy
+  namespace: economia
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy
+  namespace: economia
+subjects:
+  - kind: ServiceAccount
+    name: deploy
+    namespace: economia
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deploy
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deploy-token
+  namespace: economia
+  annotations:
+    kubernetes.io/service-account.name: deploy
+type: kubernetes.io/service-account-token

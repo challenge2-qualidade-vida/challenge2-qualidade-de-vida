@@ -1,0 +1,17 @@
+# Configuração que não é segredo, a mesma do docker-compose.yml. Os segredos (POSTGRES_PASSWORD,
+# chaves do Langfuse) vêm do Secret economia-segredos, criado no servidor a partir de
+# /etc/economia/producao.env (docs/processo/servidor-producao.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: economia-configuracao
+data:
+  QDRANT_URL: http://qdrant:6333
+  OLLAMA_URL: http://ollama:11434
+  REDIS_URL: redis://redis:6379/0
+  MODELO_EMBEDDINGS: e5
+  DISPOSITIVO_EMBEDDINGS: cpu
+  HF_HOME: /var/cache/huggingface
+  DOCTR_CACHE_DIR: /var/cache/huggingface/doctr
+  DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
+  LANGFUSE_AMBIENTE: producao

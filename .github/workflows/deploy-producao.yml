@@ -1,0 +1,35 @@
+name: Deploy da produção
+
+# A cada push na main, atualiza a produção no k3s do servidor da equipe (#130).
+# Roda no runner "deploy" (só esse rótulo); no servidor, uma trava recusa qualquer job que não
+# seja este workflow na main (scripts/servidor/trava-runner-deploy.sh).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "site/**"
+      - "specs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'challenge2-qualidade-vida/challenge2-qualidade-de-vida' && github.ref == 'refs/heads/main'
+    runs-on: [deploy]
+    timeout-minutes: 60
+    environment:
+      name: producao
+      url: https://economia.pedrolucasdourado.stream
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Deploy no k3s
+        run: scripts/servidor/deploy.sh
