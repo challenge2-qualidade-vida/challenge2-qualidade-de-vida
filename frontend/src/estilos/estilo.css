@@ -1030,3 +1030,9 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .aviso-mia { margin: 8px 0 0; font-size: 0.85rem; color: var(--marca-escura); }
 .documento-na-conversa { margin-top: 8px; white-space: normal; }
 .documento-na-conversa .cartao { margin-bottom: 8px; box-shadow: none; }
+
+/* ---------- Receitas mais próximas (spec 24, item 4) ---------- */
+.sugestoes-de-receita { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.sugestoes-de-receita li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--raio-pequeno); background: var(--fundo); white-space: normal; overflow-wrap: anywhere; }
+.sugestoes-de-receita span { font-size: 0.85rem; }
+.sugestoes-de-receita small { font-size: 0.72rem; }

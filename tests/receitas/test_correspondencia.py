@@ -69,3 +69,12 @@ def test_sem_ingredientes_disponiveis_falta_tudo():
 def test_palavra_parecida_nao_conta():
     # "ovo" não está em "ovomaltine"
     assert ingredientes_que_faltam(["ovomaltine"], ["ovo"]) == ["ovomaltine"]
+
+
+def test_ingredientes_usados_pela_receita():
+    from economia.receitas.dominio.correspondencia import ingredientes_usados
+
+    receita = ("2 ovos caipiras", "1 xícara de arroz cozido", "sal")
+    assert ingredientes_usados(receita, ["arroz", "bife", "ovo"]) == ["arroz", "ovo"]
+    assert ingredientes_usados(receita, ["bife"]) == []
+    assert ingredientes_usados(receita, [""]) == []

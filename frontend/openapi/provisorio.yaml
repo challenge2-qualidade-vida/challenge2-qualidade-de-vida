@@ -428,9 +428,20 @@ components:
         fonte: { type: [integer, "null"] }
         resumo: { type: string }
 
+    SugestaoDeReceita:
+      type: object
+      required: [titulo, usa, faltam, fonte, url, licenca]
+      properties:
+        titulo: { type: string }
+        usa: { type: array, items: { type: string }, description: Ingredientes da pessoa que a receita usa }
+        faltam: { type: array, items: { type: string }, description: Ingredientes da receita que a pessoa não citou }
+        fonte: { type: string, description: Citação completa, montada pelo código (RN10) }
+        url: { type: [string, "null"] }
+        licenca: { type: [string, "null"] }
+
     RespostaDaPergunta:
       type: object
-      required: [texto, encontrou, fontes, ingredientes_disponiveis, faltando, trechos_recuperados, limiar, segundos]
+      required: [texto, encontrou, fontes, ingredientes_disponiveis, faltando, trechos_recuperados, limiar, segundos, sugestoes]
       properties:
         texto: { type: string }
         encontrou: { type: boolean, description: "false quando a base não tem a informação (RN11)" }
@@ -440,6 +451,10 @@ components:
         trechos_recuperados: { type: array, items: { $ref: "#/components/schemas/TrechoDaBusca" } }
         limiar: { type: [number, "null"] }
         segundos: { type: number }
+        sugestoes:
+          type: array
+          items: { $ref: "#/components/schemas/SugestaoDeReceita" }
+          description: "Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso)"
 
     ConversaAberta:
       type: object

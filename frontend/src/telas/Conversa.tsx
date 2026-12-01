@@ -31,9 +31,12 @@ interface Mensagem {
 /** Texto da resposta com as citações [n] ligadas às fontes da mesma mensagem. */
 export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta; id: number }) {
   const numeros = new Set(resposta.fontes.map((f) => f.numero));
+  const sugestoes = resposta.sugestoes ?? [];
+  // com sugestões, o texto traz a frase do "não encontrei" e a mesma lista; a lista vem dos dados
+  const textos = sugestoes.length ? paragrafos(resposta.texto).slice(0, 1) : paragrafos(resposta.texto);
   return (
     <>
-      {paragrafos(resposta.texto).map((paragrafo, i) => (
+      {textos.map((paragrafo, i) => (
         <p key={i} className="paragrafo-resposta">
           {separarCitacoes(paragrafo, numeros).map((parte, j) =>
             parte.tipo === "texto"
@@ -42,6 +45,20 @@ export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta;
           )}
         </p>
       ))}
+      {sugestoes.length > 0 && (
+        <ul className="sugestoes-de-receita">
+          {sugestoes.map((s) => (
+            <li key={s.titulo}>
+              <b>{s.titulo}</b>
+              <span>{`usa ${s.usa.join(", ")}`}{s.faltam.length > 0 && `; faltam ${s.faltam.join(", ")}`}</span>
+              <small className="suave">
+                {s.url ? s.fonte.replace(` ${s.url}`, "") : s.fonte}
+                {s.url && <> <a href={s.url} target="_blank" rel="noreferrer">abrir ↗</a></>}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
       {resposta.faltando.length > 0 && (
         <div className="faltando">
           <b>Ingredientes que faltam</b>

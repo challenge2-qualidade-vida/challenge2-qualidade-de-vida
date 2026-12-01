@@ -16,10 +16,14 @@ from economia.receitas.aplicacao.portas import (
     ModeloDeLinguagem,
     RepositorioDeTrechos,
 )
-from economia.receitas.dominio.correspondencia import ingredientes_que_faltam
+from economia.receitas.dominio.correspondencia import (
+    ingredientes_que_faltam,
+    ingredientes_usados,
+)
 from economia.receitas.dominio.modelos import (
     Fonte,
     RespostaComFontes,
+    SugestaoDeReceita,
     TipoDeTrecho,
     TrechoRecuperado,
 )
@@ -34,6 +38,32 @@ NAO_ENCONTREI = (
     "Prefiro não responder a inventar uma resposta."
 )
 MARCA_DE_NAO_ENCONTRADO = "NAO_ENCONTRADO"
+MAXIMO_DE_SUGESTOES = 3
+
+
+def _lista(itens: Sequence[str]) -> str:
+    """ "arroz", "arroz e ovo", "arroz, bife e ovo"."""
+    if len(itens) <= 1:
+        return "".join(itens)
+    return ", ".join(itens[:-1]) + " e " + itens[-1]
+
+
+def texto_das_sugestoes(
+    disponiveis: Sequence[str], sugestoes: Sequence[SugestaoDeReceita]
+) -> str:
+    """Texto do "não encontrei" com as receitas mais próximas, montado pelo código (RN01)."""
+    pedido = _lista(list(disponiveis))
+    linhas = [
+        f"- {s.receita.trecho.titulo}: usa {_lista(list(s.usa))}"
+        + (f"; faltam {', '.join(s.faltam)}" if s.faltam else "")
+        for s in sugestoes
+    ]
+    juntos = " juntos" if len(disponiveis) > 1 else ""
+    return (
+        f"Não encontrei na base de conhecimento uma receita com {pedido}{juntos}. "
+        "Estas são as mais próximas:\n\n" + "\n".join(linhas)
+    )
+
 
 _CITACAO = re.compile(r"\[(\d+)\]")
 _CITACAO_AGRUPADA = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)+)\]")
@@ -342,9 +372,19 @@ class ResponderPergunta:
 
         texto, citados = self.redigir(pergunta, recuperados)
         if not citados:
-            # sem citação não há como dizer de onde veio a resposta (RN10): vale a RN11
+            # sem citação não há como dizer de onde veio a resposta (RN10): vale a RN11,
+            # com as receitas mais próximas quando a pessoa disse quais ingredientes tem
+            sugestoes = self.sugerir(recuperados, disponiveis, faltando)
             return RespostaComFontes(
-                texto=NAO_ENCONTREI, encontrou=False, recuperados=tuple(recuperados)
+                texto=(
+                    texto_das_sugestoes(disponiveis.ingredientes_pt, sugestoes)
+                    if sugestoes
+                    else NAO_ENCONTREI
+                ),
+                encontrou=False,
+                recuperados=tuple(recuperados),
+                ingredientes_disponiveis=tuple(disponiveis.ingredientes_pt),
+                sugestoes=sugestoes,
             )
 
         usados = tuple(recuperados[n - 1] for n in sorted(citados))
@@ -363,6 +403,38 @@ class ResponderPergunta:
             ),
             recuperados=tuple(recuperados),
         )
+
+    def sugerir(
+        self,
+        recuperados: Sequence[TrechoRecuperado],
+        disponiveis: IngredientesDaPergunta,
+        faltando: dict[str, tuple[str, ...]],
+    ) -> tuple[SugestaoDeReceita, ...]:
+        """Até 3 receitas recuperadas que usam algum ingrediente da pessoa.
+
+        Primeiro as que usam mais ingredientes dela; no empate, as que pedem menos
+        ingredientes a mais e, depois, a de maior score. Funções determinísticas (RN01).
+        """
+        if not disponiveis.ingredientes_pt:
+            return ()
+        candidatas = []
+        titulos: set[str] = set()
+        for r in recuperados:
+            if r.trecho.tipo is not TipoDeTrecho.RECEITA or r.trecho.titulo in titulos:
+                continue
+            usa = ingredientes_usados(
+                r.trecho.ingredientes,
+                disponiveis.no_idioma(r.trecho.idioma),
+                r.trecho.idioma,
+            )
+            if not usa:
+                continue
+            titulos.add(r.trecho.titulo)
+            candidatas.append(
+                SugestaoDeReceita(r, tuple(usa), tuple(faltando.get(r.trecho.id, ())))
+            )
+        candidatas.sort(key=lambda s: (-len(s.usa), len(s.faltam), -s.receita.score))
+        return tuple(candidatas[:MAXIMO_DE_SUGESTOES])
 
     def redigir(
         self, pergunta: str, recuperados: Sequence[TrechoRecuperado]

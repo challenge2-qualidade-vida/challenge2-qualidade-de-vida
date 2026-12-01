@@ -76,6 +76,17 @@ class IngredientesQueFaltam(BaseModel):
     ingredientes: list[str]
 
 
+class SugestaoDeReceita(BaseModel):
+    titulo: str
+    usa: list[str] = Field(description="Ingredientes da pessoa que a receita usa")
+    faltam: list[str] = Field(
+        description="Ingredientes da receita que a pessoa não citou"
+    )
+    fonte: str = Field(description="Citação completa, montada pelo código (RN10)")
+    url: str | None
+    licenca: str | None
+
+
 class RespostaDaPergunta(BaseModel):
     texto: str
     encontrou: bool
@@ -87,6 +98,11 @@ class RespostaDaPergunta(BaseModel):
     )
     limiar: float | None = Field(description="Score mínimo para um trecho ser usado")
     segundos: float
+    sugestoes: list[SugestaoDeReceita] = Field(
+        default_factory=list,
+        description="Receitas mais próximas quando nenhuma usa todos os ingredientes "
+        "(só com encontrou falso)",
+    )
 
 
 TAMANHO_DO_RESUMO = 280
@@ -134,6 +150,17 @@ def para_a_api(
                 ingredientes=list(itens),
             )
             for id, itens in resposta.faltando
+        ],
+        sugestoes=[
+            SugestaoDeReceita(
+                titulo=s.receita.trecho.titulo,
+                usa=list(s.usa),
+                faltam=list(s.faltam),
+                fonte=formatar_fonte(s.receita),
+                url=s.receita.trecho.fonte.url,
+                licenca=s.receita.trecho.fonte.licenca,
+            )
+            for s in resposta.sugestoes
         ],
         trechos_recuperados=[
             TrechoDaBusca(

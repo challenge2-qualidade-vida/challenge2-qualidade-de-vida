@@ -46,9 +46,18 @@ def test_trechos_recuperados():
     pass
 
 
+@scenario(
+    FEATURE, "Sem receita com todos os ingredientes, a resposta sugere as mais próximas"
+)
+def test_sugere_receitas_proximas():
+    pass
+
+
 @pytest.fixture
 def cliente(contexto):
     def caso_de_uso():
+        if "caso" in contexto:
+            return contexto["caso"]
         if contexto.get("fora_do_ar"):
             return _CasoQueFalha()
         return ResponderPergunta(
@@ -164,3 +173,83 @@ def trecho_recuperado(contexto, titulo, numero):
 @then("a resposta informa o limiar usado")
 def limiar_informado(contexto):
     assert contexto["http"].json()["limiar"] == contexto["limiar"]
+
+
+class _LLMQueNaoAcha:
+    """Não acha receita com todos os ingredientes; só interpreta a pergunta."""
+
+    def gerar(self, sistema, mensagem):
+        return "NAO_ENCONTRADO"
+
+    def gerar_json(self, sistema, mensagem, esquema):
+        return {"ingredientes_pt": ["arroz", "bife", "ovo"], "ingredientes_en": []}
+
+
+class _BuscaFixa:
+    def __init__(self, recuperados):
+        self.recuperados = recuperados
+
+    def buscar(self, vetor, limite, tipo=None):
+        return self.recuperados[:limite]
+
+
+@given(
+    parsers.parse(
+        'que a base contém as receitas "{a}" com "{ingrediente_a}" '
+        'e "{b}" com "{ingrediente_b}"'
+    )
+)
+def base_com_receitas(contexto, a, ingrediente_a, b, ingrediente_b):
+    from economia.receitas.dominio.modelos import TipoDeTrecho, Trecho, TrechoRecuperado
+
+    def receita(titulo, ingrediente, score):
+        return TrechoRecuperado(
+            Trecho(
+                id=titulo,
+                tipo=TipoDeTrecho.RECEITA,
+                documento_id=titulo,
+                titulo=titulo,
+                texto=titulo,
+                conteudo=titulo,
+                fonte=Fonte(
+                    titulo="Receitas de teste", instituicao="Exemplo", ano=2020
+                ),
+                ingredientes=(f"1 {ingrediente}",),
+            ),
+            score,
+        )
+
+    contexto["recuperados"] = [
+        receita(a, ingrediente_a, 0.9),
+        receita(b, ingrediente_b, 0.8),
+    ]
+
+
+@given("que o LLM não acha na base uma receita com todos os ingredientes")
+def llm_nao_acha(contexto):
+    contexto["caso"] = ResponderPergunta(
+        contexto["gerador"],
+        _BuscaFixa(contexto["recuperados"]),
+        _LLMQueNaoAcha(),
+        prompt_do_sistema="sistema",
+        limiar=0.5,
+        prompt_de_extracao="extrair",
+    )
+
+
+@then("a resposta diz que não encontrou uma receita com todos os ingredientes")
+def nao_encontrou_completa(contexto):
+    corpo = contexto["http"].json()
+    assert corpo["encontrou"] is False
+    assert corpo["fontes"] == []
+    assert corpo["texto"].startswith(
+        "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos."
+    )
+
+
+@then(parsers.parse('a resposta sugere "{a}" e "{b}", com a fonte de cada uma'))
+def sugere(contexto, a, b):
+    sugestoes = contexto["http"].json()["sugestoes"]
+    assert [s["titulo"] for s in sugestoes] == [a, b]
+    assert all("Receitas de teste" in s["fonte"] for s in sugestoes)
+    assert sugestoes[0]["usa"] == ["ovo"]

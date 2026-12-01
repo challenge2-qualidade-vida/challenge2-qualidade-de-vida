@@ -616,6 +616,17 @@ export interface components {
             fonte: number | null;
             resumo: string;
         };
+        SugestaoDeReceita: {
+            titulo: string;
+            /** @description Ingredientes da pessoa que a receita usa */
+            usa: string[];
+            /** @description Ingredientes da receita que a pessoa não citou */
+            faltam: string[];
+            /** @description Citação completa */
+            fonte: string;
+            url: string | null;
+            licenca: string | null;
+        };
         RespostaDaPergunta: {
             texto: string;
             /** @description false quando a base não tem a informação (RN11) */
@@ -626,6 +637,8 @@ export interface components {
             trechos_recuperados: components["schemas"]["TrechoDaBusca"][];
             limiar: number | null;
             segundos: number;
+            /** @description Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso) */
+            sugestoes: components["schemas"]["SugestaoDeReceita"][];
         };
         ConversaAberta: {
             id: string;

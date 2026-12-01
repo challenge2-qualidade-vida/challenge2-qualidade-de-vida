@@ -599,3 +599,85 @@ def test_citacao_agrupada_e_renumerada_junto_com_as_fontes(trecho):
     resposta = criar_com(llm, recuperados, resposta_estruturada=True).responder("?")
     assert resposta.texto == "Evite açúcar [1][2]."
     assert [r.trecho.id for r in resposta.trechos] == ["a", "c"]
+
+
+# ------------------------------------------- sugestões quando não encontra (spec 24, item 4)
+
+
+def test_sem_receita_completa_sugere_as_mais_proximas(trecho):
+    from economia.receitas.aplicacao.responder_pergunta import texto_das_sugestoes
+
+    recuperados = [
+        recuperado(trecho, "bolo", 0.90, ingredientes=("2 xícaras de arroz", "leite")),
+        recuperado(trecho, "omelete", 0.88, ingredientes=("3 ovos", "sal")),
+        recuperado(trecho, "arroz-de-forno", 0.87, ingredientes=("arroz", "2 ovos")),
+        recuperado(trecho, "salada", 0.86, ingredientes=("alface",)),
+        recuperado(
+            trecho, "guia", 0.95, tipo=TipoDeTrecho.CONHECIMENTO, ingredientes=()
+        ),
+    ]
+    caso, _ = criar_com_desempate(
+        recuperados,
+        {"ingredientes_pt": ["arroz", "bife", "ovo"], "ingredientes_en": []},
+        resposta="NAO_ENCONTRADO",
+    )
+    resposta = caso.responder("receita com arroz, bife e ovo")
+    assert resposta.encontrou is False
+    assert resposta.fontes == () and resposta.trechos == ()
+    assert [s.receita.trecho.id for s in resposta.sugestoes] == [
+        "arroz-de-forno",
+        "omelete",
+        "bolo",
+    ]
+    assert resposta.sugestoes[0].usa == ("arroz", "ovo")
+    assert resposta.sugestoes[2].faltam == ("leite",)
+    assert resposta.texto == texto_das_sugestoes(
+        ["arroz", "bife", "ovo"], resposta.sugestoes
+    )
+    assert resposta.texto.startswith(
+        "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos."
+    )
+    assert "- Título bolo: usa arroz; faltam leite" in resposta.texto
+
+
+def test_sem_ingrediente_em_comum_continua_nao_encontrei(trecho):
+    recuperados = [recuperado(trecho, "salada", 0.9, ingredientes=("alface",))]
+    caso, _ = criar_com_desempate(
+        recuperados, {"ingredientes_pt": ["bife"]}, resposta="NAO_ENCONTRADO"
+    )
+    resposta = caso.responder("receita com bife")
+    assert resposta.texto == NAO_ENCONTREI
+    assert resposta.sugestoes == ()
+
+
+def test_pergunta_sem_ingredientes_nao_sugere(trecho):
+    recuperados = [recuperado(trecho, "bolo", 0.9, ingredientes=("arroz",))]
+    caso, _ = criar_com_desempate(recuperados, {}, resposta="NAO_ENCONTRADO")
+    assert caso.responder("o que é bom?").sugestoes == ()
+
+
+def test_texto_das_sugestoes_com_um_ingrediente(trecho):
+    from economia.receitas.aplicacao.responder_pergunta import texto_das_sugestoes
+    from economia.receitas.dominio.modelos import SugestaoDeReceita
+
+    s = SugestaoDeReceita(recuperado(trecho, "omelete", 0.9), ("ovo",))
+    assert texto_das_sugestoes(["ovo"], [s]).startswith(
+        "Não encontrei na base de conhecimento uma receita com ovo. Estas"
+    )
+
+
+def test_sugestoes_so_valem_quando_nao_encontrou(trecho):
+    from economia.receitas.dominio.modelos import (
+        Fonte,
+        RespostaComFontes,
+        SugestaoDeReceita,
+    )
+
+    s = SugestaoDeReceita(recuperado(trecho, "omelete", 0.9), ("ovo",))
+    with pytest.raises(ValueError, match="Sugestões"):
+        RespostaComFontes(
+            texto="x",
+            encontrou=True,
+            fontes=(Fonte(titulo="f", instituicao="i"),),
+            sugestoes=(s,),
+        )

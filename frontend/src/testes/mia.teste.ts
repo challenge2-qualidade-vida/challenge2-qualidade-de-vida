@@ -18,7 +18,7 @@ const stream = (pedacos: string[]) =>
   new Response(new ReadableStream<Uint8Array>({ start(c) { pedacos.forEach((p) => c.enqueue(new TextEncoder().encode(p))); c.close(); } }));
 
 const receitas = {
-  texto: "Faça um bolo de banana [1].", encontrou: true, ingredientes_disponiveis: [], faltando: [], trechos_recuperados: [], limiar: 0.8, segundos: 4.2,
+  texto: "Faça um bolo de banana [1].", encontrou: true, ingredientes_disponiveis: [], faltando: [], trechos_recuperados: [], limiar: 0.8, segundos: 4.2, sugestoes: [],
   fontes: [{ numero: 1, titulo: "Aproveitamento", descricao: "Aproveitamento de alimentos (EconoMIA)", url: null, licenca: null, tipo: "conhecimento" as const }],
 };
 const blocos = (parcial: Partial<BlocosDaMia>): BlocosDaMia => ({ agente: "miauricio", intencao: "receitas_e_alimentacao", aviso: null, receitas: null, veredito: null, documento: null, ...parcial });
@@ -99,6 +99,22 @@ describe("Pergunta sobre alimentação vai ao Miau-ricio", () => {
     const lugar = mostrar(resposta);
     expect(lugar.querySelector(".citacao")?.getAttribute("href")).toBe("#fonte-1-1");
     expect(lugar.querySelector(".fontes-resposta")?.textContent).toMatch(/Aproveitamento de alimentos/);
+  });
+});
+
+describe("Sem receita com todos os ingredientes, sugere as mais próximas", () => {
+  it("mostra a frase do não encontrei e cada sugestão com a fonte, sem repetir a lista do texto", () => {
+    const comSugestoes = {
+      ...receitas, encontrou: false, fontes: [],
+      texto: "Não encontrei na base de conhecimento uma receita com arroz, bife e ovo juntos. Estas são as mais próximas:\n\n- Ovo molett: usa ovo",
+      sugestoes: [{ titulo: "Ovo molett", usa: ["ovo"], faltam: ["farinha de pão"], fonte: "Ovo molett. afrodite.json (dataset no GitHub). Licença: Não declarada. https://exemplo.org", url: "https://exemplo.org", licenca: null }],
+    };
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
+    expect(lugar.querySelectorAll(".paragrafo-resposta")).toHaveLength(1);
+    expect(lugar.querySelector(".paragrafo-resposta")?.textContent).toMatch(/arroz, bife e ovo juntos/);
+    const item = lugar.querySelector(".sugestoes-de-receita li");
+    expect(item?.textContent).toMatch(/Ovo molett.*usa ovo; faltam farinha de pão/);
+    expect(item?.querySelector("a")?.getAttribute("href")).toBe("https://exemplo.org");
   });
 });
 

@@ -77,3 +77,21 @@ def ingredientes_que_faltam(
         if not any(_contem(palavras, p) for p in procurados):
             faltam.append(ingrediente)
     return faltam
+
+
+def ingredientes_usados(
+    ingredientes: Iterable[str],
+    disponiveis: Iterable[str],
+    idioma: str = "pt",
+) -> list[str]:
+    """Ingredientes disponíveis que aparecem em algum ingrediente da receita, na ordem dada.
+
+    Mesma regra de `ingredientes_que_faltam`: "ovo" está em "2 ovos caipiras".
+    """
+    receita = [normalizar(i, idioma) for i in ingredientes]
+    usados = []
+    for disponivel in disponiveis:
+        procurado = normalizar(disponivel, idioma)
+        if procurado and any(_contem(palavras, procurado) for palavras in receita):
+            usados.append(disponivel)
+    return usados

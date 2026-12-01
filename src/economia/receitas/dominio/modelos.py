@@ -116,6 +116,19 @@ class TrechoRecuperado:
 
 
 @dataclass(frozen=True)
+class SugestaoDeReceita:
+    """Receita próxima do pedido, sugerida quando nenhuma usa todos os ingredientes.
+
+    `usa` são os ingredientes da pessoa que a receita usa; `faltam`, os dela que a pessoa
+    não disse ter. Os dois são contados pelo código (RN01).
+    """
+
+    receita: TrechoRecuperado
+    usa: tuple[str, ...]
+    faltam: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class RespostaComFontes:
     """Resposta do Miau-ricio com os trechos usados e as fontes montadas pelo código (RN10).
 
@@ -124,6 +137,9 @@ class RespostaComFontes:
 
     `ingredientes_disponiveis` são os que a pessoa disse ter. `faltando` liga o id de cada
     receita usada aos ingredientes dela que não estão disponíveis, contados pelo código (RN01).
+
+    `sugestoes` só aparece quando não encontrou: as receitas recuperadas mais próximas do
+    pedido, cada uma com a própria fonte.
 
     `recuperados` é a evidência da busca: os trechos enviados ao LLM, com o score de cada um,
     ou, quando nenhum passou do limiar, os mais próximos que a busca achou. Não são fontes:
@@ -137,6 +153,7 @@ class RespostaComFontes:
     ingredientes_disponiveis: tuple[str, ...] = ()
     faltando: tuple[tuple[str, tuple[str, ...]], ...] = ()
     recuperados: tuple[TrechoRecuperado, ...] = ()
+    sugestoes: tuple[SugestaoDeReceita, ...] = ()
 
     def faltando_na_receita(self, trecho_id: str) -> tuple[str, ...]:
         return dict(self.faltando).get(trecho_id, ())
@@ -149,4 +166,8 @@ class RespostaComFontes:
         if not self.encontrou and (self.trechos or self.fontes):
             raise ValueError(
                 "Resposta sem informação na base não pode ter trechos nem fontes."
+            )
+        if self.encontrou and self.sugestoes:
+            raise ValueError(
+                "Sugestões de receitas próximas só valem quando não encontrou (RN11)."
             )
