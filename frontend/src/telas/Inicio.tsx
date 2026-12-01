@@ -8,12 +8,14 @@ import { useNavegacao } from "../estado/navegacao";
 
 const TITULO = "Entenda seus gastos e aproveite o que comprou";
 
+// Dicas para economizar na comida (#144). As do Guia vêm do capítulo 5, "Custo" (p. 109 a 112).
 const DICAS: [string, string][] = [
-  ["Arroz com feijão é uma combinação completa: as proteínas dos dois se complementam.", "Guia Alimentar para a População Brasileira"],
-  ["Prefira legumes, verduras e frutas da estação e cultivados localmente.", "Guia Alimentar para a População Brasileira"],
+  ["Para economizar em legumes, verduras e frutas, prefira os da safra: eles sempre têm o menor preço.", "Guia Alimentar para a População Brasileira, cap. 5"],
+  ["Compre em sacolões, varejões e feiras, onde há menos intermediários, ou direto do produtor: o preço tende a ser menor.", "Guia Alimentar para a População Brasileira, cap. 5"],
+  ["Comida de verdade sai mais barata: no Brasil, comer alimentos in natura custa menos do que comer ultraprocessados.", "Guia Alimentar para a População Brasileira, cap. 5"],
+  ["Uma horta pequena, até em vasos, dá temperos e verduras frescos a baixo custo.", "Guia Alimentar para a População Brasileira, cap. 5"],
   ["Ovos são acessíveis e podem substituir a carne em várias refeições.", "Guia Alimentar para a População Brasileira"],
   ["Banana muito madura vira vitamina, mingau ou bolo. Não precisa ir para o lixo!", "Aproveitamento de alimentos (EconoMIA)"],
-  ["Prefira alimentos in natura ou minimamente processados aos ultraprocessados.", "Guia Alimentar: a regra de ouro"],
 ];
 
 // A turma no formato dos atalhos: cada cartão é o gato, o que ele faz e o caminho para a tela dele,
@@ -86,7 +88,7 @@ export function Inicio({ visivel }: { visivel: boolean }) {
       <div className="cartao dica">
         <span className="dica-emoji" aria-hidden="true">💡</span>
         <div>
-          <b>Dica do dia</b>
+          <b>Dica do dia para economizar</b>
           <p id="dica-texto">{dica}</p>
           <small id="dica-fonte" className="suave">{"Fonte: " + fonte}</small>
         </div>
