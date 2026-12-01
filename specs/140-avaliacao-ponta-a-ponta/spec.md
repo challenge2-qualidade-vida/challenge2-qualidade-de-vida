@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Issue | #140 |
-| Status | Em revisão |
+| Status | Aprovada |
 | Contexto delimitado | Receitas e nutrição / Verificação / Pesquisa de evidências |
 | Agente | Miau-ricio e Mia |
 

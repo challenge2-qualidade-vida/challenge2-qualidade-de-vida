@@ -51,6 +51,8 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | B4 | Workflow `Avaliação` nos PRs para a `main` e a `develop` que mexem em código, dados ou dependências: roda no runner e publica a tabela no resumo. O check **Avaliação com aprovação** sempre termina (dispensa, aprova ou reprova) | M | B2, B3 | – | ✅ PR #116 (29/11/2026) |
 | B5 | A mesma aprovação para a verificação (`verificacao.cli avaliar`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
 | B6 | Cada execução do CI vira um run no Langfuse (ambiente `avaliacao`, sufixo `ci-pr<N>-<commit>`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
+| B7 | Avaliação de ponta a ponta pela API (spec 140): `avaliar-respostas --api-url` e `avaliar --api-url` com as mesmas métricas da CLI, `scripts/avaliar-ponta-a-ponta.sh` (API de teste numa porta própria, ambiente `ponta_a_ponta`) e o workflow manual `Ponta a ponta` no runner, com o relatório lado a lado por LLM | M | B3 | Modelo baixado no Ollama do servidor | 🟡 branch `feat/140-avaliacao-ponta-a-ponta`: piloto local com 3 perguntas e 3 alegações (01/12/2026); falta rodar no servidor com o `gemma3:12b` e o `qwen2.5:7b` |
+| B8 | Juiz na avaliação de ponta a ponta: regras de 100% no ambiente `ponta_a_ponta` para fidelidade e relevância (receitas) e para o juiz novo `veredito` (verificação, prompt `juiz/veredito`), e `coletar-notas-do-juiz` grava as notas no resultado | P | B7 | LLM Connection do Gemini respondendo | 🟡 branch `feat/140-avaliacao-ponta-a-ponta`: prompt `juiz/veredito` v1 no Langfuse e contratos passando; o evaluator e as regras não foram salvos, porque o Langfuse não conseguiu validar o Gemini (412) (01/12/2026) |
 
 ### C. Dados e índice versionados (#27)
 
@@ -63,6 +65,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | C5 | DVC para os PDFs da base de conhecimento e para os dados brutos (`data/raw/`), no mesmo remoto do DagsHub do C6. O `fontes.json`, as licenças e `data/avaliacao/` ficam no Git ([guia](../processo/dados-dvc.md)) | M | C1 | DVC + DagsHub (decisão de 01/12/2026) | 🔄 branch `build/138-dvc-dados`: 41 arquivos com `dvc add` e `dvc push` (01/12/2026) |
 | C6 | Conjunto do benchmark de OCR (#93) versionado com DVC e remoto no DagsHub: fotos anonimizadas e conferidas por uma pessoa, anotações e manifesto com o SHA-256 de cada arquivo. As fotos originais não vão para nenhum remoto (RN30) | M | – | DVC + DagsHub (decisão de 29/11/2026) | 🔄 branch `feat/93-ocr-imagens`: 31 fotos no DagsHub com `dvc push` (29/11/2026) |
 | C7 | Ligar cada execução do benchmark de OCR à versão do conjunto (`versao_do_conjunto` no `metricas.json`, SHA-256 do manifesto) | P | C6 | – | 🔄 branch `feat/93-ocr-imagens` (29/11/2026) |
+| C8 | Conferência dos dados (`conferir-dados`): `fontes.json` contra os PDFs e as licenças, perguntas e casos de avaliação (ids, gabaritos, referências), contagem das coleções do Qdrant contra os manifestos de indexação; roda no B7 | P | – | – | 🔄 branch `feat/140-avaliacao-ponta-a-ponta`: sem problemas nos dados atuais (01/12/2026) |
 
 ### D. Pipeline orquestrado
 
