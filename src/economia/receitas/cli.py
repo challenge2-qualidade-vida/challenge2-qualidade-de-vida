@@ -782,6 +782,44 @@ def comando_comparar_execucoes(args: argparse.Namespace) -> None:
         print(f"  {categoria:<24} " + " | ".join(partes))
 
 
+def contar_pontos(url: str, colecao: str) -> int | None:
+    """Pontos da coleção do Qdrant, ou `None` se ela não existe."""
+    from qdrant_client import QdrantClient
+
+    cliente = QdrantClient(url=url, timeout=60)
+    if not cliente.collection_exists(colecao):
+        return None
+    return cliente.count(colecao, exact=True).count
+
+
+def comando_conferir_dados(args: argparse.Namespace) -> None:
+    """Conferência dos dados das receitas (spec 140): o conjunto de perguntas e o índice."""
+    import json
+
+    from economia.compartilhado.conferencia import conferir_contagem, formatar, gravar
+    from economia.receitas.aplicacao.conferencia_dos_dados import conferir_perguntas
+
+    configuracao = obter_configuracao()
+    dados = json.loads(args.perguntas.read_text(encoding="utf-8"))
+    conferencia = conferir_perguntas(dados.get("perguntas", []))
+    colecao = configuracao.colecao
+    manifesto = PASTA_DE_AVALIACAO / f"indexacao_{colecao}.json"
+    if manifesto.is_file():
+        esperado = json.loads(manifesto.read_text(encoding="utf-8"))["trechos"]
+        pontos = contar_pontos(configuracao.qdrant_url, colecao)
+        conferencia = conferencia.juntar(conferir_contagem(colecao, pontos, esperado))
+    else:
+        conferencia.avisos.append(
+            f"Sem o manifesto {manifesto}: a contagem da coleção {colecao} não foi conferida."
+        )
+    print(
+        formatar(conferencia, f"Dados das receitas ({args.perguntas.name}, {colecao})")
+    )
+    gravar(conferencia, args.saida)
+    if not conferencia.ok:
+        raise SystemExit(1)
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="economia.receitas.cli", description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
@@ -911,6 +949,18 @@ def criar_parser() -> argparse.ArgumentParser:
     execucoes_parser.add_argument("antes", type=Path)
     execucoes_parser.add_argument("depois", type=Path)
     execucoes_parser.set_defaults(funcao=comando_comparar_execucoes)
+
+    conferir_parser = comandos.add_parser(
+        "conferir-dados",
+        help="confere o conjunto de perguntas e a contagem do índice (spec 140)",
+    )
+    conferir_parser.add_argument(
+        "--perguntas", type=Path, default=PASTA_DE_AVALIACAO / "perguntas_rag_v3.json"
+    )
+    conferir_parser.add_argument(
+        "--saida", type=Path, help="grava a conferência em JSON"
+    )
+    conferir_parser.set_defaults(funcao=comando_conferir_dados)
 
     comandos.add_parser(
         "criar-avaliadores",

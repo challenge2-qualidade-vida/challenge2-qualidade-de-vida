@@ -291,6 +291,60 @@ def comando_avaliar(args: argparse.Namespace) -> None:
     gravar_resultado(dados, resumo, args.saida)
 
 
+PASTA_DA_BASE = Path("data/base-conhecimento")
+PASTA_DAS_LICENCAS = "evidencias-licencas"
+
+
+def ler_base(pasta: Path) -> tuple[list[dict], dict[str, str], set[str]]:
+    """Fontes do manifesto, textos das licenças e PDFs locais (caminhos relativos à base)."""
+    fontes = json.loads((pasta / "fontes.json").read_text(encoding="utf-8"))["fontes"]
+    licencas = {
+        p.name: p.read_text(encoding="utf-8", errors="ignore")
+        for p in (pasta / PASTA_DAS_LICENCAS).glob("*.md")
+    }
+    pdfs = {
+        p.relative_to(pasta).as_posix()
+        for p in pasta.rglob("*.pdf")
+        if p.relative_to(pasta).parts[0] != PASTA_DAS_LICENCAS
+    }
+    return fontes, licencas, pdfs
+
+
+def comando_conferir_dados(args: argparse.Namespace) -> None:
+    """Conferência dos dados da verificação (spec 140): casos, base de evidências e índice."""
+    from economia.compartilhado.conferencia import Problema, formatar, gravar
+    from economia.pesquisa_evidencias.aplicacao.conferencia_da_base import (
+        conferir_indice,
+        conferir_manifesto,
+    )
+    from economia.verificacao.aplicacao.conferencia_dos_dados import conferir_casos
+
+    configuracao = obter_configuracao()
+    casos = json.loads(args.casos.read_text(encoding="utf-8")).get("casos", [])
+    conferencia = conferir_casos(casos)
+    fontes, licencas, pdfs = ler_base(args.base)
+    conferencia = conferencia.juntar(conferir_manifesto(fontes, licencas, pdfs))
+    colecao = configuracao.colecao_pesquisa_evidencias
+    from qdrant_client import QdrantClient
+
+    from economia.pesquisa_evidencias.infraestrutura.repositorio_qdrant import (
+        RepositorioQdrant,
+    )
+
+    cliente = QdrantClient(url=configuracao.qdrant_url, timeout=60)
+    if cliente.collection_exists(colecao):
+        indexados = RepositorioQdrant(cliente, colecao).resumo_por_arquivo()
+        conferencia = conferencia.juntar(conferir_indice(fontes, indexados))
+    else:
+        conferencia.problemas.append(
+            Problema("colecao_ausente", colecao, "a coleção não existe")
+        )
+    print(formatar(conferencia, f"Dados da verificação ({args.casos.name}, {colecao})"))
+    gravar(conferencia, args.saida)
+    if not conferencia.ok:
+        raise SystemExit(1)
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="economia.verificacao.cli")
     comandos = parser.add_subparsers(required=True)
@@ -336,6 +390,17 @@ def criar_parser() -> argparse.ArgumentParser:
         help="UUID v4 da sessão no Langfuse (padrão: um novo por execução; só com --api-url)",
     )
     avaliar.set_defaults(funcao=comando_avaliar)
+
+    conferir = comandos.add_parser(
+        "conferir-dados",
+        help="Confere os casos, a base de evidências e o índice (spec 140)",
+    )
+    conferir.add_argument(
+        "--casos", type=Path, default=Path("data/avaliacao/verificacao/casos_v1.json")
+    )
+    conferir.add_argument("--base", type=Path, default=PASTA_DA_BASE)
+    conferir.add_argument("--saida", type=Path, help="Grava a conferência em JSON")
+    conferir.set_defaults(funcao=comando_conferir_dados)
     return parser
 
 
