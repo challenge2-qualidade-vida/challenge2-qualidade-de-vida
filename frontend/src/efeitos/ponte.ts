@@ -4,20 +4,9 @@
 
 export type NomeDaAba = "inicio" | "mia" | "chat" | "config" | "verificar" | "documento" | "entrar" | "cadastro";
 
-export interface CestaDaCena {
-  /** Ids dos alimentos, um por unidade (no máximo duas unidades de cada). */
-  itens: string[];
-  coube: boolean;
-}
-
-export const ponte: { aba: NomeDaAba; cesta: CestaDaCena | null } = { aba: "inicio", cesta: null };
+export const ponte: { aba: NomeDaAba } = { aba: "inicio" };
 
 export function avisarAba(aba: NomeDaAba) {
   ponte.aba = aba;
   document.dispatchEvent(new CustomEvent("economia:aba", { detail: { aba } }));
-}
-
-export function avisarCesta(cesta: CestaDaCena, animar: boolean) {
-  ponte.cesta = cesta;
-  document.dispatchEvent(new CustomEvent("economia:cesta", { detail: { ...cesta, animar } }));
 }

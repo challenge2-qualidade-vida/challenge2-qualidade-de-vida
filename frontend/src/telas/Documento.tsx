@@ -12,7 +12,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
-  ACEITA, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
+  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
   avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -246,7 +246,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
     evento?.preventDefault();
     const aviso = problemaDoEnvio(texto, doc);
     if (aviso || !doc) {
-      setEstado({ tipo: "erro", texto: aviso ?? "Escolha uma imagem ou um PDF." });
+      setEstado({ tipo: "erro", texto: aviso ?? "Escolha a foto da nota." });
       return;
     }
     const envio = ++envioAtual.current;
@@ -298,13 +298,13 @@ export function Documento({ visivel }: { visivel: boolean }) {
       <CabecalhoDaTela gato="recibaldo" titulo="Enviar recibo" nota="Envie a foto do recibo e o Recibaldo lê os itens e os valores." />
       <div className="cartao">
         <ComoFunciona chave="documento" passos={PASSOS_DO_DOCUMENTO} />
-        <p className="nota">Aceita imagem (JPEG ou PNG) ou PDF, até 10 MB. A nota não fica guardada no aparelho.</p>
+        <p className="nota">{PDF_DISPONIVEL ? "Aceita imagem (JPEG ou PNG) ou PDF" : "Aceita foto (JPEG ou PNG); a leitura de PDF vem depois"}, até 10 MB. A nota não fica guardada no aparelho.</p>
         <form id="form-documento" className="formulario" onSubmit={(e) => enviar(e)}>
           <label className="foto-cupom">
             <input ref={campoDoArquivo} type="file" name="arquivo" accept={ACEITA} onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
             <GatoVivo nome="recibaldo" src="img/recibaldo.webp" className="foto-gato" />
-            <b>Escolher imagem ou PDF</b>
-            <small id="nome-documento">{arquivo ? `${tipo === "pdf" ? "📄" : "🖼️"} ${arquivo.name} · ${tamanhoDoArquivo(arquivo.size)}` : "foto da nota ou PDF da NFC-e"}</small>
+            <b>{PDF_DISPONIVEL ? "Escolher imagem ou PDF" : "Escolher a foto"}</b>
+            <small id="nome-documento">{arquivo ? `${tipo === "pdf" ? "📄" : "🖼️"} ${arquivo.name} · ${tamanhoDoArquivo(arquivo.size)}` : PDF_DISPONIVEL ? "foto da nota ou PDF da NFC-e" : "foto da nota fiscal (NFC-e)"}</small>
           </label>
           <label className="campo">
             <span className="rotulo">O que você quer saber sobre a nota?</span>
