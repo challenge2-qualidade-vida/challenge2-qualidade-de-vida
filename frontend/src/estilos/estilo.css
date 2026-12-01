@@ -988,6 +988,8 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 }
 .faisca-anel { position: fixed; z-index: 60; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.75); transform: translate(-50%, -50%); }
 #ancora-cesta-hero { position: absolute; right: 0; bottom: 6%; width: 48%; height: 66%; }
+/* Onde o recibo em 3D aparece na abertura do Início (#144). */
+#ancora-recibo-hero { position: absolute; inset: 0 8%; }
 
 .acao-gato, .mascote :is(img, canvas), .cabecalho-tela > :is(img, canvas) { will-change: transform; }
 .mascote { perspective: 500px; }

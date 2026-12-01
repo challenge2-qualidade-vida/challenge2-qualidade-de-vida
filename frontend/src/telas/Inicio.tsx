@@ -59,8 +59,8 @@ export function Inicio({ visivel }: { visivel: boolean }) {
           <button type="button" className="botao botao-hero" data-ir="mia" onClick={() => irPara("mia")}>Conversar com a Mia</button>
         </div>
         <div className="hero-palco">
-          <GatoVivo nome="mia" src="img/gatos3d/mia.webp" alt="Mia, a gata da EconoMIA" className="hero-gato" />
-          <div id="ancora-cesta-hero" aria-hidden="true"></div>
+          {/* O recibo em 3D (cena3d.ts) fica no lugar da Mia e da cesta (#144). */}
+          <div id="ancora-recibo-hero" aria-hidden="true"></div>
         </div>
       </div>
 
