@@ -23,7 +23,9 @@ def conferir_perguntas(perguntas: Sequence[Mapping]) -> Conferencia:
             conferencia.problemas.append(Problema("id_repetido", id_, "id repetido"))
         vistos.add(id_)
         if not str(pergunta.get("pergunta") or "").strip():
-            conferencia.problemas.append(Problema("pergunta_vazia", item, "texto vazio"))
+            conferencia.problemas.append(
+                Problema("pergunta_vazia", item, "texto vazio")
+            )
         esperados = pergunta.get("esperados") or []
         comportamento = pergunta.get("comportamento") or (
             RESPONDER if esperados else "nao_encontrar"
@@ -35,11 +37,15 @@ def conferir_perguntas(perguntas: Sequence[Mapping]) -> Conferencia:
         if comportamento == RESPONDER:
             if not esperados:
                 conferencia.problemas.append(
-                    Problema("sem_gabarito", item, "deve responder, mas não tem esperados")
+                    Problema(
+                        "sem_gabarito", item, "deve responder, mas não tem esperados"
+                    )
                 )
             elif any(not str(e.get("documento_id") or "").strip() for e in esperados):
                 conferencia.problemas.append(
-                    Problema("gabarito_sem_documento", item, "esperado sem documento_id")
+                    Problema(
+                        "gabarito_sem_documento", item, "esperado sem documento_id"
+                    )
                 )
             referencia = pergunta.get("resposta_referencia")
             if referencia is not None and not str(referencia).strip():

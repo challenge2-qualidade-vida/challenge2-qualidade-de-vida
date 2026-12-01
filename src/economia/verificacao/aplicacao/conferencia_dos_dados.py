@@ -20,7 +20,9 @@ def conferir_casos(casos: Sequence[Mapping]) -> Conferencia:
             conferencia.problemas.append(Problema("id_repetido", id_, "id repetido"))
         vistos.add(id_)
         if not str(caso.get("alegacao") or "").strip():
-            conferencia.problemas.append(Problema("alegacao_vazia", item, "texto vazio"))
+            conferencia.problemas.append(
+                Problema("alegacao_vazia", item, "texto vazio")
+            )
         esperada = caso.get("classificacao_esperada")
         if esperada not in CLASSIFICACOES:
             conferencia.problemas.append(
