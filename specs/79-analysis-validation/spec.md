@@ -49,7 +49,7 @@ Regras desta funcionalidade:
 5. Quando há motivos para os dois destinos, o trabalho volta para o **Research**: sem evidência suficiente, refazer a análise não resolve.
 6. A conferência de contradição só roda quando as conferências determinísticas passam. Se a saída do LLM da contradição for inválida, a análise é reprovada e volta para o Analysis.
 7. O limiar mínimo de confiança é configurável (`LIMIAR_CONFIANCA_VERIFICACAO`). O valor inicial é o mesmo limiar do e5 no RAG (0,845), a calibrar com a avaliação.
-8. Na avaliação, um retorno ao Research busca de novo com o dobro do limite (máximo 20), e um retorno ao Analysis repete a análise com os motivos. O limite é de 2 retornos por caso.
+8. Um retorno ao Research busca de novo com o dobro do limite (máximo 10), e um retorno ao Analysis repete a análise com os motivos. O limite é de 2 retornos por caso. O teto era 20 e passou a 10 em 01/12/2026 ([decisões](../../docs/decisoes.md)): com 20 trechos, o LLM local deixava de analisar a alegação e passava a descrever os documentos.
 
 ## Entradas e saídas
 
