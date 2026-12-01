@@ -130,3 +130,22 @@ def test_avaliar_respostas_aceita_modo_e_llm():
         ["avaliar-respostas", "--saida", "x.json", "--sufixo-run", "linux-20261118"]
     )
     assert com_sufixo.sufixo_run == "linux-20261118"
+
+
+def test_avaliar_respostas_aceita_a_url_da_api_e_a_sessao(tmp_path):
+    from economia.receitas.cli import criar_parser
+
+    args = criar_parser().parse_args(
+        [
+            "avaliar-respostas",
+            "--saida",
+            str(tmp_path / "r.json"),
+            "--api-url",
+            "http://127.0.0.1:8010",
+            "--sessao",
+            "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        ]
+    )
+
+    assert args.api_url == "http://127.0.0.1:8010"
+    assert args.sessao == "7c9e6679-7425-40de-944b-e07fc1f90ae7"
