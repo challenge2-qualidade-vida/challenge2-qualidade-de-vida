@@ -1003,7 +1003,9 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
   .hero-palco { min-height: 400px; }
 }
 @media (min-width: 1024px) {
-  #aba-inicio > .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr; align-items: center; min-height: calc(100svh - 130px); column-gap: 8px; }
+  /* A abertura tem a altura do conteúdo (não a da tela inteira), sem faixas vazias em cima e embaixo (#144). */
+  #aba-inicio > .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr; align-items: center; min-height: 0; column-gap: 8px; margin: 8px 0 18px; }
+  #aba-inicio > .mascote-cartao { margin-top: 28px; }
   /* Com a lateral, a coluna do título fica estreita: o título acompanha a largura e a altura da
      tela, para o texto e o botão caberem na primeira tela (#144). */
   .hero h1 { font-size: clamp(3rem, min(5.4vw, 9.5svh), 5.4rem); }
