@@ -140,5 +140,6 @@ Cenários em [cenarios.feature](cenarios.feature).
 - **O juiz custa chamadas ao Gemini:** 67 perguntas e 15 alegações por execução, com duas notas nas receitas.
 - **O juiz também erra.** A nota é um indício de qualidade, não um gabarito.
 - **Concorrência com a produção:** a API de teste e a produção dividem a GPU, então as latências do teste incluem essa disputa e a produção pode ficar mais lenta durante o teste. O ideal é rodar fora do horário de uso.
+- **A API usa a temperatura da produção (0,2, sem semente),** e não a da avaliação pela CLI (0 e semente 42). No piloto de 01/12/2026, com 3 perguntas, o comportamento, a fonte esperada e o Hit@5 foram iguais pela API e pela CLI, mas o texto de 2 respostas mudou. Duas execuções seguidas pela API podem variar um pouco no texto e no ROUGE.
 - **15 casos de verificação são pouco** para separar dois modelos com segurança: uma diferença de 1 caso vale 7 pontos.
 - **Os gabaritos foram revisados pela equipe,** mas continuam sendo uma escolha humana.
