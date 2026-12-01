@@ -16,13 +16,13 @@ const DICAS: [string, string][] = [
   ["Prefira alimentos in natura ou minimamente processados aos ultraprocessados.", "Guia Alimentar: a regra de ouro"],
 ];
 
-// Na mesma ordem do banner da turma (Mia, Recibaldo, Cifrão e Miau-ricio): cada cartão fica
-// embaixo do seu gato e já leva à tela dele, sem repetir a foto nem os atalhos (#144).
+// A turma no formato dos atalhos: cada cartão é o gato, o que ele faz e o caminho para a tela dele,
+// sem repetir os gatos em banner, atalhos e cartões (#144).
 const PERSONAGENS = [
-  { gato: "mia", nome: "Mia", papel: "Conversa e verificação", texto: "A cara do EconoMIA: conversa com você, chama os outros gatos, confere cada resposta e verifica alegações sobre alimentação.", acao: "Conversar", aba: "mia" },
-  { gato: "recibaldo", nome: "Recibaldo", papel: "Recibos", texto: "Lê a foto dos seus recibos, separa os itens e os valores e pede para você conferir o que ficou duvidoso. Boletos em breve.", acao: "Enviar um recibo", aba: "documento" },
-  { gato: "cifrao", nome: "Cifrão", papel: "Diagnóstico financeiro", texto: "Mostra o gasto do mês por categoria, o histórico e a tendência, e compara com a sua renda e o seu orçamento.", acao: "Chega em breve", aba: null },
-  { gato: "miauricio", nome: "Miau-ricio", papel: "Receitas e alimentação", texto: "Sugere receitas com o que você comprou e responde dúvidas sobre alimentação, sempre com as fontes.", acao: "Pedir receita", aba: "chat" },
+  { gato: "recibaldo", nome: "Recibaldo", papel: "Recibos", cor: "acao-azul", texto: "Lê a foto dos seus recibos, separa os itens e os valores e pede para você conferir o que ficou duvidoso. Boletos em breve.", acao: "Enviar um recibo", aba: "documento" },
+  { gato: "miauricio", nome: "Miau-ricio", papel: "Receitas e alimentação", cor: "acao-laranja", texto: "Sugere receitas com o que você comprou e responde dúvidas sobre alimentação, sempre com as fontes.", acao: "Pedir uma receita", aba: "chat" },
+  { gato: "mia", nome: "Mia", papel: "Conversa e verificação", cor: "acao-roxo", texto: "A cara do EconoMIA: conversa com você, chama os outros gatos, confere cada resposta e verifica alegações sobre alimentação.", acao: "Conversar com a Mia", aba: "mia" },
+  { gato: "cifrao", nome: "Cifrão", papel: "Diagnóstico financeiro", cor: "acao-verde", texto: "Vai mostrar o gasto do mês por categoria, o histórico e a tendência, e comparar com a sua renda e o seu orçamento. Chega em breve.", acao: "Ver meus gastos", aba: null },
 ] as const;
 
 /** Com movimento, cada palavra fica numa caixa para entrar animada; sem movimento, o texto fica inteiro. */
@@ -46,7 +46,7 @@ export function Inicio({ visivel }: { visivel: boolean }) {
   const [dica, fonte] = DICAS[new Date().getDate() % DICAS.length];
 
   useEffect(() => (palco.current ? animarAbertura(palco.current) : undefined), []);
-  useEffect(() => turma.current ? animarTurma([...turma.current.querySelectorAll<HTMLElement>(".personagem")]) : undefined, []);
+  useEffect(() => turma.current ? animarTurma([...turma.current.querySelectorAll<HTMLElement>(".turma-gato")]) : undefined, []);
 
   return (
     <section id="aba-inicio" className="painel" hidden={!visivel}>
@@ -67,20 +67,18 @@ export function Inicio({ visivel }: { visivel: boolean }) {
         <div className="balao" id="balao">Oi! Eu sou a Mia. Me mande um recibo ou uma dúvida sobre alimentação, e eu chamo o gato certo.</div>
       </div>
 
-      <section className="cartao turma" aria-labelledby="titulo-turma">
-        <div className="turma-banner"><img src="img/turma.webp" alt="Mia, Recibaldo, Cifrão e Miau-ricio juntos" /></div>
-        <h2 id="titulo-turma">Conheça a turma e escolha por onde começar</h2>
+      <section className="turma" aria-labelledby="titulo-turma">
+        <h2 id="titulo-turma" className="secao">Conheça a turma e escolha por onde começar</h2>
         <p className="nota">Quatro agentes de IA, cada um com uma missão.</p>
-        <div className="personagens" ref={turma}>
+        <div className="acoes turma-acoes" ref={turma}>
           {PERSONAGENS.map((p) => (
-            <article className="personagem" key={p.gato}>
-              <h3>{p.nome}</h3>
-              <span className="papel">{p.papel}</span>
-              <p>{p.texto}</p>
-              {p.aba
-                ? <button type="button" className="botao-secundario personagem-acao" data-ir={p.aba} onClick={() => irPara(p.aba)}>{p.acao}</button>
-                : <button type="button" className="botao-secundario personagem-acao" disabled>{p.acao}</button>}
-            </article>
+            <button type="button" key={p.gato} className={`acao turma-gato ${p.cor}`} data-ir={p.aba ?? undefined} disabled={!p.aba}
+              onClick={() => { if (p.aba) irPara(p.aba); }}>
+              <GatoVivo nome={p.gato} src={`img/${p.gato}.webp`} className="acao-gato" />
+              <b>{p.acao}</b>
+              <small className="acao-quem">{p.nome} · {p.papel}</small>
+              <span className="acao-texto">{p.texto}</span>
+            </button>
           ))}
         </div>
       </section>
