@@ -14,6 +14,12 @@ URL_SAUDE=${URL_SAUDE:-http://127.0.0.1:30080/saude}
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$RAIZ"
 
+# O kubectl do k3s ignora ~/.kube/config quando KUBECONFIG não está definida e tenta ler
+# /etc/rancher/k3s/k3s.yaml (só root). Em execução como github-deploy, aponta para a cópia dele.
+if [ -z "${KUBECONFIG:-}" ] && [ -n "${HOME:-}" ] && [ -f "$HOME/.kube/config" ]; then
+  export KUBECONFIG="$HOME/.kube/config"
+fi
+
 # com sudo (primeiro deploy à mão), o git recusa um repositório de outro usuário sem o safe.directory
 COMMIT=${GITHUB_SHA:-$(git -c safe.directory="$RAIZ" rev-parse HEAD)}
 TAG=${COMMIT:0:12}
@@ -21,10 +27,14 @@ k() { kubectl -n "$NS" "$@"; }
 etapa() { echo; echo "::group::$*" 2>/dev/null || true; echo "== $*"; }
 fim_etapa() { echo "::endgroup::"; }
 
-kubectl get secret economia-segredos -n "$NS" >/dev/null || {
+if ! k get secrets >/dev/null; then
+  echo "Não foi possível acessar o namespace $NS no k3s (confira KUBECONFIG=${KUBECONFIG:-<vazia>})."
+  exit 1
+fi
+if ! k get secret economia-segredos >/dev/null 2>&1; then
   echo "Falta o Secret economia-segredos no namespace $NS (veja docs/processo/servidor-producao.md)."
   exit 1
-}
+fi
 
 etapa "Imagens do commit $TAG"
 docker build --pull -t "economia-api:$TAG" .

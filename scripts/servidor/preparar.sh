@@ -263,6 +263,9 @@ SUDO
   fi
   grep -q '^ACTIONS_RUNNER_HOOK_JOB_STARTED=' "$pasta/.env" 2>/dev/null \
     || echo "ACTIONS_RUNNER_HOOK_JOB_STARTED=$ETC/trava-runner-deploy.sh" >> "$pasta/.env"
+  # o kubectl do k3s ignora ~/.kube/config se KUBECONFIG estiver vazia
+  grep -q '^KUBECONFIG=' "$pasta/.env" 2>/dev/null \
+    || echo "KUBECONFIG=$casa/.kube/config" >> "$pasta/.env"
   chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$pasta/.env"
   # o svc.sh cria o arquivo .service quando instala o serviço
   (
