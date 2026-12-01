@@ -567,6 +567,8 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
 /* ---------- Ajuda no contexto (telas Verificar e Documento) ---------- */
 .como-funciona { margin-bottom: 16px; }
 .como-funciona .dica:first-child { margin-top: 0; }
+/* O texto dos passos tinha 12px, pequeno para ler no celular (#144). */
+.como-funciona .dica small { font-size: 0.85rem; line-height: 1.4; }
 .exemplos { margin: 14px 0 0; }
 #form-verificar legend { margin-bottom: 10px; }
 
@@ -979,11 +981,21 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 @media (min-width: 720px) {
   .hero h1 { font-size: clamp(4rem, 8.6vw, 6.4rem); }
 }
+/* Tablet em pé: a abertura não ocupa a tela inteira, para a Mia ficar perto do botão (#144). */
+@media (min-width: 720px) and (max-width: 1023px) {
+  .hero { min-height: auto; }
+  .hero-palco { min-height: 400px; }
+}
 @media (min-width: 1024px) {
   #aba-inicio > .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr; align-items: center; min-height: calc(100svh - 130px); column-gap: 8px; }
+  /* Com a lateral, a coluna do título fica estreita: o título acompanha a largura e a altura da
+     tela, para o texto e o botão caberem na primeira tela (#144). */
+  .hero h1 { font-size: clamp(3rem, min(5.4vw, 9.5svh), 5.4rem); }
   .hero-palco { height: 100%; min-height: 460px; }
   .hero-gato { max-height: 300px; height: 48%; left: -6%; bottom: 4%; }
-  #ancora-cesta-hero { right: -6%; bottom: 8%; width: 54%; height: 50%; }
+  #ancora-cesta-hero { right: 0; bottom: 8%; width: 54%; height: 50%; }
+  /* Recibo e Verificar não esticam até 1.100px: o formulário fica numa largura de leitura (#144). */
+  #aba-documento, #aba-verificar { max-width: 820px; margin-inline: auto; width: 100%; }
   /* Na lateral, o cupom é um item como os outros: o verde indicaria tela aberta. */
   .aba-central { background: transparent; color: var(--suave); }
   .aba-central:hover { background: var(--marca-clara); }
