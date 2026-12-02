@@ -573,6 +573,81 @@ async function iniciar() {
   let esperaProxima = 0.6, cheiaHa = 0, wobble = 0, wobbleV = 0, proximoBrilho = 0.4, avisouCheia = false;
   const vagaLivre = () => VAGAS.findIndex((_, i) => !naCesta.some((c) => c.vaga === i) && !voando.some((c) => c.vaga === i));
 
+  // ---------- O caminho de volta: o alimento sai da cesta e vira dinheiro (#144) ----------
+  let modo = "enchendo", esperaSaida = 0;
+  const saindo = [];
+  const mundo = new THREE.Vector3();
+
+  function limparSaidas() {
+    saindo.splice(0).forEach((s) => {
+      cena.remove(s.obj);
+      if (s.moeda) cena.remove(s.moeda);
+      else { s.obj.material.map.dispose(); s.obj.material.dispose(); }
+    });
+  }
+
+  function iniciarSaida() {
+    const c = naCesta.filter((x) => x.impacto === 0 && !(x.sai > 0)).pop();
+    if (!c) return;
+    naCesta.splice(naCesta.indexOf(c), 1);
+    c.obj.getWorldPosition(mundo);
+    cestaHero.remove(c.obj);
+    cena.add(c.obj);
+    c.obj.position.copy(mundo);
+    const escala = cestaHero.scale.x;
+    const lado = Math.random() < 0.5 ? -1 : 1;
+    const de = mundo.clone();
+    const para = de.clone().add(new THREE.Vector3(lado * (0.5 + Math.random() * 0.6) * escala * 2, (1 + Math.random() * 0.5) * escala * 2, 0.2));
+    saindo.push({ obj: c.obj, moeda: null, de, para, t: 0, fase: "sobe", tamanho: TAMANHO_COMIDA * escala, giro: 4 + Math.random() * 4 });
+    wobbleV += 1.8 * (Math.random() < 0.5 ? -1 : 1);
+  }
+
+  function atualizarSaidas(dt) {
+    if (modo === "esvaziando" && (esperaSaida -= dt) <= 0 && saindo.length < 3) {
+      iniciarSaida();
+      esperaSaida = 0.75;
+    }
+    for (let i = saindo.length - 1; i >= 0; i--) {
+      const s = saindo[i];
+      s.t += dt;
+      if (s.fase === "sobe") {
+        // Sobe num arco, girando, e encolhe um pouco antes de virar moeda.
+        const t = Math.min(s.t / 0.6, 1);
+        const sobe = 1 - (1 - t) ** 2;
+        s.obj.position.lerpVectors(s.de, s.para, sobe);
+        s.obj.position.y += Math.sin(Math.PI * t) * 0.25;
+        s.obj.material.rotation = -t * 0.8;
+        s.obj.scale.setScalar(Math.max(s.tamanho * (1 - t * 0.35), 0.0001));
+        if (t === 1) {
+          // Vira dinheiro: brilho dourado e uma moeda no lugar do alimento.
+          for (let k = 0; k < (fraco ? 4 : 9); k++) {
+            const a = (k / 9) * 6.28 + Math.random();
+            faisca(s.para.x, s.para.y, s.para.z, 0xf5cf5f, 0.32, Math.cos(a) * 2.2, Math.sin(a) * 2.2 + 0.8, 0.5);
+          }
+          cena.remove(s.obj);
+          s.obj.material.map.dispose();
+          s.obj.material.dispose();
+          const tipo = tiposMoeda[Math.floor(Math.random() * tiposMoeda.length)];
+          s.moeda = new THREE.Mesh(tipo.geo, tipo.mat);
+          s.moeda.position.copy(s.para);
+          cena.add(s.moeda);
+          s.obj = s.moeda;
+          s.fase = "moeda";
+          s.t = 0;
+        }
+      } else {
+        // A moeda nasce com um pulo, gira, sobe devagar e some.
+        const t = Math.min(s.t / 1.1, 1);
+        const nasce = Math.min(t / 0.25, 1);
+        const some = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+        s.moeda.scale.setScalar(Math.max(easeBack(nasce) * s.tamanho * 0.9 * some, 0.0001));
+        s.moeda.position.y = s.para.y + t * 0.35;
+        s.moeda.rotation.set(Math.PI / 2 + t * s.giro, Math.sin(t * 6) * 0.4, 0);
+        if (t === 1) { cena.remove(s.moeda); saindo.splice(i, 1); }
+      }
+    }
+  }
+
   function iniciarTransformacao() {
     const vaga = vagaLivre();
     if (vaga < 0) return;
@@ -616,15 +691,17 @@ async function iniciar() {
     if (!noHero || !cestaHero.visible) {
       // Saiu do Início ou a cesta saiu da tela: encerra o que estava no ar, sem deixar comida solta.
       voando.splice(0).forEach((v) => { cena.remove(v.obj); v.obj.material.map.dispose(); v.obj.material.dispose(); v.q.ocupada = false; v.q.encolhe = 1; v.q.rv = Math.min(v.q.rv, 2.2); });
+      limparSaidas();
       return;
     }
     esperaProxima -= dt * (1 + progresso * 7);
     // A rolagem acelera: no fim da tela inicial, a cesta já está cheia.
     const meta = Math.floor(progresso * VAGAS.length);
-    if ((esperaProxima <= 0 || naCesta.length + voando.length < meta) && voando.length < 4) {
+    if (modo === "enchendo" && (esperaProxima <= 0 || naCesta.length + voando.length < meta) && voando.length < 4) {
       iniciarTransformacao();
       esperaProxima = 1.7;
     }
+    atualizarSaidas(dt);
     const escala = cestaHero.scale.x;
     for (let i = voando.length - 1; i >= 0; i--) {
       const v = voando[i];
@@ -695,10 +772,16 @@ async function iniciar() {
       cheiaHa = 0;
       document.dispatchEvent(new CustomEvent("economia:cesta-cheia"));
     }
-    if (avisouCheia && (cheiaHa += dt) > 6 && progresso < 0.3) {
-      // Depois de um tempo cheia, abre espaço para a história recomeçar.
+    // Ciclo sem fim (#144): cheia por um instante, a cesta devolve os alimentos, que viram dinheiro;
+    // vazia, as moedas voltam a virar comida e a enchê-la.
+    if (modo === "enchendo" && avisouCheia && voando.length === 0 && (cheiaHa += dt) > 1.6) {
+      modo = "esvaziando";
+      esperaSaida = 0;
+    }
+    if (modo === "esvaziando" && naCesta.length === 0 && saindo.length === 0) {
+      modo = "enchendo";
       avisouCheia = false;
-      naCesta.slice(0, 5).forEach((c) => { c.sai = 1; });
+      esperaProxima = 0.6;
     }
     proximoBrilho -= dt;
     if (proximoBrilho <= 0) {
@@ -715,7 +798,7 @@ async function iniciar() {
     const noHero = !!caixa && caixa.bottom > 40;
     const p = caixa ? Math.min(1, Math.max(0, -caixa.top / (caixa.height * 0.6))) : 0;
     // Com menos movimento pedido, não há chuva: a cesta aparece cheia e parada.
-    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : Math.min(6, TOTAL);
+    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : Math.min(12, TOTAL);
     const zonas = noHero ? zonasSeguras() : [];
     // Em tela larga, a chuva fica só na coluna à direita do texto.
     const conteudo = noHero && innerWidth >= 1024 ? document.querySelector("#palco-hero .hero-conteudo")?.getBoundingClientRect() : null;
@@ -746,8 +829,8 @@ async function iniciar() {
     tiposMoeda.forEach((tipo) => { tipo.malha.instanceMatrix.needsUpdate = true; });
     if (!reduzirMovimento) {
       // A cesta fica ao lado da dica do dia (#144): enquanto ela está na tela, as moedas viram comida e
-      // voam até ela num ritmo constante (o progresso fixo em 0.15 dá cerca de uma comida por segundo).
-      atualizarVoos(dt, aba === "inicio", 0.15);
+      // voam até ela num ritmo constante (o progresso fixo em 0.35 dá cerca de duas comidas por segundo).
+      atualizarVoos(dt, aba === "inicio", 0.35);
       atualizarFaiscas(dt);
     }
   }
