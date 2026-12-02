@@ -773,7 +773,7 @@ async function iniciar() {
     camera.lookAt(0, 0, 0);
 
     ancorar(cestaHero, aba === "inicio" ? "#ancora-cesta-hero" : "#nada", 0.95, true);
-    ancorar(cupom, aba === "inicio" ? "#ancora-recibo-hero" : "#nada", 0.54, false, 2);
+    ancorar(cupom, aba === "inicio" ? "#ancora-recibo-hero" : "#nada", 0.66, false, 2);
     cupom.rotation.y = Math.sin(tempo * 0.5) * 0.22;
     cupom.rotation.x = -0.06 + Math.sin(tempo * 0.37) * 0.04;
     cupom.rotation.z = 0.04;
