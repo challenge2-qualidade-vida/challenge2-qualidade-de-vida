@@ -93,6 +93,8 @@ export function Inicio({ visivel }: { visivel: boolean }) {
           <small id="dica-fonte" className="suave">{"Fonte: " + fonte}</small>
         </div>
       </div>
+      {/* Onde a cesta de alimentos em 3D (cena3d.ts) aparece, ao lado da dica do dia (#144). */}
+      <div id="ancora-cesta-dica" className="palco-cesta-dica" aria-hidden="true"></div>
     </section>
   );
 }

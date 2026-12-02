@@ -745,12 +745,13 @@ async function iniciar() {
     });
     tiposMoeda.forEach((tipo) => { tipo.malha.instanceMatrix.needsUpdate = true; });
     if (!reduzirMovimento) {
-      atualizarVoos(dt, noHero, p);
+      // A comida não voa mais até a cesta: ela saiu da abertura e já fica cheia (#144).
       atualizarFaiscas(dt);
     }
   }
 
-  if (reduzirMovimento) {
+  // A cesta fica ao lado da dica do dia, longe da chuva de moedas: já aparece cheia (#144).
+  {
     VAGAS.forEach((vaga, i) => {
       const obj = criarAlimento(ATLAS[i % ATLAS.length]);
       obj.position.set(vaga.x, vaga.y, vaga.z);
@@ -772,7 +773,7 @@ async function iniciar() {
     camera.position.y += (-mouseY * 0.5 - camera.position.y) * 0.04;
     camera.lookAt(0, 0, 0);
 
-    ancorar(cestaHero, aba === "inicio" ? "#ancora-cesta-hero" : "#nada", 0.95, true);
+    ancorar(cestaHero, aba === "inicio" ? "#ancora-cesta-dica" : "#nada", 0.76, false);
     ancorar(cupom, aba === "inicio" ? "#ancora-recibo-hero" : "#nada", 0.66, false, 2);
     cupom.rotation.y = Math.sin(tempo * 0.5) * 0.22;
     cupom.rotation.x = -0.06 + Math.sin(tempo * 0.37) * 0.04;

@@ -910,6 +910,7 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
   #aba-inicio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-items: start; }
   #aba-inicio > * { grid-column: 1 / -1; }
   #aba-inicio > .dica { grid-column: 1; }
+  #aba-inicio > .palco-cesta-dica { grid-column: 2; height: auto; min-height: 190px; margin-top: 40px; align-self: stretch; }
 
 
 
@@ -988,6 +989,8 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 }
 .faisca-anel { position: fixed; z-index: 60; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.75); transform: translate(-50%, -50%); }
 #ancora-cesta-hero { position: absolute; right: 0; bottom: 6%; width: 48%; height: 66%; }
+/* Onde a cesta de alimentos em 3D aparece: abaixo da dica no celular e no tablet, ao lado dela no computador (#144). */
+.palco-cesta-dica { height: 210px; margin-top: 24px; }
 /* Onde o recibo em 3D aparece na abertura do Início (#144). */
 #ancora-recibo-hero { position: absolute; inset: 5% 8% 0; }
 /* No celular, o recibo maior precisa de mais altura para não encostar no botão. */
