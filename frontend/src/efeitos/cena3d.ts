@@ -614,7 +614,7 @@ async function iniciar() {
 
   function atualizarVoos(dt, noHero, progresso) {
     if (!noHero || !cestaHero.visible) {
-      // Saiu da tela inicial: encerra o que estava no ar, sem deixar comida solta.
+      // Saiu do Início ou a cesta saiu da tela: encerra o que estava no ar, sem deixar comida solta.
       voando.splice(0).forEach((v) => { cena.remove(v.obj); v.obj.material.map.dispose(); v.obj.material.dispose(); v.q.ocupada = false; v.q.encolhe = 1; v.q.rv = Math.min(v.q.rv, 2.2); });
       return;
     }
@@ -745,13 +745,15 @@ async function iniciar() {
     });
     tiposMoeda.forEach((tipo) => { tipo.malha.instanceMatrix.needsUpdate = true; });
     if (!reduzirMovimento) {
-      // A comida não voa mais até a cesta: ela saiu da abertura e já fica cheia (#144).
+      // A cesta fica ao lado da dica do dia (#144): enquanto ela está na tela, as moedas viram comida e
+      // voam até ela num ritmo constante (o progresso fixo em 0.15 dá cerca de uma comida por segundo).
+      atualizarVoos(dt, aba === "inicio", 0.15);
       atualizarFaiscas(dt);
     }
   }
 
-  // A cesta fica ao lado da dica do dia, longe da chuva de moedas: já aparece cheia (#144).
-  {
+  // Com menos movimento pedido, a cesta aparece cheia e parada.
+  if (reduzirMovimento) {
     VAGAS.forEach((vaga, i) => {
       const obj = criarAlimento(ATLAS[i % ATLAS.length]);
       obj.position.set(vaga.x, vaga.y, vaga.z);
