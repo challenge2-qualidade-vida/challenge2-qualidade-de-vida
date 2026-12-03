@@ -91,15 +91,24 @@ def test_mercado_com_receita_e_gasto_do_mes():
     receitas, gastos = Receitas(), Gastos()
     caso = _caso(Leitor(MERCADO), receitas=receitas, gastos=gastos)
     resultado = caso.executar(FOTO, "O que posso cozinhar com isso e arroz?", PESSOA)
+
+    resultado = caso.responder(
+        resultado.nota,
+        "O que posso cozinhar com isso e arroz?",
+        identificador=PESSOA,
+        documento_id="documento-mercado",
+    )
     assert resultado.tipo_de_resposta == "receita"
     assert receitas.perguntas[0].startswith("Que receita posso fazer com tomate")
     assert resultado.resposta.startswith("receita para:")
     assert resultado.nota.categoria is CategoriaDoEstabelecimento.MERCADO
-    # sem pendências: o gasto do mês é somado
     assert resultado.status == "concluido"
-    assert gastos.somas == [(PESSOA, "2026-11", "mercado", 3606)]
-    assert resultado.gasto_do_mes["acumulado_centavos"] == 3606
-    assert resultado.gasto_do_mes["mes_presumido"] is False
+    assert gastos.somas == []
+    assert resultado.gasto_do_mes is None
+    assert resultado.evento is not None
+    assert resultado.evento.total_centavos == 3606
+    assert resultado.evento.categoria == "mercado"
+    assert resultado.evento.revisada_pela_pessoa is False
 
 
 def test_receita_tenta_outras_combinacoes_antes_de_desistir():
@@ -204,20 +213,44 @@ def test_llm_fora_do_ar_mantem_a_leitura_por_regras():
     assert len(resultado.nota.itens) == 6
 
 
-def test_gasto_com_mes_presumido_e_banco_fora_do_ar():
+def test_evento_com_mes_presumido_independe_do_repositorio_de_gastos():
     sem_data = FARMACIA_SEM_ALIMENTO.replace("07/02/2019 15:33:34", "")
     gastos = Gastos()
-    resultado = _caso(Leitor(sem_data), gastos=gastos).executar(FOTO, "receita", PESSOA)
+
+    caso = _caso(Leitor(sem_data), gastos=gastos)
+    resultado = caso.executar(FOTO, "receita", PESSOA)
+    resultado = caso.responder(
+        resultado.nota,
+        "receita",
+        identificador=PESSOA,
+        documento_id="documento-farmacia",
+    )
+
     hoje = date.today()
-    assert gastos.somas[0][1] == f"{hoje.year:04d}-{hoje.month:02d}"
-    assert resultado.gasto_do_mes["mes_presumido"] is True
+
+    assert resultado.status == "concluido"
+    assert resultado.evento is not None
+    assert resultado.evento.mes == f"{hoje.year:04d}-{hoje.month:02d}"
+    assert resultado.evento.mes_presumido is True
+    assert gastos.somas == []
+    assert resultado.gasto_do_mes is None
 
     class Quebrado:
         def somar(self, *args):
             raise ConnectionError("PostgreSQL fora do ar")
 
-    resultado = _caso(Leitor(sem_data), gastos=Quebrado()).executar(FOTO, "x", PESSOA)
+    caso = _caso(Leitor(sem_data), gastos=Quebrado())
+    resultado = caso.executar(FOTO, "x", PESSOA)
+    resultado = caso.responder(
+        resultado.nota,
+        "x",
+        identificador=PESSOA,
+        documento_id="documento-farmacia-2",
+    )
+
     assert resultado.status == "concluido"
+    assert resultado.evento is not None
+    assert resultado.evento.mes_presumido is True
     assert resultado.gasto_do_mes is None
 
 

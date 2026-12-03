@@ -57,6 +57,8 @@ class EstadoDocumento(TypedDict):
     tipo_de_resposta: NotRequired[str | None]
     alimentos: NotRequired[list[str]]
     gasto_do_mes: NotRequired[dict | None]
+    evento_publicado: NotRequired[bool]
+    evento_pendente: NotRequired[dict[str, object] | None]
 
 
 class RepositorioEstadoDocumento(Protocol):
