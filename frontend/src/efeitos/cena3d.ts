@@ -799,7 +799,9 @@ async function iniciar() {
     const noHero = !!caixa && caixa.bottom > 40;
     const p = caixa ? Math.min(1, Math.max(0, -caixa.top / (caixa.height * 0.6))) : 0;
     // Com menos movimento pedido, não há chuva: a cesta aparece cheia e parada.
-    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : Math.min(12, TOTAL);
+    // Nas telas de leitura (chat, formulários), menos moedas e menores, para não disputar com o texto (#144).
+    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : aba === "inicio" ? Math.min(12, TOTAL) : Math.min(6, TOTAL);
+    const escalaFora = aba === "inicio" ? 0.7 : 0.55;
     const zonas = noHero ? zonasSeguras() : [];
     // Em tela larga, a chuva fica só na coluna à direita do texto.
     const conteudo = noHero && innerWidth >= 1024 ? document.querySelector("#palco-hero .hero-conteudo")?.getBoundingClientRect() : null;
@@ -823,7 +825,7 @@ async function iniciar() {
       auxiliar.position.set(x, y, q.z);
       // Duas rotações com oscilação: a moeda nunca gira em um eixo só.
       auxiliar.rotation.set(Math.PI / 2 + q.r, Math.sin(q.oscila) * 0.5, Math.cos(q.oscila * 0.7) * 0.4);
-      auxiliar.scale.setScalar(Math.max(q.s * q.visivel * q.encolhe * (noHero ? 1 : 0.7), 0.0001));
+      auxiliar.scale.setScalar(Math.max(q.s * q.visivel * q.encolhe * (noHero ? 1 : escalaFora), 0.0001));
       auxiliar.updateMatrix();
       q.tipo.malha.setMatrixAt(q.indice, auxiliar.matrix);
     });
