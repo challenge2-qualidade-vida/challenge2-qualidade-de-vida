@@ -300,6 +300,9 @@ button.mascote:focus-visible { outline: 3px solid #faf5ea; outline-offset: 4px; 
 
 .dica { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; }
 .dica-emoji { font-size: 1.6rem; }
+/* Os passos do "Como funciona" usam os desenhos dos alimentos e dos gatos do projeto (#144). */
+.passo-figura { width: 44px; height: 44px; flex: none; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35)); }
+.passo-alimento { display: inline-block; background-repeat: no-repeat; background-size: 700% 400%; }
 .dica p { margin: 4px 0; }
 .dica small { font-size: 0.75rem; }
 

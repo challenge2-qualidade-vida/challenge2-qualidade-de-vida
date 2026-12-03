@@ -65,9 +65,9 @@ export function problemaDoAnexo(arquivo: ArquivoEscolhido | null): string | null
 
 /** "Como funciona" da tela Mia (#144), no mesmo formato das telas Recibo e Verificar. */
 export const PASSOS_DA_MIA = [
-  { emoji: "💬", titulo: "Escreva ou mande a foto", texto: "Pergunte sobre receitas e alimentação, ou toque no 📎 para anexar a foto de um recibo." },
-  { emoji: "🐱", titulo: "A Mia chama o gato certo", texto: "O Recibaldo lê o recibo, o Miau-ricio sugere receitas e, num \"é verdade que…?\", ela mesma verifica com as evidências." },
-  { emoji: "✅", titulo: "Ela confere antes de responder", texto: "A resposta vem com as fontes. Sem fonte, ela avisa que não encontrou, em vez de inventar." },
+  { figura: "banana", titulo: "Escreva ou mande a foto", texto: "Pergunte sobre receitas e alimentação, ou toque no 📎 para anexar a foto de um recibo." },
+  { figura: "mia", titulo: "A Mia chama o gato certo", texto: "O Recibaldo lê o recibo, o Miau-ricio sugere receitas e, num \"é verdade que…?\", ela mesma verifica com as evidências." },
+  { figura: "laranja", titulo: "Ela confere antes de responder", texto: "A resposta vem com as fontes. Sem fonte, ela avisa que não encontrou, em vez de inventar." },
 ];
 
 export const SUGESTOES_DA_MIA = [

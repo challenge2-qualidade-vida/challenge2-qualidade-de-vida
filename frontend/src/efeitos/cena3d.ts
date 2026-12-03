@@ -3,6 +3,7 @@
 // A tipagem completa deste arquivo é uma dívida registrada em frontend/README.md:
 // a cena usa muitos objetos do Three.js montados à mão, e tipá-los não muda o visual.
 import { ponte } from "./ponte";
+import { ATLAS, COLUNAS_ATLAS, LINHAS_ATLAS } from "./atlas-comida";
 
 // Cena 3D da EconoMIA (tópico 24): moedas que viram comida e caem na cesta.
 // O canvas fica fixo atrás do site, e os objetos seguem "palcos" do HTML, então
@@ -21,8 +22,6 @@ function temWebGL() {
 const COR = { ouro: 0xf5cf5f, mata: 0x6f8f4f, cesta: 0x2f6b3f, floresta: 0x463708 };
 
 // Alimentos: posição em img/comida.webp e anel de nutrição de cada um, na ordem dos anéis do cartão.
-const ATLAS = ["tomate", "banana", "ovo", "arroz", "cenoura", "laranja", "feijao_carioca", "repolho", "abobora", "leite", "frango_coxa", "macarrao", "maca", "batata", "mandioca", "cebola", "feijao_preto", "lentilha", "farinha_mandioca", "aveia", "acucar", "oleo_soja", "sardinha", "frango_peito", "patinho", "lombo_porco", "mucarela", "pao_frances"];
-const COLUNAS_ATLAS = 7, LINHAS_ATLAS = 4;
 const ANEIS = [
   { cor: "#f5cf5f", ids: ["arroz", "macarrao", "pao_frances", "batata", "mandioca", "farinha_mandioca", "acucar", "oleo_soja"] },
   { cor: "#d9603b", ids: ["ovo", "frango_coxa", "frango_peito", "patinho", "lombo_porco", "sardinha", "leite", "mucarela"] },

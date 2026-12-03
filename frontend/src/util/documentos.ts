@@ -79,9 +79,9 @@ export function tamanhoDoArquivo(bytes: number): string {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DO_DOCUMENTO = [
-  { emoji: "📸", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
-  { emoji: "❓", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
-  { emoji: "🐱", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
+  { figura: "leite", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
+  { figura: "ovo", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
+  { figura: "recibaldo", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
 ];
 
 /** Etapas mostradas na tela, na ordem da #92. A última vale para qualquer fim de leitura. */
