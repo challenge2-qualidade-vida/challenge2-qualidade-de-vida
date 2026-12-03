@@ -56,7 +56,11 @@ export function Inicio({ visivel }: { visivel: boolean }) {
         <div className="hero-conteudo">
           <TituloDaAbertura />
           <p className="hero-texto">Converse com a Mia e mande a foto do recibo. Ela chama o Recibaldo para ler os itens, o Miau-ricio para sugerir receitas com o que você comprou e confere cada resposta.</p>
-          <button type="button" className="botao botao-hero" data-ir="mia" onClick={() => irPara("mia")}>Conversar com a Mia</button>
+          {/* Os dois caminhos da demonstração: conversar e mandar um recibo (#144). */}
+          <div className="hero-acoes">
+            <button type="button" className="botao botao-hero" data-ir="mia" onClick={() => irPara("mia")}>Conversar com a Mia</button>
+            <button type="button" className="botao botao-hero botao-hero-vazado" data-ir="documento" onClick={() => irPara("documento")}>Enviar um recibo</button>
+          </div>
         </div>
         <div className="hero-palco">
           {/* O recibo em 3D (cena3d.ts) fica no lugar da Mia e da cesta (#144). */}
