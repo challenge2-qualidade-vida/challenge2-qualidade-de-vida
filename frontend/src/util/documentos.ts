@@ -79,8 +79,8 @@ export function tamanhoDoArquivo(bytes: number): string {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DO_DOCUMENTO = [
-  { figura: "leite", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
-  { figura: "ovo", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
+  { figura: "passos/camera", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
+  { figura: "passos/pergunta", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
   { figura: "recibaldo", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
 ];
 

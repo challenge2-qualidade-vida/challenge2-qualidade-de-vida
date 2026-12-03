@@ -20,7 +20,8 @@ export function comecaAberta(guardado: string | null, recolherDepois: boolean): 
 
 const lerAberta = (chave: string, recolherDepois: boolean) => comecaAberta(ler(chave), recolherDepois);
 
-/** `figura` é um alimento do atlas da cena 3D (img/comida.webp) ou um gato da turma (img/<gato>.webp) (#144). */
+/** `figura` é um alimento do atlas da cena 3D (img/comida.webp) ou uma imagem de public/img sem a
+ *  extensão: um gato da turma ou um ícone 3D de img/passos/, feito no Blender (ferramentas/icones-3d) (#144). */
 export interface PassoDaAjuda { figura: string; titulo: string; texto: string }
 
 function Figura({ nome }: { nome: string }) {

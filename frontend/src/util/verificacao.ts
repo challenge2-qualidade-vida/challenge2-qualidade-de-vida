@@ -21,9 +21,9 @@ export function problemaDaAlegacao(texto: string): string | null {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DA_VERIFICACAO = [
-  { figura: "feijao_carioca", titulo: "Escreva o que você ouviu", texto: "Uma frase sobre alimentação, como as que circulam em grupos e redes sociais." },
-  { figura: "mia", titulo: "Os agentes conferem", texto: "Um busca na base de conhecimento, outro analisa, outro valida. Se algo não fecha, eles refazem." },
-  { figura: "maca", titulo: "Você recebe o veredito", texto: "Quanto a base cobre a frase, com as fontes. Sem fonte, a resposta diz que não foi conclusiva." },
+  { figura: "passos/lapis", titulo: "Escreva o que você ouviu", texto: "Uma frase sobre alimentação, como as que circulam em grupos e redes sociais." },
+  { figura: "passos/lupa", titulo: "Os agentes conferem", texto: "Um busca na base de conhecimento, outro analisa, outro valida. Se algo não fecha, eles refazem." },
+  { figura: "passos/conferido", titulo: "Você recebe o veredito", texto: "Quanto a base cobre a frase, com as fontes. Sem fonte, a resposta diz que não foi conclusiva." },
 ];
 
 /** Alegações de exemplo para quem chega sem uma pergunta pronta. */
