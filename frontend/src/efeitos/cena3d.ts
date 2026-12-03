@@ -825,9 +825,11 @@ async function iniciar() {
     const noHero = !!caixa && caixa.bottom > 40;
     const p = caixa ? Math.min(1, Math.max(0, -caixa.top / (caixa.height * 0.6))) : 0;
     // Com menos movimento pedido, não há chuva: a cesta aparece cheia e parada.
-    // Nas telas de leitura (chat, formulários), menos moedas e menores, para não disputar com o texto (#144).
-    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : aba === "inicio" ? Math.min(12, TOTAL) : Math.min(6, TOTAL);
-    const escalaFora = aba === "inicio" ? 0.7 : 0.55;
+    // No Início, a chuva é a mesma da abertura até o fim da página. Nas telas de leitura (chat,
+    // formulários), menos moedas e menores, nas laterais, para não disputar com o texto (#144).
+    const noInicio = aba === "inicio";
+    const ativos = reduzirMovimento ? 0 : noInicio ? TOTAL : Math.min(6, TOTAL);
+    const escalaFora = noInicio ? 1 : 0.55;
     const zonas = noHero ? zonasSeguras() : [];
     // Em tela larga, a chuva fica só na coluna à direita do texto.
     const conteudo = noHero && innerWidth >= 1024 ? document.querySelector("#palco-hero .hero-conteudo")?.getBoundingClientRect() : null;
@@ -840,7 +842,7 @@ async function iniciar() {
       const profundidade = (camera.position.z - q.z) / camera.position.z;
       let x = (esquerda + q.u * (0.48 - esquerda)) * larguraMundo * profundidade;
       const y = (q.y - 0.5) * alturaMundo * profundidade;
-      if (!noHero) x = (i % 2 ? 1 : -1) * (0.36 + (q.u * 0.12)) * larguraMundo * profundidade;
+      if (!noHero && !noInicio) x = (i % 2 ? 1 : -1) * (0.36 + (q.u * 0.12)) * larguraMundo * profundidade;
       q.x = x;
       q.py = y;
       // Longe do texto a moeda aparece; perto dele, encolhe até sumir.
