@@ -527,6 +527,32 @@ async function iniciar() {
   // telas Cesta, Cupom, Perto e Preços, que saíram com o escopo antigo (#122, #141).
   cena.add(cestaHero, cupom);
 
+  // Tamanho de verdade da cesta (com a alça e já inclinada para a câmera), medido uma vez, para
+  // ela caber inteira no cartão da dica (#144).
+  const medidaCesta = (() => {
+    cestaHero.rotation.set(0.34, 0, 0);
+    cestaHero.updateMatrixWorld(true);
+    const caixa = new THREE.Box3().setFromObject(cestaHero);
+    const tamanho = caixa.getSize(new THREE.Vector3());
+    cestaHero.rotation.set(0, 0, 0);
+    return { largura: tamanho.x, altura: tamanho.y, meio: (caixa.min.y + caixa.max.y) / 2 };
+  })();
+
+  // Encaixa o objeto inteiro dentro da caixa do seletor, com uma folga para o balanço.
+  function encaixar(obj, seletor, medida, folga = 0.86) {
+    const alvo = document.querySelector(seletor);
+    const caixa = alvo?.offsetParent ? alvo.getBoundingClientRect() : null;
+    if (!caixa || !caixa.height) { obj.visible = false; return; }
+    obj.visible = caixa.bottom > -120 && caixa.top < innerHeight + 120;
+    if (!obj.visible) return;
+    const largura = (caixa.width / innerWidth) * larguraMundo;
+    const altura = (caixa.height / innerHeight) * alturaMundo;
+    const escala = Math.min(largura / medida.largura, altura / medida.altura) * folga;
+    obj.scale.setScalar(escala);
+    obj.position.x = ((caixa.left + caixa.width / 2) / innerWidth - 0.5) * larguraMundo;
+    obj.position.y = -((caixa.top + caixa.height / 2) / innerHeight - 0.5) * alturaMundo - medida.meio * escala;
+  }
+
   // Com `grudar`, o objeto para logo abaixo da barra do topo até o palco inteiro passar.
   function ancorar(obj, seletor, escala, grudar, proporcao = 0.72) {
     const alvo = document.querySelector(seletor);
@@ -861,7 +887,7 @@ async function iniciar() {
     camera.position.y += (-mouseY * 0.5 - camera.position.y) * 0.04;
     camera.lookAt(0, 0, 0);
 
-    ancorar(cestaHero, aba === "inicio" ? "#ancora-cesta-dica" : "#nada", 0.76, false);
+    encaixar(cestaHero, aba === "inicio" ? "#ancora-cesta-dica" : "#nada", medidaCesta);
     ancorar(cupom, aba === "inicio" ? "#ancora-recibo-hero" : "#nada", 0.66, false, 2);
     cupom.rotation.y = Math.sin(tempo * 0.5) * 0.22;
     cupom.rotation.x = -0.06 + Math.sin(tempo * 0.37) * 0.04;
