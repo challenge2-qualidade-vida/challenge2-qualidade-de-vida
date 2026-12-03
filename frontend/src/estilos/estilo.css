@@ -847,6 +847,8 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
   .cardapio-refeicao > .cardapio-tipo { grid-row: span 4; padding-top: 3px; }
   .cardapio-refeicao > :not(.cardapio-tipo) { grid-column: 2; }
   .chat, #aba-config { max-width: 720px; margin-inline: auto; width: 100%; }
+  /* O gato e o título da Mia e de Receitas na mesma coluna do chat (#144). */
+  #aba-mia .cabecalho-tela, #aba-chat .cabecalho-tela { max-width: 720px; margin-inline: auto; width: 100%; }
 }
 
 @media (min-width: 880px) {
