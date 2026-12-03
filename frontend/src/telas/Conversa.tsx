@@ -150,7 +150,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     <section id="aba-chat" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="miauricio" titulo="Receitas e alimentação" nota="O Miau-ricio responde com a base de conhecimento do EconoMIA e cita as fontes." />
       <div className="chat">
-        <div className="cartao ajuda-do-chat"><ComoFunciona chave="receitas" passos={PASSOS_DAS_RECEITAS} /></div>
+        <div className="cartao ajuda-do-chat"><ComoFunciona chave="receitas" passos={PASSOS_DAS_RECEITAS} recolherDepois visivel={visivel} /></div>
         <div id="mensagens" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/miauricio.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Me diga os ingredientes que você tem e eu sugiro uma receita, ou pergunte sobre alimentação, aproveitamento e conservação dos alimentos.</div></div>
           {mensagens.map((m, i) => <LinhaDaMensagem key={m.id} m={m} fim={i === mensagens.length - 1 ? rolarAteOFim : () => {}} />)}
