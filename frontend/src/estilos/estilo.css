@@ -1016,7 +1016,7 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 /* Tablet em pé: a abertura não ocupa a tela inteira, para a Mia ficar perto do botão (#144). */
 @media (min-width: 720px) and (max-width: 1023px) {
   .hero { min-height: auto; }
-  .hero-palco { min-height: 400px; }
+  .hero-palco { min-height: 400px; margin-top: 28px; }
 }
 @media (min-width: 1024px) {
   /* A abertura tem a altura do conteúdo (não a da tela inteira), sem faixas vazias em cima e embaixo (#144). */
