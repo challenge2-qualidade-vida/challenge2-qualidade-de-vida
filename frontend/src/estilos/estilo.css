@@ -944,9 +944,6 @@ body, .app { background: transparent; box-shadow: none; }
 .rodape, .rodape * { color: #efe6d0; }
 .botao-hero { background: #f5cf5f; color: #463708; }
 .botao-hero:hover { background: #e3b62f; }
-.hero-acoes { display: flex; flex-wrap: wrap; gap: 12px; }
-.botao-hero.botao-hero-vazado { background: rgba(250, 245, 234, 0.08); color: #faf5ea; box-shadow: inset 0 0 0 2px #f5cf5f; }
-.botao-hero.botao-hero-vazado:hover { background: rgba(245, 207, 95, 0.2); }
 
 /* Com o 3D ligado, os cartões viram vidro. */
 .com-3d .cartao, .com-3d .balao {
