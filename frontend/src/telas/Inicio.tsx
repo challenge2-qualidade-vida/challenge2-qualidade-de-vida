@@ -85,16 +85,19 @@ export function Inicio({ visivel }: { visivel: boolean }) {
         </div>
       </section>
 
-      <div className="cartao dica">
-        <span className="dica-emoji" aria-hidden="true">💡</span>
-        <div>
-          <b>Dica do dia para economizar</b>
-          <p id="dica-texto">{dica}</p>
-          <small id="dica-fonte" className="suave">{"Fonte: " + fonte}</small>
+      {/* A dica e a cesta num cartão só (#144). A cesta em 3D (cena3d.ts) fica atrás do conteúdo,
+          então o fundo do cartão se dissolve onde ela aparece. */}
+      <div className="cartao dica-cesta">
+        <div className="dica">
+          <span className="dica-emoji" aria-hidden="true">💡</span>
+          <div>
+            <b>Dica do dia para economizar</b>
+            <p id="dica-texto">{dica}</p>
+            <small id="dica-fonte" className="suave">{"Fonte: " + fonte}</small>
+          </div>
         </div>
+        <div id="ancora-cesta-dica" className="palco-cesta-dica" aria-hidden="true"></div>
       </div>
-      {/* Onde a cesta de alimentos em 3D (cena3d.ts) aparece, ao lado da dica do dia (#144). */}
-      <div id="ancora-cesta-dica" className="palco-cesta-dica" aria-hidden="true"></div>
     </section>
   );
 }
