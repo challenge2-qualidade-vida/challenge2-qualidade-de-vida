@@ -24,7 +24,7 @@ const PERSONAGENS = [
   { gato: "recibaldo", nome: "Recibaldo", papel: "Recibos", cor: "acao-azul", texto: "Lê a foto dos seus recibos, separa os itens e os valores e pede para você conferir o que ficou duvidoso. Boletos em breve.", acao: "Enviar um recibo", aba: "documento" },
   { gato: "miauricio", nome: "Miau-ricio", papel: "Receitas e alimentação", cor: "acao-laranja", texto: "Sugere receitas com o que você comprou e responde dúvidas sobre alimentação, sempre com as fontes.", acao: "Pedir uma receita", aba: "chat" },
   { gato: "mia", nome: "Mia", papel: "Conversa e verificação", cor: "acao-roxo", texto: "A cara do EconoMIA: conversa com você, chama os outros gatos, confere cada resposta e verifica alegações sobre alimentação.", acao: "Conversar com a Mia", aba: "mia" },
-  { gato: "cifrao", nome: "Cifrão", papel: "Diagnóstico financeiro", cor: "acao-verde", texto: "Vai mostrar o gasto do mês por categoria, o histórico e a tendência, e comparar com a sua renda e o seu orçamento. Chega em breve.", acao: "Ver meus gastos", aba: null },
+  { gato: "cifrao", nome: "Cifrão", papel: "Diagnóstico financeiro", cor: "acao-verde", texto: "Vai mostrar o gasto do mês por categoria, o histórico e a tendência, e comparar com a sua renda e o seu orçamento.", acao: "Ver meus gastos", aba: null },
 ] as const;
 
 /** Com movimento, cada palavra fica numa caixa para entrar animada; sem movimento, o texto fica inteiro. */
@@ -77,7 +77,7 @@ export function Inicio({ visivel }: { visivel: boolean }) {
             <button type="button" key={p.gato} className={`acao turma-gato ${p.cor}`} data-ir={p.aba ?? undefined} disabled={!p.aba}
               onClick={() => { if (p.aba) irPara(p.aba); }}>
               <GatoVivo nome={p.gato} src={`img/${p.gato}.webp`} className="acao-gato" />
-              <b>{p.acao}</b>
+              <b>{p.acao}{!p.aba && <span className="selo-breve">Em breve</span>}</b>
               <small className="acao-quem">{p.nome} · {p.papel}</small>
               <span className="acao-texto">{p.texto}</span>
             </button>
