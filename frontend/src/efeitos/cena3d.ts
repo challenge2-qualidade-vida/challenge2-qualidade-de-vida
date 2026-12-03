@@ -398,7 +398,8 @@ async function iniciar() {
     x.beginPath(); x.roundRect(-274, -26, 548, 50, 10); x.fill();
     x.restore();
     x.fillStyle = TINTA;
-    centro("Economia: R$ 8,40", y + 122, `700 31px ${MONO}`);
+    // Mostra a leitura do Recibaldo, e não economia: comparar preços saiu do escopo (#122).
+    centro(`${Math.min(reciboMarcados, ITENS_RECIBO.length)} de ${ITENS_RECIBO.length} itens conferidos`, y + 122, `700 31px ${MONO}`);
     tracejado(y + 158);
     // QR só de enfeite: tem cara de QR e não abre nada.
     const lado = 196, q = 21, m = lado / q, qx = (L - lado) / 2, qy = y + 178;
@@ -411,7 +412,7 @@ async function iniciar() {
       x.fillStyle = TINTA; x.fillRect(qx + (i + 2) * m, qy + (j + 2) * m, 3 * m, 3 * m);
     });
     centro("0000 0000 0000 0000 0000", qy + lado + 36, `700 23px ${MONO}`);
-    centro("Obrigado por economizar!", qy + lado + 72, "800 28px Nunito, sans-serif");
+    centro("Lido pelo Recibaldo", qy + lado + 72, "800 28px Nunito, sans-serif");
     if (reciboCarimbo) {
       x.save();
       x.translate(L / 2, 1190);
