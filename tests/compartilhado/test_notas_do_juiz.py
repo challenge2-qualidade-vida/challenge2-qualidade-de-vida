@@ -172,3 +172,32 @@ def test_notas_sao_gravadas_no_resultado(tmp_path):
     dados = json.loads(arquivo.read_text())
     assert dados["acuracia"] == 0.8
     assert dados["juiz"]["medias"] == {"fidelidade": 1.0}
+
+
+def test_notas_da_api_v3_vem_pelo_subject_e_nao_pela_sessao():
+    """As notas dos evaluators não guardam a sessão: o trace vem em `subject`."""
+    pedidos = []
+
+    def scores(**filtros):
+        pedidos.append(filtros)
+        dados = [
+            SimpleNamespace(name="fidelidade", value=0.5, comment="Inventou o forno.",
+                            subject={"kind": "observation", "trace_id": "t1"}),
+            SimpleNamespace(name="fidelidade", value=0.0, comment=None,
+                            subject={"kind": "observation", "trace_id": "de-outra-sessao"}),
+        ] if filtros.get("cursor") is None else []  # fmt: skip
+        return SimpleNamespace(data=dados, meta=SimpleNamespace(cursor=None))
+
+    cliente = SimpleNamespace(
+        api=SimpleNamespace(scores=SimpleNamespace(get_many=scores))
+    )
+    leitor = LeitorDeNotas(cliente)
+    leitor.inicio = "2026-12-04T20:30:00Z"
+
+    notas = leitor.notas(["t1", "t2"], ["fidelidade"])
+
+    assert notas == [Nota("t1", "fidelidade", 0.5, "Inventou o forno.")]
+    assert "session_id" not in pedidos[0]
+    assert pedidos[0]["name"] == "fidelidade"
+    assert pedidos[0]["from_timestamp"] == "2026-12-04T20:30:00Z"
+    assert "subject" in pedidos[0]["fields"]
