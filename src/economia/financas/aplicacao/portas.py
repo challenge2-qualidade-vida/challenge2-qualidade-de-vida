@@ -1,0 +1,31 @@
+"""Contratos da camada de aplicação financeira."""
+
+from typing import Protocol
+
+from economia.financas.dominio.gastos import Gasto
+from economia.financas.dominio.valores import MesDeReferencia
+
+
+class RepositorioDeGastos(Protocol):
+    """Contrato para persistência e consulta de gastos."""
+
+    def registrar(self, gasto: Gasto) -> None:
+        """Registra um gasto por documento.
+
+        A implementação deve garantir idempotência por documento_id:
+        registrar novamente o mesmo documento não pode duplicar o gasto.
+        """
+        ...
+
+    def buscar_por_documento(self, documento_id: str) -> Gasto | None:
+        """Recupera um gasto pelo identificador único do documento."""
+        ...
+
+    def listar_por_pessoa_e_periodo(
+        self,
+        identificador_anonimo: str,
+        mes_inicial: MesDeReferencia,
+        mes_final: MesDeReferencia,
+    ) -> tuple[Gasto, ...]:
+        """Lista os gastos de uma pessoa em um intervalo inclusivo de meses."""
+        ...
