@@ -84,13 +84,13 @@ echo "== Receitas pela API"
 "$POETRY" run python -m economia.receitas.cli avaliar-respostas \
   --api-url "$URL" --llm "$LLM" \
   --perguntas data/avaliacao/perguntas_rag_v3.json \
-  --saida "$PASTA/receitas.json" "${limite_receitas[@]}"
+  --saida "$PASTA/receitas.json" ${limite_receitas[@]+"${limite_receitas[@]}"}
 
 echo "== Verificação pela API"
 "$POETRY" run python -m economia.verificacao.cli avaliar \
   --api-url "$URL" --llm "$LLM" \
   --casos data/avaliacao/verificacao/casos_v1.json \
-  --saida "$PASTA/verificacao.json" "${limite_verificacao[@]}"
+  --saida "$PASTA/verificacao.json" ${limite_verificacao[@]+"${limite_verificacao[@]}"}
 
 kill "$API" 2>/dev/null || true
 trap - EXIT
