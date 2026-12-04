@@ -99,7 +99,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | F6 | Branch `develop`: criar e proteger; a `main` só aceita PR vindo da `develop` (check **Branch de origem** no `Convenções`); o `nova-branch.sh` sai da `develop`; o Dependabot passa a abrir PRs para a `develop` (`target-branch`) | M | – | Pessoa Admin (proteção da `develop`) | 🟡 check **Branch de origem**, `nova-branch.sh` e regra no AGENTS.md na `main` (PR #116); falta criar a `develop`, a proteção dela e o `target-branch` do Dependabot (29/11/2026) |
 | F7 | Cloudflare Tunnel: túnel nomeado, rotas `/api` e `/` no domínio (DNS já na Cloudflare) e credencial só no `.env` do servidor | P | – | Criar o túnel no painel da Cloudflare (você) | 🟡 #130: `preparar.sh cloudflared` instala o túnel com o token, rotas `economia` (app) e `ssh` (SSH com Cloudflare Access) documentadas; falta criar o túnel no painel e instalar (30/11/2026) |
 | F8 | Espaço em disco do servidor: liberar até uns 40 GB livres e apagar imagens antigas a cada deploy | P | – | Liberar espaço na máquina (você) | 🟡 #130: o deploy apaga as imagens antigas (mantém a atual e a anterior); falta liberar espaço (12 GB livres em 30/11/2026) |
-| F9 | Segredos e modelo do LLM da produção no ambiente `producao` do GitHub Actions, aplicados pelo deploy | P | F3 | – | 🔄 #150: secrets e variável cadastrados e deploy lendo os valores, testado com `kubectl` falso; falta o deploy no servidor (04/12/2026) |
+| F9 | Segredos e modelo do LLM da produção no ambiente `producao` do GitHub Actions, aplicados pelo deploy | P | F3 | – | 🔄 PR #151: secrets e variável cadastrados e deploy lendo os valores, testado com `kubectl` falso; falta o deploy no servidor (04/12/2026) |
 
 ### G. Monitoramento que dispara ação
 
