@@ -2,7 +2,7 @@
 
 Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps do Google (CI/CD de pipeline automatizado), adaptado para LLMOps, e lista o que falta como um backlog. A coluna **Feito** é atualizada a cada entrega de LLMOps (skill [atualizar-maturidade-llmops](../../.claude/skills/atualizar-maturidade-llmops/SKILL.md)).
 
-**Atualizado em:** 30/11/2026
+**Atualizado em:** 01/12/2026
 
 ## Como o nível 2 foi adaptado
 
@@ -15,7 +15,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 |---|---|---|---|---|
 | A | **CI do código** | 2 | Na `main`: workflow `CI` com ruff, import-linter, pytest com cobertura mínima de 89%, frontend, docker build e Trivy (PRs #104 e #106), contratos do Langfuse, Dependabot e o `Convenções`, com os checks obrigatórios na proteção da `main` | O notebook no runner self-hosted (A6) |
 | B | **Avaliação automática com aprovação** | 1 → 2 quando a avaliação for ligada no runner | Na `main` (PR #116): workflow `Avaliação`, módulo de aprovação, limites, linha de base e runner self-hosted online no servidor | Ligar a variável `AVALIACAO_NO_SERVIDOR`, a primeira execução no runner e o check **Avaliação com aprovação** obrigatório |
-| C | **Dados e índice versionados** (o equivalente ao feature store) | 0–1 | PDFs e `fontes.json` no git, manifesto da pesquisa de evidências, `indexacao_*.json`; DVC com remoto no DagsHub para o conjunto anonimizado do benchmark de OCR, com manifesto de hashes ligado a cada resultado (C6 e C7, em branch) | Hash dos documentos, manifesto do índice, coleção versionada com alias, ligação entre índice, base e avaliação |
+| C | **Dados e índice versionados** (o equivalente ao feature store) | 0–1 | `fontes.json` e licenças no git; PDFs da base e `data/raw/` no DVC (C5, em branch); manifesto da pesquisa de evidências, `indexacao_*.json`; DVC com remoto no DagsHub para o conjunto anonimizado do benchmark de OCR, com manifesto de hashes ligado a cada resultado (C6 e C7, em branch) | Hash dos documentos, manifesto do índice, coleção versionada com alias, ligação entre índice, base e avaliação |
 | D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
 | F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)). Na branch da #130: k3s com manifests em `k8s/`, imagem do frontend, workflow `Deploy da produção` no runner `deploy` com trava, rollback e script de preparação do servidor ([guia](../processo/servidor-producao.md)) | Preparar o servidor e rodar o primeiro deploy, criar o túnel no painel, branch `develop` e as regras dela, indexar o Qdrant da produção, espaço em disco |
@@ -60,7 +60,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | C2 | Manifesto do índice gravado a cada `indexar`: hash da base, modelo, dimensões, parâmetros de fragmentação, commit e data, num JSON e nos metadados da coleção | M | C1 | – | ⬜ |
 | C3 | Coleção versionada (`base_conhecimento_e5_<hash>`) e um alias do Qdrant (`base_conhecimento_e5`) que a API lê. Promover e voltar atrás vira trocar o alias | M | C2 | Convenção de nomes (decisão) | ⬜ |
 | C4 | Ligar cada execução da avaliação ao manifesto do índice e à versão do dataset de perguntas | P | C2 | – | ⬜ |
-| C5 | DVC ou armazenamento externo para os PDFs, se a base crescer | M | C1 | Decisão (opcional) | ⬜ |
+| C5 | DVC para os PDFs da base de conhecimento e para os dados brutos (`data/raw/`), no mesmo remoto do DagsHub do C6. O `fontes.json`, as licenças e `data/avaliacao/` ficam no Git ([guia](../processo/dados-dvc.md)) | M | C1 | DVC + DagsHub (decisão de 01/12/2026) | 🔄 branch `build/138-dvc-dados`: 41 arquivos com `dvc add` e `dvc push` (01/12/2026) |
 | C6 | Conjunto do benchmark de OCR (#93) versionado com DVC e remoto no DagsHub: fotos anonimizadas e conferidas por uma pessoa, anotações e manifesto com o SHA-256 de cada arquivo. As fotos originais não vão para nenhum remoto (RN30) | M | – | DVC + DagsHub (decisão de 29/11/2026) | 🔄 branch `feat/93-ocr-imagens`: 31 fotos no DagsHub com `dvc push` (29/11/2026) |
 | C7 | Ligar cada execução do benchmark de OCR à versão do conjunto (`versao_do_conjunto` no `metricas.json`, SHA-256 do manifesto) | P | C6 | – | 🔄 branch `feat/93-ocr-imagens` (29/11/2026) |
 
@@ -82,6 +82,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | E3 | Gatilho por versão nova de prompt: se o Langfuse tiver automação para isso (a conferir), ela dispara o E2 sem mover o rótulo. Se não tiver, um workflow agendado procura versões novas | P–M | E2 | Pesquisa nos docs do Langfuse | ⬜ |
 | E4 | Escolher o modelo de produção pela matriz da #69 e registrar no perfil | P | E1 | Decisão da equipe | ⬜ |
 | E5 | Prompt `recibaldo/estruturar_itens` (estruturação dos itens da nota pelo LLM, spec 93) no Langfuse com o rótulo `production` e no teste de contrato | P | – | – | 🔄 branch `feat/93-ocr-imagens` (30/11/2026) |
+| E6 | Prompt `verificacao/analise` v2 promovido a `production` no Langfuse depois da avaliação das variantes (spec 79): contratos passando nas versões `latest` e `production`, e a comparação registrada em `docs/semana-4/arquitetura-agentes.md`. Promoção manual, sem o E2 | P | – | Decisão de 01/12/2026 | 🔄 branch `build/138-dvc-dados`; rótulo movido no Langfuse em 01/12/2026 |
 
 ### F. CD
 

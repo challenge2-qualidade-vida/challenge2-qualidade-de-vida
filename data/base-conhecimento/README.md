@@ -17,6 +17,12 @@ no mecanismo de Retrieval-Augmented Generation (RAG).
 As pastas de conteúdo são utilizadas conforme a incorporação dos
 documentos à base.
 
+Os PDFs de `artigos-cientificos/`, `composicao-nutricional/`,
+`orientacao-alimentar/` e `seguranca-alimentar/` não ficam no Git: são
+versionados com o DVC no DagsHub (`<pasta>.dvc`). Baixe com `dvc pull`
+([guia](../../docs/processo/dados-dvc.md)). O `fontes.json`, o `FONTES.md`
+e `evidencias-licencas/` continuam no Git.
+
 ## Critérios de inclusão
 
 Antes de incorporar um documento:

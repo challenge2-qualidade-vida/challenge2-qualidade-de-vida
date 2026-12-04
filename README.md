@@ -158,6 +158,8 @@ Esse comando instala as bibliotecas necessárias e prepara o ambiente virtual ut
 
 Aguarde a conclusão da instalação antes de continuar.
 
+Os dados brutos (`data/raw/`) e os PDFs da base de conhecimento ficam no DagsHub, versionados com o DVC. Para baixá-los, peça acesso ao repositório no DagsHub, configure o seu token e rode `dvc pull`. O passo a passo está em [docs/processo/dados-dvc.md](docs/processo/dados-dvc.md).
+
 ### 4. Configurar as variáveis de ambiente
 
 O projeto disponibiliza o arquivo `.env.example`, que contém configurações de referência.
