@@ -18,7 +18,7 @@ const DICAS: [string, string][] = [
 
 const PERSONAGENS = [
   { gato: "mia", nome: "Mia", papel: "Conversa e verificação", texto: "A cara do EconoMIA: conversa com você, chama os outros gatos, confere cada resposta e verifica alegações sobre alimentação." },
-  { gato: "recibaldo", nome: "Recibaldo", papel: "Recibos e boletos", texto: "Lê os seus recibos, separa os itens e os valores e pede para você conferir o que ficou duvidoso." },
+  { gato: "recibaldo", nome: "Recibaldo", papel: "Recibos", texto: "Lê a foto dos seus recibos, separa os itens e os valores e pede para você conferir o que ficou duvidoso. Boletos em breve." },
   { gato: "miauricio", nome: "Miau-ricio", papel: "Receitas e alimentação", texto: "Sugere receitas com o que você comprou e responde dúvidas sobre alimentação, sempre com as fontes." },
   { gato: "cifrao", nome: "Cifrão", papel: "Diagnóstico financeiro", texto: "Mostra o gasto do mês por categoria, o histórico e a tendência, e compara com a sua renda e o seu orçamento. Em breve." },
 ] as const;
