@@ -32,4 +32,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Deploy no k3s
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          OLLAMA_MODELO: ${{ vars.OLLAMA_MODELO }}
         run: scripts/servidor/deploy.sh
