@@ -46,7 +46,7 @@ def material(nome, cor, rugosidade=0.35, metal=0.0, transmissao=0.0, brilho=0.0)
 
 def hex_(h):
     h = h.lstrip("#")
-    return tuple((int(h[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4))
+    return tuple((int(h[i : i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4))
 
 
 def arredondar(obj, largura=0.08, segmentos=6):
@@ -71,8 +71,12 @@ def cubo(tam, pos=(0, 0, 0), mat=None, bisel=0.08, rot=(0, 0, 0)):
     return o
 
 
-def cilindro(raio, altura, pos=(0, 0, 0), rot=(0, 0, 0), mat=None, lados=48, bisel=0.03):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=lados, radius=raio, depth=altura, location=pos, rotation=rot)
+def cilindro(
+    raio, altura, pos=(0, 0, 0), rot=(0, 0, 0), mat=None, lados=48, bisel=0.03
+):
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=lados, radius=raio, depth=altura, location=pos, rotation=rot
+    )
     o = bpy.context.object
     if bisel:
         arredondar(o, bisel, 4)
@@ -84,7 +88,9 @@ def cilindro(raio, altura, pos=(0, 0, 0), rot=(0, 0, 0), mat=None, lados=48, bis
 
 
 def esfera(raio, pos, mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=raio, location=pos, segments=32, ring_count=16)
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        radius=raio, location=pos, segments=32, ring_count=16
+    )
     o = bpy.context.object
     bpy.ops.object.shade_smooth()
     o.data.materials.append(mat)
@@ -122,6 +128,7 @@ def luzes_e_camera():
         direcao = Vector((0, 0, 0)) - luz.location
         luz.rotation_euler = direcao.to_track_quat("-Z", "Y").to_euler()
         return luz
+
     area("chave", (-3, -4, 5), 900, 4)
     area("preenche", (4, -3, 1.5), 300, 5)
     area("contorno", (1, 4, 4), 500, 3)
@@ -162,14 +169,22 @@ def balao(rotulo=None):
     cor = AMARELO if rotulo else CREME
     m = material("balao", cor, 0.3, brilho=0.4)
     corpo = cubo((2.2, 0.7, 1.6), mat=m, bisel=0.34)
-    bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=0.32, depth=0.7, location=(-0.55, 0, -0.95), rotation=(0, math.radians(200), 0))
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=32,
+        radius1=0.32,
+        depth=0.7,
+        location=(-0.55, 0, -0.95),
+        rotation=(0, math.radians(200), 0),
+    )
     rabo = bpy.context.object
     rabo.scale.y = 0.75
     bpy.ops.object.shade_smooth()
     rabo.data.materials.append(m)
     objs = [corpo, rabo]
     if rotulo:
-        objs.append(texto(rotulo, 1.35, (0, -0.36, 0.02), material("letra", MARROM, 0.4)))
+        objs.append(
+            texto(rotulo, 1.35, (0, -0.36, 0.02), material("letra", MARROM, 0.4))
+        )
     else:
         ponto = material("ponto", AMARELO, 0.3, brilho=0.4)
         objs += [esfera(0.2, (x, -0.33, 0.02), ponto) for x in (-0.55, 0, 0.55)]
@@ -179,11 +194,31 @@ def balao(rotulo=None):
 def selo():
     """Selo verde com o sinal de conferido."""
     verde = material("verde", VERDE, 0.3, brilho=0.5)
-    disco = cilindro(1.1, 0.35, rot=(math.pi / 2, 0, 0), mat=verde, lados=24, bisel=0.12)
-    borda = cilindro(0.9, 0.38, rot=(math.pi / 2, 0, 0), mat=material("verde-claro", hex_("#5cc26a"), 0.3), bisel=0.08)
+    disco = cilindro(
+        1.1, 0.35, rot=(math.pi / 2, 0, 0), mat=verde, lados=24, bisel=0.12
+    )
+    borda = cilindro(
+        0.9,
+        0.38,
+        rot=(math.pi / 2, 0, 0),
+        mat=material("verde-claro", hex_("#5cc26a"), 0.3),
+        bisel=0.08,
+    )
     branco = material("branco", CREME, 0.3)
-    curto = cubo((0.6, 0.3, 0.24), pos=(-0.33, -0.28, -0.08), rot=(0, math.radians(45), 0), mat=branco, bisel=0.1)
-    longo = cubo((1.15, 0.3, 0.24), pos=(0.14, -0.28, 0.0), rot=(0, math.radians(-50), 0), mat=branco, bisel=0.1)
+    curto = cubo(
+        (0.6, 0.3, 0.24),
+        pos=(-0.33, -0.28, -0.08),
+        rot=(0, math.radians(45), 0),
+        mat=branco,
+        bisel=0.1,
+    )
+    longo = cubo(
+        (1.15, 0.3, 0.24),
+        pos=(0.14, -0.28, 0.0),
+        rot=(0, math.radians(-50), 0),
+        mat=branco,
+        bisel=0.1,
+    )
     grupo([disco, borda, curto, longo], (0, 0, math.radians(10)))
 
 
@@ -193,8 +228,15 @@ def livro():
     folhas = material("folhas", CREME, 0.6)
     a = cubo((1.6, 0.42, 2.0), mat=capa, bisel=0.08)
     b = cubo((1.45, 0.34, 1.9), pos=(0.1, 0, 0), mat=folhas, bisel=0.04)
-    fita = cubo((0.22, 0.05, 0.7), pos=(0.35, 0.18, -1.15), mat=material("fita", AMARELO, 0.35), bisel=0.02)
-    garfo = texto("♥", 0.8, (-0.05, -0.23, 0.1), material("enfeite", AMARELO, 0.3), 0.05)
+    fita = cubo(
+        (0.22, 0.05, 0.7),
+        pos=(0.35, 0.18, -1.15),
+        mat=material("fita", AMARELO, 0.35),
+        bisel=0.02,
+    )
+    garfo = texto(
+        "♥", 0.8, (-0.05, -0.23, 0.1), material("enfeite", AMARELO, 0.3), 0.05
+    )
     grupo([a, b, fita, garfo], (math.radians(-8), 0, math.radians(-18)))
 
 
@@ -203,38 +245,108 @@ def camera_foto():
     corpo = material("corpo", hex_("#3b3631"), 0.45, brilho=0.3)
     a = cubo((2.3, 0.9, 1.5), mat=corpo, bisel=0.22)
     topo = cubo((0.7, 0.6, 0.35), pos=(-0.55, 0.05, 0.85), mat=corpo, bisel=0.1)
-    faixa = cubo((2.32, 0.92, 0.3), pos=(0, 0, 0.35), mat=material("faixa", AMARELO, 0.35, brilho=0.4), bisel=0.12)
-    anel = cilindro(0.6, 0.5, pos=(0, -0.55, -0.05), rot=(math.pi / 2, 0, 0), mat=material("anel", hex_("#cfcfcf"), 0.25, metal=1), bisel=0.08)
-    lente = cilindro(0.42, 0.52, pos=(0, -0.58, -0.05), rot=(math.pi / 2, 0, 0), mat=material("lente", hex_("#2c4b78"), 0.05, brilho=1), bisel=0.06)
-    flash = cubo((0.35, 0.1, 0.22), pos=(0.75, -0.47, 0.35), mat=material("flash", CREME, 0.2), bisel=0.04)
+    faixa = cubo(
+        (2.32, 0.92, 0.3),
+        pos=(0, 0, 0.35),
+        mat=material("faixa", AMARELO, 0.35, brilho=0.4),
+        bisel=0.12,
+    )
+    anel = cilindro(
+        0.6,
+        0.5,
+        pos=(0, -0.55, -0.05),
+        rot=(math.pi / 2, 0, 0),
+        mat=material("anel", hex_("#cfcfcf"), 0.25, metal=1),
+        bisel=0.08,
+    )
+    lente = cilindro(
+        0.42,
+        0.52,
+        pos=(0, -0.58, -0.05),
+        rot=(math.pi / 2, 0, 0),
+        mat=material("lente", hex_("#2c4b78"), 0.05, brilho=1),
+        bisel=0.06,
+    )
+    flash = cubo(
+        (0.35, 0.1, 0.22),
+        pos=(0.75, -0.47, 0.35),
+        mat=material("flash", CREME, 0.2),
+        bisel=0.04,
+    )
     grupo([a, topo, faixa, anel, lente, flash], (0, 0, math.radians(-16)))
 
 
 def lapis():
     """Lápis amarelo deitado na diagonal."""
     madeira = material("madeira", hex_("#f0c896"), 0.6)
-    corpo = cilindro(0.28, 2.4, mat=material("lapis", AMARELO, 0.35, brilho=0.4), lados=6, bisel=0.03)
-    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.28, depth=0.6, location=(0, 0, -1.5), rotation=(math.pi, 0, 0))
+    corpo = cilindro(
+        0.28, 2.4, mat=material("lapis", AMARELO, 0.35, brilho=0.4), lados=6, bisel=0.03
+    )
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=6,
+        radius1=0.28,
+        depth=0.6,
+        location=(0, 0, -1.5),
+        rotation=(math.pi, 0, 0),
+    )
     ponta = bpy.context.object
     ponta.data.materials.append(madeira)
-    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.09, depth=0.2, location=(0, 0, -1.72), rotation=(math.pi, 0, 0))
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=24,
+        radius1=0.09,
+        depth=0.2,
+        location=(0, 0, -1.72),
+        rotation=(math.pi, 0, 0),
+    )
     grafite = bpy.context.object
     bpy.ops.object.shade_smooth()
     grafite.data.materials.append(material("grafite", hex_("#3a3a3a"), 0.3))
-    anel = cilindro(0.3, 0.3, pos=(0, 0, 1.35), mat=material("metal", hex_("#c9c9c9"), 0.25, metal=1), bisel=0.04)
-    borracha = cilindro(0.29, 0.4, pos=(0, 0, 1.68), mat=material("borracha", hex_("#ef8a96"), 0.5), bisel=0.1)
+    anel = cilindro(
+        0.3,
+        0.3,
+        pos=(0, 0, 1.35),
+        mat=material("metal", hex_("#c9c9c9"), 0.25, metal=1),
+        bisel=0.04,
+    )
+    borracha = cilindro(
+        0.29,
+        0.4,
+        pos=(0, 0, 1.68),
+        mat=material("borracha", hex_("#ef8a96"), 0.5),
+        bisel=0.1,
+    )
     grupo([corpo, ponta, grafite, anel, borracha], (0, math.radians(-48), 0))
 
 
 def lupa():
     """Lupa dourada, como as moedas, com o vidro azulado."""
     dourado = material("dourado", hex_("#e3b62f"), 0.22, metal=1)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.85, minor_radius=0.14, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0), major_segments=64, minor_segments=24)
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=0.85,
+        minor_radius=0.14,
+        location=(0, 0, 0),
+        rotation=(math.pi / 2, 0, 0),
+        major_segments=64,
+        minor_segments=24,
+    )
     aro = bpy.context.object
     bpy.ops.object.shade_smooth()
     aro.data.materials.append(dourado)
-    vidro = cilindro(0.8, 0.06, rot=(math.pi / 2, 0, 0), mat=material("vidro", hex_("#d6f1ff"), 0.02, transmissao=0.5, brilho=1), bisel=0.02)
-    cabo = cilindro(0.17, 1.3, pos=(1.12, 0, -1.12), rot=(0, math.radians(-45), 0), mat=material("cabo", hex_("#7a3b1f"), 0.4, brilho=0.4), bisel=0.08)
+    vidro = cilindro(
+        0.8,
+        0.06,
+        rot=(math.pi / 2, 0, 0),
+        mat=material("vidro", hex_("#d6f1ff"), 0.02, transmissao=0.5, brilho=1),
+        bisel=0.02,
+    )
+    cabo = cilindro(
+        0.17,
+        1.3,
+        pos=(1.12, 0, -1.12),
+        rot=(0, math.radians(-45), 0),
+        mat=material("cabo", hex_("#7a3b1f"), 0.4, brilho=0.4),
+        bisel=0.08,
+    )
     grupo([aro, vidro, cabo], (0, 0, math.radians(-8)))
 
 
@@ -248,7 +360,7 @@ ICONES = {
     "lupa": lupa,
 }
 
-so = sys.argv[sys.argv.index("--") + 2:] if "--" in sys.argv else []
+so = sys.argv[sys.argv.index("--") + 2 :] if "--" in sys.argv else []
 for nome, fazer in ICONES.items():
     if so and nome not in so:
         continue
