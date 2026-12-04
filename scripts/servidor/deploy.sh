@@ -31,6 +31,9 @@ if ! k get secrets >/dev/null; then
   echo "Não foi possível acessar o namespace $NS no k3s (confira KUBECONFIG=${KUBECONFIG:-<vazia>})."
   exit 1
 fi
+CONFIGURACAO=scripts/servidor/configuracao-deploy.sh
+"$CONFIGURACAO" conferir
+"$CONFIGURACAO" segredos
 if ! k get secret economia-segredos >/dev/null 2>&1; then
   echo "Falta o Secret economia-segredos no namespace $NS (veja docs/processo/servidor-producao.md)."
   exit 1
@@ -82,6 +85,7 @@ images:
   - name: economia-frontend
     newTag: "$TAG"
 KUST
+"$CONFIGURACAO" patches >> k8s/.deploy/kustomization.yaml
 kubectl apply -k k8s/.deploy
 
 voltar() {
