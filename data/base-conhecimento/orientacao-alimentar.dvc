@@ -1,0 +1,6 @@
+outs:
+- md5: 40a7dd81782c2d85d25516ee60c35fe8.dir
+  size: 64002959
+  nfiles: 5
+  hash: md5
+  path: orientacao-alimentar

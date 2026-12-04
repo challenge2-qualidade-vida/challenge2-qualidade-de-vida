@@ -146,6 +146,73 @@ def criar_verificar_alegacao(configuracao: Configuracao, langfuse=None):
     )
 
 
+def mostrar_progresso_do_caso(n, total, r) -> None:
+    marca = "ok " if r.acertou else "ERR"
+    retornos = f"{r.retornos} retorno(s) {','.join(r.destinos)}" if r.retornos else ""
+    print(
+        f"[{n:>2}/{total}] {marca} {r.id:<5} esperada={r.esperada:<9} "
+        f"obtida={r.obtida!s:<11} {'aprovada' if r.aprovado else 'reprovada'} "
+        f"{r.segundos:6.1f} s {retornos}",
+        flush=True,
+    )
+
+
+def gravar_resultado(dados: dict, resumo, saida: Path) -> None:
+    from economia.verificacao.aplicacao.avaliacao import tabela_markdown
+
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print("\n" + tabela_markdown(resumo))
+    print(f"\nResultado gravado em {saida}")
+
+
+def avaliar_pela_api(
+    args: argparse.Namespace, configuracao: Configuracao, casos
+) -> None:
+    """Avaliação de ponta a ponta (spec 140): cada alegação vai para a rota da API.
+
+    Vale a configuração com que a API foi iniciada (o orquestrador com os prompts
+    `production`); o resultado grava o LLM de `--llm` ou `OLLAMA_MODELO`, que o workflow
+    passa igual para a API e para cá.
+    """
+    import uuid
+
+    from economia.verificacao.aplicacao.avaliacao import resumir
+    from economia.verificacao.infraestrutura.verificar_pela_api import VerificarPelaApi
+
+    sessao = args.sessao or str(uuid.uuid4())
+    pela_api = VerificarPelaApi(args.api_url, sessao=sessao)
+    print(
+        f"{len(casos)} alegações pela API {pela_api.url} | LLM {configuracao.ollama_modelo}"
+        f" | sessão {sessao}",
+        flush=True,
+    )
+    resultados = []
+    for n, caso in enumerate(casos, start=1):
+        resultado = pela_api.avaliar_caso(caso)
+        resultados.append(resultado)
+        mostrar_progresso_do_caso(n, len(casos), resultado)
+    resumo = resumir(resultados)
+    dados = {
+        "caminho": "api",
+        "api_url": pela_api.url,
+        "sessao": sessao,
+        "data": datetime.now(UTC).isoformat(timespec="seconds"),
+        "maquina": descrever_maquina(),
+        "casos_arquivo": str(args.casos),
+        "modelo_llm": configuracao.ollama_modelo,
+        "modelo_embeddings": configuracao.modelo_embeddings,
+        "colecao": configuracao.colecao_pesquisa_evidencias,
+        "limiar_confianca": configuracao.limiar_confianca_verificacao,
+        "prompt_de_analise": PROMPT_DE_ANALISE,
+        "prompt_de_validacao": PROMPT_DE_VALIDACAO,
+        **asdict(resumo),
+    }
+    gravar_resultado(dados, resumo, args.saida)
+
+
 def comando_avaliar(args: argparse.Namespace) -> None:
     from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
         RegistroDeGeracoes,
@@ -157,7 +224,6 @@ def comando_avaliar(args: argparse.Namespace) -> None:
     from economia.verificacao.aplicacao.avaliacao import (
         avaliar,
         carregar_casos,
-        tabela_markdown,
     )
 
     configuracao = obter_configuracao()
@@ -166,6 +232,9 @@ def comando_avaliar(args: argparse.Namespace) -> None:
     casos = carregar_casos(args.casos)
     if args.limite_de_casos:
         casos = casos[: args.limite_de_casos]
+    if args.api_url:
+        avaliar_pela_api(args, configuracao, casos)
+        return
 
     langfuse = criar_cliente(configuracao)
     prompts = PromptsDoLangfuse(langfuse)
@@ -184,17 +253,7 @@ def comando_avaliar(args: argparse.Namespace) -> None:
 
     print(f"{len(casos)} alegações | LLM {configuracao.ollama_modelo}", flush=True)
 
-    def progresso(n, total, r) -> None:
-        marca = "ok " if r.acertou else "ERR"
-        retornos = (
-            f"{r.retornos} retorno(s) {','.join(r.destinos)}" if r.retornos else ""
-        )
-        print(
-            f"[{n:>2}/{total}] {marca} {r.id:<5} esperada={r.esperada:<9} "
-            f"obtida={r.obtida!s:<11} {'aprovada' if r.aprovado else 'reprovada'} "
-            f"{r.segundos:6.1f} s {retornos}",
-            flush=True,
-        )
+    progresso = mostrar_progresso_do_caso
 
     resumo = avaliar(
         casos,
@@ -229,12 +288,93 @@ def comando_avaliar(args: argparse.Namespace) -> None:
         "versoes_dos_prompts": dict(prompts.versoes),
         **asdict(resumo),
     }
-    args.saida.parent.mkdir(parents=True, exist_ok=True)
-    args.saida.write_text(
-        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    gravar_resultado(dados, resumo, args.saida)
+
+
+PASTA_DA_BASE = Path("data/base-conhecimento")
+PASTA_DAS_LICENCAS = "evidencias-licencas"
+
+
+def ler_base(pasta: Path) -> tuple[list[dict], dict[str, str], set[str]]:
+    """Fontes do manifesto, textos das licenças e PDFs locais (caminhos relativos à base)."""
+    fontes = json.loads((pasta / "fontes.json").read_text(encoding="utf-8"))["fontes"]
+    licencas = {
+        p.name: p.read_text(encoding="utf-8", errors="ignore")
+        for p in (pasta / PASTA_DAS_LICENCAS).glob("*.md")
+    }
+    pdfs = {
+        p.relative_to(pasta).as_posix()
+        for p in pasta.rglob("*.pdf")
+        if p.relative_to(pasta).parts[0] != PASTA_DAS_LICENCAS
+    }
+    return fontes, licencas, pdfs
+
+
+def comando_conferir_dados(args: argparse.Namespace) -> None:
+    """Conferência dos dados da verificação (spec 140): casos, base de evidências e índice."""
+    from economia.compartilhado.conferencia import Problema, formatar, gravar
+    from economia.pesquisa_evidencias.aplicacao.conferencia_da_base import (
+        conferir_indice,
+        conferir_manifesto,
     )
-    print("\n" + tabela_markdown(resumo))
-    print(f"\nResultado gravado em {args.saida}")
+    from economia.verificacao.aplicacao.conferencia_dos_dados import conferir_casos
+
+    configuracao = obter_configuracao()
+    casos = json.loads(args.casos.read_text(encoding="utf-8")).get("casos", [])
+    conferencia = conferir_casos(casos)
+    fontes, licencas, pdfs = ler_base(args.base)
+    conferencia = conferencia.juntar(conferir_manifesto(fontes, licencas, pdfs))
+    colecao = configuracao.colecao_pesquisa_evidencias
+    from qdrant_client import QdrantClient
+
+    from economia.pesquisa_evidencias.infraestrutura.repositorio_qdrant import (
+        RepositorioQdrant,
+    )
+
+    cliente = QdrantClient(url=configuracao.qdrant_url, timeout=60)
+    if cliente.collection_exists(colecao):
+        indexados = RepositorioQdrant(cliente, colecao).resumo_por_arquivo()
+        conferencia = conferencia.juntar(conferir_indice(fontes, indexados))
+    else:
+        conferencia.problemas.append(
+            Problema("colecao_ausente", colecao, "a coleção não existe")
+        )
+    print(formatar(conferencia, f"Dados da verificação ({args.casos.name}, {colecao})"))
+    gravar(conferencia, args.saida)
+    if not conferencia.ok:
+        raise SystemExit(1)
+
+
+def comando_coletar_notas(args: argparse.Namespace) -> None:
+    """Notas do juiz do veredito da avaliação pela API (spec 140)."""
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AVALIADOR_DO_VEREDITO,
+    )
+    from economia.compartilhado.infraestrutura.notas_langfuse import (
+        acrescentar_notas_ao_resultado,
+        formatar_notas,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+
+    langfuse = criar_cliente(obter_configuracao())
+    if langfuse is None:
+        raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
+    dados = json.loads(args.resultado.read_text(encoding="utf-8"))
+    id_por_texto = {r["alegacao"]: r["id"] for r in dados.get("resultados", [])}
+    notas = acrescentar_notas_ao_resultado(
+        args.resultado,
+        langfuse,
+        AVALIADOR_DO_VEREDITO.observacao,
+        "alegacao",
+        id_por_texto,
+        [AVALIADOR_DO_VEREDITO.nome],
+        args.tempo_limite,
+        args.intervalo,
+    )
+    print(formatar_notas(notas))
+    print(f"\nNotas gravadas em {args.resultado} (campo juiz)")
 
 
 def criar_parser() -> argparse.ArgumentParser:
@@ -273,7 +413,35 @@ def criar_parser() -> argparse.ArgumentParser:
     avaliar.add_argument(
         "--limite-de-casos", type=int, help="Roda só os primeiros N casos (piloto)"
     )
+    avaliar.add_argument(
+        "--api-url",
+        help="Avalia pela API (ex.: http://127.0.0.1:8010), com as mesmas métricas (spec 140)",
+    )
+    avaliar.add_argument(
+        "--sessao",
+        help="UUID v4 da sessão no Langfuse (padrão: um novo por execução; só com --api-url)",
+    )
     avaliar.set_defaults(funcao=comando_avaliar)
+
+    conferir = comandos.add_parser(
+        "conferir-dados",
+        help="Confere os casos, a base de evidências e o índice (spec 140)",
+    )
+    conferir.add_argument(
+        "--casos", type=Path, default=Path("data/avaliacao/verificacao/casos_v1.json")
+    )
+    conferir.add_argument("--base", type=Path, default=PASTA_DA_BASE)
+    conferir.add_argument("--saida", type=Path, help="Grava a conferência em JSON")
+    conferir.set_defaults(funcao=comando_conferir_dados)
+
+    notas = comandos.add_parser(
+        "coletar-notas-do-juiz",
+        help="Acrescenta ao resultado da avaliação pela API as notas do juiz (spec 140)",
+    )
+    notas.add_argument("--resultado", type=Path, required=True)
+    notas.add_argument("--tempo-limite", type=float, default=900)
+    notas.add_argument("--intervalo", type=float, default=30)
+    notas.set_defaults(funcao=comando_coletar_notas)
     return parser
 
 

@@ -1,0 +1,6 @@
+outs:
+- md5: 0fee5f0c59e164365d534dc509389e9f.dir
+  size: 744346
+  nfiles: 1
+  hash: md5
+  path: composicao-nutricional

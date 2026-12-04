@@ -6,6 +6,9 @@ from typing import Any
 
 from qdrant_client import QdrantClient, models
 
+from economia.pesquisa_evidencias.aplicacao.conferencia_da_base import (
+    DocumentoIndexado,
+)
 from economia.pesquisa_evidencias.dominio.modelos import (
     DocumentoEvidencia,
     EvidenciaRecuperada,
@@ -125,6 +128,32 @@ class RepositorioQdrant:
                     distance=models.Distance.COSINE,
                 ),
             )
+
+    def resumo_por_arquivo(self, lote: int = 256) -> dict[str, DocumentoIndexado]:
+        """Pontos e hashes de cada arquivo da coleção, para a conferência dos dados (spec 140)."""
+        pontos: dict[str, int] = {}
+        hashes: dict[str, set[str]] = {}
+        deslocamento = None
+        while True:
+            registros, deslocamento = self._cliente.scroll(
+                collection_name=self.colecao,
+                limit=lote,
+                offset=deslocamento,
+                with_payload=["arquivo", "hash_sha256"],
+                with_vectors=False,
+            )
+            for registro in registros:
+                carga = registro.payload or {}
+                arquivo = str(carga.get("arquivo") or "")
+                pontos[arquivo] = pontos.get(arquivo, 0) + 1
+                if carga.get("hash_sha256"):
+                    hashes.setdefault(arquivo, set()).add(carga["hash_sha256"])
+            if deslocamento is None:
+                break
+        return {
+            arquivo: DocumentoIndexado(n, frozenset(hashes.get(arquivo, ())))
+            for arquivo, n in pontos.items()
+        }
 
     def excluir_documento(self, documento_id: str) -> None:
         """Remove todos os pontos associados a um documento."""

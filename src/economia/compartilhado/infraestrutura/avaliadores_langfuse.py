@@ -23,11 +23,25 @@ ADAPTADORES_DO_GEMINI = ("google-ai-studio", "google-vertex-ai")
 NOME_DA_REGRA = "miau-ricio: juiz no tráfego real"
 OBSERVACAO_AVALIADA = "miau-ricio.pergunta"
 
-# variáveis do prompt → onde estão na observação raiz (ver economia.api.observabilidade)
+OBSERVACAO_DA_VERIFICACAO = "verificacao.alegacao"
+# avaliação de ponta a ponta pela API (spec 140): ambiente próprio, todas as respostas julgadas
+AMBIENTE_PONTA_A_PONTA = "ponta_a_ponta"
+REGRA_PONTA_A_PONTA_RECEITAS = "miau-ricio: juiz na avaliação ponta a ponta"
+REGRA_PONTA_A_PONTA_VERIFICACAO = "verificação: juiz na avaliação ponta a ponta"
+
+# observação → variáveis do prompt → onde estão na observação raiz
+# (ver economia.api.observabilidade e verificacao.aplicacao.verificar_alegacao)
 _ORIGENS = {
-    "pergunta": ("input", "$.pergunta"),
-    "resposta": ("output", "$.texto"),
-    "trechos": ("output", "$.trechos"),
+    OBSERVACAO_AVALIADA: {
+        "pergunta": ("input", "$.pergunta"),
+        "resposta": ("output", "$.texto"),
+        "trechos": ("output", "$.trechos"),
+    },
+    OBSERVACAO_DA_VERIFICACAO: {
+        "alegacao": ("input", "$.alegacao"),
+        "mensagem": ("output", "$.mensagem"),
+        "evidencias": ("output", "$.evidencias_citadas"),
+    },
 }
 
 
@@ -37,6 +51,7 @@ class Avaliador:
     descricao: str
     prompt: str  # prompt `juiz/<prompt>` no Langfuse
     variaveis: tuple[str, ...]
+    observacao: str = OBSERVACAO_AVALIADA
 
 
 AVALIADORES = (
@@ -53,6 +68,15 @@ AVALIADORES = (
         variaveis=("pergunta", "resposta"),
     ),
 )
+
+AVALIADOR_DO_VEREDITO = Avaliador(
+    nome="veredito",
+    descricao="A mensagem final da verificação é fiel às evidências citadas (spec 140)",
+    prompt="veredito",
+    variaveis=("alegacao", "mensagem", "evidencias"),
+    observacao=OBSERVACAO_DA_VERIFICACAO,
+)
+TODOS_OS_AVALIADORES = (*AVALIADORES, AVALIADOR_DO_VEREDITO)
 
 
 class SemConexaoDoGemini(RuntimeError):
@@ -83,8 +107,8 @@ def corpo_do_avaliador(
         "variable_mapping": [
             {
                 "variable": variavel,
-                "source": _ORIGENS[variavel][0],
-                "json_path": _ORIGENS[variavel][1],
+                "source": _ORIGENS[avaliador.observacao][variavel][0],
+                "json_path": _ORIGENS[avaliador.observacao][variavel][1],
             }
             for variavel in avaliador.variaveis
         ],
@@ -99,11 +123,15 @@ def corpo_do_avaliador(
 
 
 def corpo_da_regra(
-    ids_dos_avaliadores: Sequence[str], amostra: float, ambientes: Sequence[str]
+    ids_dos_avaliadores: Sequence[str],
+    amostra: float,
+    ambientes: Sequence[str],
+    nome: str = NOME_DA_REGRA,
+    observacao: str = OBSERVACAO_AVALIADA,
 ) -> dict:
     """Regra sobre a observação raiz de cada pergunta respondida, sem as que deram erro."""
     return {
-        "name": NOME_DA_REGRA,
+        "name": nome,
         "enabled": True,
         "sampling": amostra,
         "filter": [
@@ -111,7 +139,7 @@ def corpo_da_regra(
                 "type": "stringOptions",
                 "column": "name",
                 "operator": "any of",
-                "value": [OBSERVACAO_AVALIADA],
+                "value": [observacao],
             },
             {
                 "type": "stringOptions",
@@ -243,6 +271,37 @@ class ApiDoLangfuse:
         ).id
 
 
+def _garantir_avaliadores(
+    api: ApiDoLangfuse,
+    avaliadores: Sequence[Avaliador],
+    modelo: str,
+    carregar_prompt: Callable[[str, str], str],
+) -> dict[str, str]:
+    """Cria ou atualiza cada evaluator; só atualiza quando algo mudou. Nome → id."""
+    provedor = provedor_do_gemini(api.conexoes())
+    existentes = api.avaliadores()
+    ids = {}
+    for avaliador in avaliadores:
+        corpo = corpo_do_avaliador(
+            avaliador, provedor, modelo, carregar_prompt("juiz", avaliador.prompt)
+        )
+        existente = existentes.get(avaliador.nome)
+        if existente and not precisa_atualizar(existente, corpo):
+            ids[avaliador.nome] = existente["id"]
+        elif existente:
+            ids[avaliador.nome] = api.atualizar_avaliador(existente["id"], corpo)
+        else:
+            ids[avaliador.nome] = api.criar_avaliador(corpo)
+    return ids
+
+
+def _garantir_regra(api: ApiDoLangfuse, corpo: dict, regras: dict[str, str]) -> str:
+    nome = corpo["name"]
+    if nome in regras:
+        return api.atualizar_regra(regras[nome], corpo)
+    return api.criar_regra(corpo)
+
+
 def criar_avaliadores(
     api: ApiDoLangfuse,
     modelo: str,
@@ -254,25 +313,35 @@ def criar_avaliadores(
 
     `carregar_prompt(agente, nome)` lê o prompt do juiz (`PromptsDoLangfuse.carregar`).
     """
-    provedor = provedor_do_gemini(api.conexoes())
-    existentes = api.avaliadores()
-    ids = {}
-    for avaliador in AVALIADORES:
-        corpo = corpo_do_avaliador(
-            avaliador, provedor, modelo, carregar_prompt("juiz", avaliador.prompt)
-        )
-        existente = existentes.get(avaliador.nome)
-        if existente and not precisa_atualizar(existente, corpo):
-            ids[avaliador.nome] = existente["id"]
-        elif existente:
-            ids[avaliador.nome] = api.atualizar_avaliador(existente["id"], corpo)
-        else:
-            ids[avaliador.nome] = api.criar_avaliador(corpo)
-
+    ids = _garantir_avaliadores(api, AVALIADORES, modelo, carregar_prompt)
     regra = corpo_da_regra(list(ids.values()), amostra, ambientes)
+    ids[NOME_DA_REGRA] = _garantir_regra(api, regra, api.regras())
+    return ids
+
+
+def criar_avaliacao_ponta_a_ponta(
+    api: ApiDoLangfuse, modelo: str, carregar_prompt: Callable[[str, str], str]
+) -> dict[str, str]:
+    """Juiz da avaliação de ponta a ponta (spec 140): os três evaluators e duas regras.
+
+    As regras valem só no ambiente `ponta_a_ponta`, com 100% das respostas: a regra do
+    tráfego real (20%) não muda. Devolve nome → id dos evaluators e das regras.
+    """
+    ids = _garantir_avaliadores(api, TODOS_OS_AVALIADORES, modelo, carregar_prompt)
     regras = api.regras()
-    if NOME_DA_REGRA in regras:
-        ids[NOME_DA_REGRA] = api.atualizar_regra(regras[NOME_DA_REGRA], regra)
-    else:
-        ids[NOME_DA_REGRA] = api.criar_regra(regra)
+    receitas = corpo_da_regra(
+        [ids[a.nome] for a in AVALIADORES],
+        1.0,
+        [AMBIENTE_PONTA_A_PONTA],
+        nome=REGRA_PONTA_A_PONTA_RECEITAS,
+    )
+    verificacao = corpo_da_regra(
+        [ids[AVALIADOR_DO_VEREDITO.nome]],
+        1.0,
+        [AMBIENTE_PONTA_A_PONTA],
+        nome=REGRA_PONTA_A_PONTA_VERIFICACAO,
+        observacao=OBSERVACAO_DA_VERIFICACAO,
+    )
+    for corpo in (receitas, verificacao):
+        ids[corpo["name"]] = _garantir_regra(api, corpo, regras)
     return ids
