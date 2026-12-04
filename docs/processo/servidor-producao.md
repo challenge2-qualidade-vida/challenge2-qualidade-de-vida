@@ -87,6 +87,22 @@ grep -q 'KUBECONFIG=' ~/.bashrc || echo 'export KUBECONFIG="$HOME/.kube/config"'
 export KUBECONFIG="$HOME/.kube/config"
 ```
 
+### Segredos e modelo no GitHub Actions
+
+O workflow `Deploy da produção` lê o ambiente `producao` (**Settings > Environments**), que só aceita a branch `main`:
+
+| Tipo | Nome | Para quê |
+| --- | --- | --- |
+| Secret | `POSTGRES_PASSWORD` | Senha do PostgreSQL |
+| Secret | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Langfuse da produção |
+| Variável | `OLLAMA_MODELO` | Modelo do LLM. Sem ela, vale o padrão do código |
+
+A cada deploy, os quatro secrets substituem o `economia-segredos` inteiro. Uma chave posta só no `producao.env` se perde, então uma chave nova entra também no workflow e no [configuracao-deploy.sh](../../scripts/servidor/configuracao-deploy.sh). O `producao.env` fica para preparar uma máquina do zero. O GitHub não mostra o valor de um secret salvo: guarde uma cópia em um gerenciador de senhas.
+
+- **Trocar o modelo:** rode `ollama pull <modelo>` no servidor, mude a variável (`gh variable set OLLAMA_MODELO --env producao`) e rode o workflow **Deploy da produção**. O deploy para antes do build se o modelo não estiver baixado.
+- **Trocar a senha do banco:** mude antes no PostgreSQL (`ALTER USER`) e depois o secret. O deploy recusa uma senha diferente da que está em uso.
+- **Rollback:** o `rollout undo` volta a imagem e o modelo, mas não o conteúdo do Secret.
+
 ## 4. Primeiro deploy
 
 1. Rode o workflow **Deploy da produção** pela aba **Actions** (botão **Run workflow** na `main`), ou faça o merge de um PR na `main`.
