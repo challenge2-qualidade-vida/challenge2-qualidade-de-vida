@@ -104,6 +104,11 @@ def test_para_a_api_traz_os_trechos_recuperados_com_score_e_fonte():
     ]
     assert saida.limiar == 0.885
     assert saida.trechos_recuperados[0].origem == "afrodite.json"
+    # documento e seção, para a avaliação pela API medir a fonte esperada e o Hit@5 (spec 140)
+    assert [(t.documento_id, t.secao) for t in saida.trechos_recuperados] == [
+        (a.documento_id, a.secao),
+        (b.documento_id, b.secao),
+    ]
 
 
 def test_resumo_do_trecho_e_curto_e_corta_na_palavra():

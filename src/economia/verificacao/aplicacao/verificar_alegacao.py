@@ -29,7 +29,11 @@ from economia.verificacao.aplicacao.orquestracao import (
     proximo_no,
 )
 from economia.verificacao.aplicacao.validar_analise import ValidarAnalise
-from economia.verificacao.dominio.analise import Alegacao, AnaliseDaAlegacao
+from economia.verificacao.dominio.analise import (
+    Alegacao,
+    AnaliseDaAlegacao,
+    evidencias_citadas,
+)
 from economia.verificacao.dominio.evidencias import EvidenciaRecuperada
 from economia.verificacao.dominio.veredito import PerfilDeLeitura, Veredito
 
@@ -117,6 +121,22 @@ def descrever_analise(analise: AnaliseDaAlegacao | None) -> dict[str, Any]:
     }
 
 
+TAMANHO_DO_TRECHO_NO_REGISTRO = 1500
+
+
+def trechos_citados(estado: EstadoDaVerificacao) -> list[dict[str, str]]:
+    """Trechos das evidências citadas na análise final, para o registro da verificação."""
+    if estado.analise is None:
+        return []
+    return [
+        {
+            "fonte": e.documento.fonte.titulo,
+            "texto": e.trecho.texto[:TAMANHO_DO_TRECHO_NO_REGISTRO],
+        }
+        for e in evidencias_citadas(estado.analise, estado.evidencias)
+    ]
+
+
 class VerificarAlegacao:
     def __init__(
         self,
@@ -162,6 +182,10 @@ class VerificarAlegacao:
                     ),
                     "aprovado_pela_validacao": final.veredito.aprovado_pela_validacao,
                     "retornos": final.retornos,
+                    # o juiz do veredito (spec 140) confere a mensagem contra os trechos
+                    # citados; o cliente do Langfuse mascara tudo antes de enviar (RN30)
+                    "mensagem": final.veredito.mensagem,
+                    "evidencias_citadas": trechos_citados(final),
                 }
             )
         return ResultadoDaVerificacao(

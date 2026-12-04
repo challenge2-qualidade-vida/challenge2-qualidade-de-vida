@@ -1,0 +1,70 @@
+name: Ponta a ponta
+
+# Avaliação de ponta a ponta pela API (spec 140), disparada à mão. Roda no runner self-hosted do
+# servidor da equipe, que tem o Ollama e o Qdrant: sobe uma API de teste com o LLM escolhido numa
+# porta própria, ao lado da produção, e manda as perguntas das receitas e as alegações da
+# verificação pela API. Confere os dados, coleta as notas do juiz (Gemini no Langfuse, ambiente
+# ponta_a_ponta) e publica o relatório no resumo da execução e como artefato.
+#
+# A produção não é tocada (nem o k3s, nem a porta, nem os dados), mas a API de teste divide a GPU
+# com ela: rode fora do horário de uso. Pré-requisito no servidor: o modelo baixado no Ollama
+# (ex.: ollama pull gemma3:12b). Guia do runner em docs/processo/runner-self-hosted.md.
+#
+# Só quem tem escrita no repositório dispara um workflow_dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      llm:
+        description: Modelo do Ollama da API de teste
+        default: gemma3:12b
+        required: true
+      juiz:
+        description: Coletar as notas do juiz (Gemini no Langfuse)
+        type: boolean
+        default: true
+      limite:
+        description: Só as N primeiras perguntas e alegações (vazio = todas)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ponta-a-ponta
+  cancel-in-progress: false
+
+jobs:
+  ponta-a-ponta:
+    name: Ponta a ponta pela API (${{ inputs.llm }})
+    runs-on: [self-hosted, linux, ollama]
+    timeout-minutes: 240
+    env:
+      QDRANT_URL: http://localhost:6333
+      OLLAMA_URL: http://localhost:11434
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL || 'https://us.cloud.langfuse.com' }}
+      JUIZ: ${{ inputs.juiz }}
+      LIMITE: ${{ inputs.limite }}
+      LLM: ${{ inputs.llm }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Poetry no PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Instalar as dependências
+        run: poetry install --no-interaction --only main
+      - name: Avaliação de ponta a ponta
+        run: scripts/avaliar-ponta-a-ponta.sh "$RUNNER_TEMP/ponta-a-ponta" "$LLM" 8010
+      - name: Relatório no resumo
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/ponta-a-ponta/relatorio.md" ]; then
+            cat "$RUNNER_TEMP/ponta-a-ponta/relatorio.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Guardar os resultados
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ponta-a-ponta-${{ github.run_number }}
+          path: ${{ runner.temp }}/ponta-a-ponta/
+          if-no-files-found: ignore

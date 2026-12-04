@@ -473,13 +473,120 @@ def _agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def mostrar_e_gravar_respostas(
+    dados: dict, resumo, run: str, saida: Path, url_do_run=None
+) -> None:
+    """Imprime as métricas da avaliação das respostas e grava o resultado em JSON."""
+    import json
+
+    def taxa(valor) -> str:
+        return "—" if valor is None else f"{valor:.0%}"
+
+    def numero(valor) -> str:
+        return "—" if valor is None else f"{valor:.3f}"
+
+    print(f"\n{resumo.perguntas} perguntas | {run}")
+    for rotulo, chave in (
+        ("Acurácia do comportamento", "acuracia"),
+        ("Taxa de resposta", "taxa_de_resposta"),
+        ("Recusa correta (RN11)", "recusa_correta"),
+        ("Aviso de preço (RN04)", "aviso_de_preco"),
+        ("Fonte esperada citada", "fonte_esperada"),
+        ("Hit@5", "hit"),
+    ):
+        print(f"  {rotulo:<28} {taxa(dados[chave]):>6}")
+    for rotulo, chave in (
+        ("ROUGE-1 F1", "rouge_1"),
+        ("ROUGE-L F1", "rouge_l"),
+        ("Cosseno com a referência", "cosseno"),
+    ):
+        print(f"  {rotulo:<28} {numero(dados[chave]):>6}")
+    print(
+        f"  {'Latência média / máxima':<28} {resumo.latencia_media:5.1f} s / {resumo.latencia_maxima:.1f} s"
+    )
+    if resumo.falsas_recusas:
+        print(f"  Falsas recusas: {', '.join(resumo.falsas_recusas)}")
+    if resumo.respostas_indevidas:
+        print(f"  Respostas indevidas: {', '.join(resumo.respostas_indevidas)}")
+
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"\nResultado gravado em {saida}")
+    if url_do_run:
+        print(f"Run no Langfuse: {url_do_run}")
+
+
+def mostrar_progresso_da_resposta(n, total, r) -> None:
+    marca = "ok " if r.acertou else "ERR"
+    fonte = {True: "fonte ok", False: "fonte errada", None: ""}[r.fonte_esperada]
+    rouge = "" if r.rouge_l is None else f"ROUGE-L {r.rouge_l:.2f}"
+    print(
+        f"[{n:>3}/{total}] {marca} {r.id:<5} esperado={r.esperado:<15} "
+        f"obtido={r.obtido:<15} {r.segundos:6.1f} s {fonte} {rouge}",
+        flush=True,
+    )
+
+
+def avaliar_respostas_pela_api(args, configuracao: Configuracao, perguntas) -> None:
+    """Avaliação de ponta a ponta (spec 140): cada pergunta vai para a rota da API.
+
+    As métricas são as mesmas da avaliação pela CLI. A configuração que vale é a da API (o
+    LLM, os prompts e a coleção com que ela foi iniciada); o resultado grava o LLM informado
+    em `--llm` (ou `OLLAMA_MODELO`), que o workflow passa igual para a API e para cá.
+    Todas as perguntas vão na mesma sessão, para a coleta das notas do juiz.
+    """
+    import uuid
+    from dataclasses import asdict
+
+    from economia.receitas.aplicacao.avaliacao_respostas import avaliar_respostas
+    from economia.receitas.infraestrutura.responder_pela_api import ResponderPelaApi
+
+    sessao = args.sessao or str(uuid.uuid4())
+    responder = ResponderPelaApi(args.api_url, sessao=sessao)
+    run = f"api-{configuracao.ollama_modelo}" + (
+        f"-{args.sufixo_run}" if args.sufixo_run else ""
+    )
+    execucao = {
+        "modo": "rag",
+        "caminho": "api",
+        "api_url": responder.url,
+        "sessao": sessao,
+        "run": run,
+        "maquina": descrever_maquina(),
+        "data": _agora(),
+        "perguntas_arquivo": str(args.perguntas),
+        "colecao": configuracao.colecao,
+        "modelo_embeddings": configuracao.modelo_embeddings,
+        "modelo_llm": configuracao.ollama_modelo,
+        "llm": descrever_llm(configuracao),
+        "limiar": configuracao.limiar_similaridade,
+        "prompt_de_resposta": configuracao.prompt_de_resposta,
+        "resposta_estruturada": configuracao.resposta_estruturada,
+        "segunda_tentativa_de_citacao": configuracao.segunda_tentativa_de_citacao,
+    }
+    print(
+        f"Execução {run} pela API {responder.url} | {len(perguntas)} perguntas | sessão {sessao}",
+        flush=True,
+    )
+    # o e5 local calcula só o cosseno com a referência; a busca é a da API
+    resumo = avaliar_respostas(
+        perguntas,
+        responder.responder,
+        ao_progredir=mostrar_progresso_da_resposta,
+        gerador=criar_gerador(configuracao),
+    )
+    dados = {**execucao, "langfuse_run": None, **asdict(resumo)}
+    mostrar_e_gravar_respostas(dados, resumo, run, args.saida)
+
+
 def comando_avaliar_respostas(args: argparse.Namespace) -> None:
     """Roda o caso de uso (RAG ou LLM puro) em cada pergunta e grava o resultado.
 
     Com as chaves do Langfuse, a execução vira um run do dataset das perguntas, com a busca e
     as chamadas ao LLM registradas e as métricas como pontuações. Sem as chaves, nada é enviado.
     """
-    import json
     from dataclasses import asdict
     from functools import partial
 
@@ -508,6 +615,9 @@ def comando_avaliar_respostas(args: argparse.Namespace) -> None:
         perguntas = [p for p in perguntas if p.categoria in args.categorias]
     if args.limite:
         perguntas = perguntas[: args.limite]
+    if args.api_url:
+        avaliar_respostas_pela_api(args, configuracao, perguntas)
+        return
 
     from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
         RegistroDeGeracoes,
@@ -566,15 +676,7 @@ def comando_avaliar_respostas(args: argparse.Namespace) -> None:
     }
     print(f"Execução {run} | {len(perguntas)} perguntas", flush=True)
 
-    def progresso(n, total, r) -> None:
-        marca = "ok " if r.acertou else "ERR"
-        fonte = {True: "fonte ok", False: "fonte errada", None: ""}[r.fonte_esperada]
-        rouge = "" if r.rouge_l is None else f"ROUGE-L {r.rouge_l:.2f}"
-        print(
-            f"[{n:>3}/{total}] {marca} {r.id:<5} esperado={r.esperado:<15} "
-            f"obtido={r.obtido:<15} {r.segundos:6.1f} s {fonte} {rouge}",
-            flush=True,
-        )
+    progresso = mostrar_progresso_da_resposta
 
     avaliar = partial(avaliar_pergunta, responder=caso.responder, gerador=gerador)
     url_do_run = None
@@ -602,44 +704,7 @@ def comando_avaliar_respostas(args: argparse.Namespace) -> None:
             perguntas, caso.responder, ao_progredir=progresso, gerador=gerador
         )
     dados = {**execucao, "langfuse_run": url_do_run, **asdict(resumo)}
-
-    def taxa(valor) -> str:
-        return "—" if valor is None else f"{valor:.0%}"
-
-    def numero(valor) -> str:
-        return "—" if valor is None else f"{valor:.3f}"
-
-    print(f"\n{resumo.perguntas} perguntas | {run}")
-    for rotulo, chave in (
-        ("Acurácia do comportamento", "acuracia"),
-        ("Taxa de resposta", "taxa_de_resposta"),
-        ("Recusa correta (RN11)", "recusa_correta"),
-        ("Aviso de preço (RN04)", "aviso_de_preco"),
-        ("Fonte esperada citada", "fonte_esperada"),
-        ("Hit@5", "hit"),
-    ):
-        print(f"  {rotulo:<28} {taxa(dados[chave]):>6}")
-    for rotulo, chave in (
-        ("ROUGE-1 F1", "rouge_1"),
-        ("ROUGE-L F1", "rouge_l"),
-        ("Cosseno com a referência", "cosseno"),
-    ):
-        print(f"  {rotulo:<28} {numero(dados[chave]):>6}")
-    print(
-        f"  {'Latência média / máxima':<28} {resumo.latencia_media:5.1f} s / {resumo.latencia_maxima:.1f} s"
-    )
-    if resumo.falsas_recusas:
-        print(f"  Falsas recusas: {', '.join(resumo.falsas_recusas)}")
-    if resumo.respostas_indevidas:
-        print(f"  Respostas indevidas: {', '.join(resumo.respostas_indevidas)}")
-
-    args.saida.parent.mkdir(parents=True, exist_ok=True)
-    args.saida.write_text(
-        json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"\nResultado gravado em {args.saida}")
-    if url_do_run:
-        print(f"Run no Langfuse: {url_do_run}")
+    mostrar_e_gravar_respostas(dados, resumo, run, args.saida, url_do_run)
 
 
 def comando_criar_avaliadores(args: argparse.Namespace) -> None:
@@ -647,8 +712,10 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     from langfuse.api.core.api_error import ApiError
 
     from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AMBIENTE_PONTA_A_PONTA,
         ApiDoLangfuse,
         SemConexaoDoGemini,
+        criar_avaliacao_ponta_a_ponta,
         criar_avaliadores,
     )
     from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
@@ -660,13 +727,20 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     if langfuse is None:
         raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
     try:
-        ids = criar_avaliadores(
-            ApiDoLangfuse(langfuse.api),
-            configuracao.langfuse_modelo_juiz,
-            configuracao.langfuse_amostra_juiz,
-            configuracao.langfuse_ambientes_juiz,
-            criar_prompts(configuracao, langfuse).carregar,
-        )
+        if args.ponta_a_ponta:
+            ids = criar_avaliacao_ponta_a_ponta(
+                ApiDoLangfuse(langfuse.api),
+                configuracao.langfuse_modelo_juiz,
+                criar_prompts(configuracao, langfuse).carregar,
+            )
+        else:
+            ids = criar_avaliadores(
+                ApiDoLangfuse(langfuse.api),
+                configuracao.langfuse_modelo_juiz,
+                configuracao.langfuse_amostra_juiz,
+                configuracao.langfuse_ambientes_juiz,
+                criar_prompts(configuracao, langfuse).carregar,
+            )
     except SemConexaoDoGemini as erro:
         raise SystemExit(str(erro)) from erro
     except ApiError as erro:
@@ -676,6 +750,12 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
         ) from erro
     for nome, id in ids.items():
         print(f"{nome:<40} {id}")
+    if args.ponta_a_ponta:
+        print(
+            f"Juiz: {configuracao.langfuse_modelo_juiz}, 100% das respostas no ambiente "
+            f"{AMBIENTE_PONTA_A_PONTA}"
+        )
+        return
     print(
         f"Juiz: {configuracao.langfuse_modelo_juiz}, amostra de "
         f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
@@ -715,6 +795,85 @@ def comando_comparar_execucoes(args: argparse.Namespace) -> None:
             for d in diferencas
         ]
         print(f"  {categoria:<24} " + " | ".join(partes))
+
+
+def contar_pontos(url: str, colecao: str) -> int | None:
+    """Pontos da coleção do Qdrant, ou `None` se ela não existe."""
+    from qdrant_client import QdrantClient
+
+    cliente = QdrantClient(url=url, timeout=60)
+    if not cliente.collection_exists(colecao):
+        return None
+    return cliente.count(colecao, exact=True).count
+
+
+def comando_conferir_dados(args: argparse.Namespace) -> None:
+    """Conferência dos dados das receitas (spec 140): o conjunto de perguntas e o índice."""
+    import json
+
+    from economia.compartilhado.conferencia import conferir_contagem, formatar, gravar
+    from economia.receitas.aplicacao.conferencia_dos_dados import conferir_perguntas
+
+    configuracao = obter_configuracao()
+    dados = json.loads(args.perguntas.read_text(encoding="utf-8"))
+    conferencia = conferir_perguntas(dados.get("perguntas", []))
+    colecao = configuracao.colecao
+    manifesto = PASTA_DE_AVALIACAO / f"indexacao_{colecao}.json"
+    if manifesto.is_file():
+        esperado = json.loads(manifesto.read_text(encoding="utf-8"))["trechos"]
+        pontos = contar_pontos(configuracao.qdrant_url, colecao)
+        conferencia = conferencia.juntar(conferir_contagem(colecao, pontos, esperado))
+    else:
+        conferencia.avisos.append(
+            f"Sem o manifesto {manifesto}: a contagem da coleção {colecao} não foi conferida."
+        )
+    print(
+        formatar(conferencia, f"Dados das receitas ({args.perguntas.name}, {colecao})")
+    )
+    gravar(conferencia, args.saida)
+    if not conferencia.ok:
+        raise SystemExit(1)
+
+
+def comando_coletar_notas(args: argparse.Namespace) -> None:
+    """Notas do juiz (fidelidade e relevância) da avaliação pela API (spec 140)."""
+    import json
+
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AVALIADORES,
+        OBSERVACAO_AVALIADA,
+    )
+    from economia.compartilhado.infraestrutura.notas_langfuse import (
+        acrescentar_notas_ao_resultado,
+        formatar_notas,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+    from economia.receitas.aplicacao.avaliacao import carregar_perguntas
+
+    langfuse = criar_cliente(obter_configuracao())
+    if langfuse is None:
+        raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
+    dados = json.loads(args.resultado.read_text(encoding="utf-8"))
+    avaliadas = {r["id"] for r in dados.get("resultados", [])}
+    id_por_texto = {
+        p.pergunta: p.id
+        for p in carregar_perguntas(Path(dados["perguntas_arquivo"]))
+        if p.id in avaliadas
+    }
+    notas = acrescentar_notas_ao_resultado(
+        args.resultado,
+        langfuse,
+        OBSERVACAO_AVALIADA,
+        "pergunta",
+        id_por_texto,
+        [a.nome for a in AVALIADORES],
+        args.tempo_limite,
+        args.intervalo,
+    )
+    print(formatar_notas(notas))
+    print(f"\nNotas gravadas em {args.resultado} (campo juiz)")
 
 
 def criar_parser() -> argparse.ArgumentParser:
@@ -830,6 +989,14 @@ def criar_parser() -> argparse.ArgumentParser:
         default=None,
         help="pede ao LLM que reescreva citando quando a resposta vier sem citação",
     )
+    respostas_parser.add_argument(
+        "--api-url",
+        help="avalia pela API (ex.: http://127.0.0.1:8010), com as mesmas métricas (spec 140)",
+    )
+    respostas_parser.add_argument(
+        "--sessao",
+        help="UUID v4 da sessão no Langfuse (padrão: um novo por execução; só com --api-url)",
+    )
     respostas_parser.set_defaults(funcao=comando_avaliar_respostas)
 
     execucoes_parser = comandos.add_parser(
@@ -839,10 +1006,38 @@ def criar_parser() -> argparse.ArgumentParser:
     execucoes_parser.add_argument("depois", type=Path)
     execucoes_parser.set_defaults(funcao=comando_comparar_execucoes)
 
-    comandos.add_parser(
+    conferir_parser = comandos.add_parser(
+        "conferir-dados",
+        help="confere o conjunto de perguntas e a contagem do índice (spec 140)",
+    )
+    conferir_parser.add_argument(
+        "--perguntas", type=Path, default=PASTA_DE_AVALIACAO / "perguntas_rag_v3.json"
+    )
+    conferir_parser.add_argument(
+        "--saida", type=Path, help="grava a conferência em JSON"
+    )
+    conferir_parser.set_defaults(funcao=comando_conferir_dados)
+
+    avaliadores_parser = comandos.add_parser(
         "criar-avaliadores",
         help="cria ou atualiza os evaluators do Langfuse (Gemini como juiz)",
-    ).set_defaults(funcao=comando_criar_avaliadores)
+    )
+    avaliadores_parser.add_argument(
+        "--ponta-a-ponta",
+        action="store_true",
+        help="cria o juiz da avaliação pela API: fidelidade, relevância e veredito, com "
+        "100%% das respostas no ambiente ponta_a_ponta (spec 140)",
+    )
+    avaliadores_parser.set_defaults(funcao=comando_criar_avaliadores)
+
+    notas_parser = comandos.add_parser(
+        "coletar-notas-do-juiz",
+        help="acrescenta ao resultado da avaliação pela API as notas do juiz (spec 140)",
+    )
+    notas_parser.add_argument("--resultado", type=Path, required=True)
+    notas_parser.add_argument("--tempo-limite", type=float, default=900)
+    notas_parser.add_argument("--intervalo", type=float, default=30)
+    notas_parser.set_defaults(funcao=comando_coletar_notas)
 
     return parser
 
