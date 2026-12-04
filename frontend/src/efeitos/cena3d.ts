@@ -3,6 +3,7 @@
 // A tipagem completa deste arquivo é uma dívida registrada em frontend/README.md:
 // a cena usa muitos objetos do Three.js montados à mão, e tipá-los não muda o visual.
 import { ponte } from "./ponte";
+import { ATLAS, COLUNAS_ATLAS, LINHAS_ATLAS } from "./atlas-comida";
 
 // Cena 3D da EconoMIA (tópico 24): moedas que viram comida e caem na cesta.
 // O canvas fica fixo atrás do site, e os objetos seguem "palcos" do HTML, então
@@ -21,8 +22,6 @@ function temWebGL() {
 const COR = { ouro: 0xf5cf5f, mata: 0x6f8f4f, cesta: 0x2f6b3f, floresta: 0x463708 };
 
 // Alimentos: posição em img/comida.webp e anel de nutrição de cada um, na ordem dos anéis do cartão.
-const ATLAS = ["tomate", "banana", "ovo", "arroz", "cenoura", "laranja", "feijao_carioca", "repolho", "abobora", "leite", "frango_coxa", "macarrao", "maca", "batata", "mandioca", "cebola", "feijao_preto", "lentilha", "farinha_mandioca", "aveia", "acucar", "oleo_soja", "sardinha", "frango_peito", "patinho", "lombo_porco", "mucarela", "pao_frances"];
-const COLUNAS_ATLAS = 7, LINHAS_ATLAS = 4;
 const ANEIS = [
   { cor: "#f5cf5f", ids: ["arroz", "macarrao", "pao_frances", "batata", "mandioca", "farinha_mandioca", "acucar", "oleo_soja"] },
   { cor: "#d9603b", ids: ["ovo", "frango_coxa", "frango_peito", "patinho", "lombo_porco", "sardinha", "leite", "mucarela"] },
@@ -315,9 +314,8 @@ async function iniciar() {
 
   // ---------- Objetos presos aos palcos ----------
   const cestaHero = criarCesta();
-  const cestaResultado = criarCesta();
-  const moedaGrande = new THREE.Mesh(tiposMoeda[0].geo, tiposMoeda[0].mat);
-  // ---------- Cupom ----------
+  // ---------- Recibo da abertura do Início (#144) ----------
+  // Voltou do commit 1cbcd40 (tela Cupom, que saiu no #122). Fica no lugar da Mia e da cesta.
   // Papel térmico com a estrutura de um cupom brasileiro. É ilustração, e o papel diz isso.
   const cupom = new THREE.Group();
   const RECIBO_L = fraco ? 512 : 768, RECIBO_A = RECIBO_L * 2;
@@ -399,7 +397,8 @@ async function iniciar() {
     x.beginPath(); x.roundRect(-274, -26, 548, 50, 10); x.fill();
     x.restore();
     x.fillStyle = TINTA;
-    centro("Economia: R$ 8,40", y + 122, `700 31px ${MONO}`);
+    // Mostra a leitura do Recibaldo, e não economia: comparar preços saiu do escopo (#122).
+    centro(`${Math.min(reciboMarcados, ITENS_RECIBO.length)} de ${ITENS_RECIBO.length} itens conferidos`, y + 122, `700 31px ${MONO}`);
     tracejado(y + 158);
     // QR só de enfeite: tem cara de QR e não abre nada.
     const lado = 196, q = 21, m = lado / q, qx = (L - lado) / 2, qy = y + 178;
@@ -412,7 +411,7 @@ async function iniciar() {
       x.fillStyle = TINTA; x.fillRect(qx + (i + 2) * m, qy + (j + 2) * m, 3 * m, 3 * m);
     });
     centro("0000 0000 0000 0000 0000", qy + lado + 36, `700 23px ${MONO}`);
-    centro("Obrigado por economizar!", qy + lado + 72, "800 28px Nunito, sans-serif");
+    centro("Lido pelo Recibaldo", qy + lado + 72, "800 28px Nunito, sans-serif");
     if (reciboCarimbo) {
       x.save();
       x.translate(L / 2, 1190);
@@ -523,252 +522,35 @@ async function iniciar() {
     }
   }
 
-  // ---------- Mapa da tela Perto ----------
-  // Cidade em miniatura com um aceno a Brasília: lago curvo e dois eixos em cruz.
-  // É ilustração: os pinos não indicam mercados reais. Coordenadas de -1 a 1 no disco.
-  const mapa = new THREE.Group();
-  const RAIO_MAPA = 1.15;
-  const lago = (x, z) => {
-    const dx = x + 0.5, dz = z + 0.56, a = 0.5;
-    const u = dx * Math.cos(a) + dz * Math.sin(a), v = -dx * Math.sin(a) + dz * Math.cos(a);
-    return (u / 0.5) ** 2 + (v / 0.2) ** 2 < 1;
-  };
-  const parque = (x, z) => Math.hypot(x - 0.52, z - 0.5) < 0.24;
-  const arco = (x) => 0.34 - 0.62 * x * x;
-  const pertoDeRua = (x, z) => Math.abs(z - arco(x)) < 0.07 || Math.abs(x) < 0.06;
+  // A cesta da abertura do Início. A cesta de resultado, o cupom, o mapa e a moeda grande eram das
+  // telas Cesta, Cupom, Perto e Preços, que saíram com o escopo antigo (#122, #141).
+  cena.add(cestaHero, cupom);
 
-  const texturaMapa = (() => {
-    const S = fraco ? 512 : 1024;
-    const t = document.createElement("canvas");
-    t.width = t.height = S;
-    const x = t.getContext("2d");
-    const px = (v) => ((v + 1) / 2) * S;
-    const chao = x.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.5);
-    chao.addColorStop(0, "#f8eecf"); chao.addColorStop(1, "#ecdcae");
-    x.fillStyle = chao;
-    x.fillRect(0, 0, S, S);
-    // Ruas pequenas, discretas.
-    x.strokeStyle = "#fffaf0"; x.lineWidth = S * 0.009; x.lineCap = "round";
-    for (let v = -1; v <= 1.01; v += 0.28) {
-      x.beginPath(); x.moveTo(px(-1), px(v)); x.lineTo(px(1), px(v)); x.stroke();
-      x.beginPath(); x.moveTo(px(v), px(-1)); x.lineTo(px(v), px(1)); x.stroke();
-    }
-    // Parque e lago com cores bem diferentes, para não se confundirem.
-    x.fillStyle = "#9cc873";
-    x.beginPath(); x.arc(px(0.52), px(0.5), S * 0.12, 0, 7); x.fill();
-    x.fillStyle = "#86b95f";
-    x.beginPath(); x.arc(px(0.58), px(0.45), S * 0.05, 0, 7); x.fill();
-    x.save();
-    x.translate(px(-0.5), px(-0.56)); x.rotate(0.5);
-    x.fillStyle = "#5fb3dc";
-    x.beginPath(); x.ellipse(0, 0, S * 0.25, S * 0.1, 0, 0, 7); x.fill();
-    x.strokeStyle = "rgba(255,255,255,.65)"; x.lineWidth = S * 0.004;
-    x.beginPath(); x.ellipse(0, 0, S * 0.21, S * 0.07, 0, 0.4, 2.4); x.stroke();
-    x.restore();
-    // Os dois eixos, largos, em cima de tudo.
-    const eixo = (desenhar) => {
-      x.strokeStyle = "#d9c07a"; x.lineWidth = S * 0.036; desenhar(); x.stroke();
-      x.strokeStyle = "#fffdf5"; x.lineWidth = S * 0.027; desenhar(); x.stroke();
-    };
-    eixo(() => { x.beginPath(); x.moveTo(px(0), px(-1)); x.lineTo(px(0), px(1)); });
-    eixo(() => {
-      x.beginPath();
-      for (let v = -1; v <= 1.001; v += 0.04) x.lineTo(px(v), px(arco(v)));
-    });
-    const tx = new THREE.CanvasTexture(t);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    return tx;
+  // Tamanho de verdade da cesta (com a alça e já inclinada para a câmera), medido uma vez, para
+  // ela caber inteira no cartão da dica (#144).
+  const medidaCesta = (() => {
+    cestaHero.rotation.set(0.34, 0, 0);
+    cestaHero.updateMatrixWorld(true);
+    const caixa = new THREE.Box3().setFromObject(cestaHero);
+    const tamanho = caixa.getSize(new THREE.Vector3());
+    cestaHero.rotation.set(0, 0, 0);
+    return { largura: tamanho.x, altura: tamanho.y, meio: (caixa.min.y + caixa.max.y) / 2 };
   })();
-  const geoChao = new THREE.CylinderGeometry(RAIO_MAPA, RAIO_MAPA * 0.97, 0.09, 96);
-  {
-    // A tampa usa o canvas de cima para baixo: x à direita, z para a câmera.
-    const pos = geoChao.attributes.position, uv = geoChao.attributes.uv;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * RAIO_MAPA) + 0.5, 0.5 - pos.getZ(i) / (2 * RAIO_MAPA));
+
+  // Encaixa o objeto inteiro dentro da caixa do seletor, com uma folga para o balanço.
+  function encaixar(obj, seletor, medida, folga = 0.86) {
+    const alvo = document.querySelector(seletor);
+    const caixa = alvo?.offsetParent ? alvo.getBoundingClientRect() : null;
+    if (!caixa || !caixa.height) { obj.visible = false; return; }
+    obj.visible = caixa.bottom > -120 && caixa.top < innerHeight + 120;
+    if (!obj.visible) return;
+    const largura = (caixa.width / innerWidth) * larguraMundo;
+    const altura = (caixa.height / innerHeight) * alturaMundo;
+    const escala = Math.min(largura / medida.largura, altura / medida.altura) * folga;
+    obj.scale.setScalar(escala);
+    obj.position.x = ((caixa.left + caixa.width / 2) / innerWidth - 0.5) * larguraMundo;
+    obj.position.y = -((caixa.top + caixa.height / 2) / innerHeight - 0.5) * alturaMundo - medida.meio * escala;
   }
-  const matLateralMapa = new THREE.MeshPhysicalMaterial({ color: COR.ouro, metalness: 0.75, roughness: 0.32 });
-  const chaoMapa = new THREE.Mesh(geoChao, [matLateralMapa, new THREE.MeshBasicMaterial({ map: texturaMapa, toneMapped: false }), matLateralMapa]);
-  chaoMapa.position.y = -0.045;
-  mapa.add(chaoMapa);
-
-  // Prédios e árvores: uma peça só de cada, repetida, para pesar pouco.
-  {
-    const acaso = repetivel(2718);
-    const predios = [], arvores = [];
-    for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) {
-      const x = (i + 0.5) * 0.14 + (acaso() - 0.5) * 0.02, z = (j + 0.5) * 0.14 + (acaso() - 0.5) * 0.02;
-      const sorte = acaso();
-      if (Math.hypot(x, z) > 0.88 || lago(x, z) || pertoDeRua(x, z)) continue;
-      if (parque(x, z)) { if (sorte < 0.9) arvores.push([x, z]); continue; }
-      if (Math.abs(i * 2 + 1) % 4 === 0 || Math.abs(j * 2 + 1) % 4 === 0) continue;
-      if (sorte < 0.34) predios.push([x, z, acaso()]);
-      else if (sorte < 0.62) arvores.push([x, z]);
-    }
-    const aux = new THREE.Object3D();
-    const CORES_PREDIO = [0xffffff, 0xfff4dc, 0xf4e2bd, 0xffe9c4];
-    const malhaPredios = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.75, envMapIntensity: 0.4 }), predios.length);
-    predios.forEach(([x, z, a], i) => {
-      const h = 0.05 + a * 0.13, l = 0.055 + a * 0.02;
-      aux.position.set(x * RAIO_MAPA, h / 2, z * RAIO_MAPA);
-      aux.scale.set(l, h, l);
-      aux.rotation.y = 0;
-      aux.updateMatrix();
-      malhaPredios.setMatrixAt(i, aux.matrix);
-      malhaPredios.setColorAt(i, new THREE.Color(CORES_PREDIO[i % CORES_PREDIO.length]));
-    });
-    const malhaArvores = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x4f8f3f, roughness: 0.8, envMapIntensity: 0.3 }), arvores.length);
-    arvores.forEach(([x, z], i) => {
-      const r = 0.022 + ((i * 7) % 5) * 0.004;
-      aux.position.set(x * RAIO_MAPA, r * 0.9, z * RAIO_MAPA);
-      aux.scale.setScalar(r);
-      aux.updateMatrix();
-      malhaArvores.setMatrixAt(i, aux.matrix);
-    });
-    mapa.add(malhaPredios, malhaArvores);
-  }
-
-  // Ondas que saem da sua localização e varredura em leque.
-  const matOnda = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
-  const ondas = [0, 1, 2].map((i) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), matOnda());
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.012;
-    m.userData.fase = i / 3;
-    mapa.add(m);
-    return m;
-  });
-  const leque = (() => {
-    const t = document.createElement("canvas");
-    t.width = t.height = 256;
-    const x = t.getContext("2d");
-    const g = x.createConicGradient(0, 128, 128);
-    g.addColorStop(0, "rgba(245,170,30,.5)"); g.addColorStop(0.2, "rgba(245,180,40,0)"); g.addColorStop(1, "rgba(245,180,40,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 256, 256);
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.02, RAIO_MAPA * 0.98, 64, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(t), transparent: true, depthWrite: false, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.008;
-    return m;
-  })();
-  mapa.add(leque);
-
-  // Você: um ponto azul com borda branca, diferente de todos os pinos.
-  const voce = new THREE.Group();
-  const baseVoce = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.02, 32), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
-  const miolo = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0x2f7fd1, roughness: 0.25, clearcoat: 0.6 }));
-  miolo.position.y = 0.025;
-  voce.add(baseVoce, miolo);
-  voce.position.set(0, 0.012, arco(0) * RAIO_MAPA);
-  mapa.add(voce);
-
-  // Pinos em gota, com cesta na cabeça. O melhor é maior e verde; a forma e o tamanho também dizem isso.
-  const perfilPino = [[0.001, 0], [0.03, 0.05], [0.07, 0.11], [0.105, 0.17], [0.125, 0.23], [0.118, 0.29], [0.085, 0.34], [0.04, 0.37], [0.001, 0.38]].map(([r, y]) => new THREE.Vector2(r, y));
-  const geoPino = new THREE.LatheGeometry(perfilPino, 32);
-  const matPino = new THREE.MeshPhysicalMaterial({ color: 0xd9603b, roughness: 0.32, clearcoat: 0.6 });
-  const matPinoMelhor = new THREE.MeshPhysicalMaterial({ color: 0x2f8a4c, roughness: 0.3, clearcoat: 0.6 });
-  const iconePino = (() => {
-    const t = document.createElement("canvas");
-    t.width = t.height = 128;
-    const x = t.getContext("2d");
-    x.fillStyle = "#fff";
-    x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill();
-    x.strokeStyle = x.fillStyle = "#3c332a"; x.lineWidth = 9; x.lineCap = x.lineJoin = "round";
-    x.beginPath(); x.moveTo(24, 36); x.lineTo(38, 36); x.lineTo(50, 78); x.lineTo(90, 78); x.lineTo(100, 48); x.lineTo(42, 48); x.stroke();
-    x.beginPath(); x.arc(54, 94, 7, 0, 7); x.fill();
-    x.beginPath(); x.arc(86, 94, 7, 0, 7); x.fill();
-    return new THREE.CanvasTexture(t);
-  })();
-  const sombraPino = (() => {
-    const t = document.createElement("canvas");
-    t.width = t.height = 64;
-    const x = t.getContext("2d");
-    const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
-    g.addColorStop(0, "rgba(60,45,10,.55)"); g.addColorStop(1, "rgba(60,45,10,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(t);
-  })();
-  const pinosMapa = [[-0.42, 0.06, false], [0.42, 0.14, true], [-0.56, 0.55, false], [0.2, -0.42, false], [0.68, -0.24, false], [-0.1, 0.72, false]].map(([cx, cz, melhor]) => {
-    const g = new THREE.Group();
-    g.position.set(cx * RAIO_MAPA, 0.005, cz * RAIO_MAPA);
-    const corpo = new THREE.Group();
-    corpo.add(new THREE.Mesh(geoPino, melhor ? matPinoMelhor : matPino));
-    const icone = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconePino, toneMapped: false, depthTest: false }));
-    icone.renderOrder = 2;
-    icone.scale.setScalar(0.15);
-    icone.position.y = 0.245;
-    icone.center.set(0.5, 0.5);
-    corpo.add(icone);
-    const tamanho = melhor ? 0.92 : 0.66;
-    corpo.scale.setScalar(tamanho);
-    const sombra = new THREE.Mesh(new THREE.RingGeometry(0.001, 0.09, 24), new THREE.MeshBasicMaterial({ map: sombraPino, transparent: true, depthWrite: false, toneMapped: false }));
-    sombra.rotation.x = -Math.PI / 2;
-    sombra.position.y = 0.006;
-    const eco = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), matOnda());
-    eco.material.color.set(melhor ? 0x2f8a4c : 0xd9603b);
-    eco.rotation.x = -Math.PI / 2;
-    eco.position.y = 0.01;
-    g.add(sombra, eco, corpo);
-    mapa.add(g);
-    return { g, corpo, eco, tamanho, melhor, angulo: (Math.atan2(-g.position.z, g.position.x) + Math.PI * 2) % (Math.PI * 2), salto: 1, fase: Math.random() * 6 };
-  });
-
-  // Rota tracejada de você até o melhor pino, com os traços andando.
-  const texturaRota = (() => {
-    const t = document.createElement("canvas");
-    t.width = 64; t.height = 8;
-    const x = t.getContext("2d");
-    x.fillStyle = "#2f8a4c";
-    x.beginPath(); x.roundRect(4, 0, 34, 8, 4); x.fill();
-    const tx = new THREE.CanvasTexture(t);
-    tx.wrapS = THREE.RepeatWrapping;
-    tx.repeat.set(9, 1);
-    return tx;
-  })();
-  {
-    const fim = pinosMapa.find((q) => q.melhor).g.position;
-    const curva = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(voce.position.x, 0.02, voce.position.z),
-      new THREE.Vector3(fim.x * 0.5, 0.02, voce.position.z + (fim.z - voce.position.z) * 0.15 + 0.03),
-      new THREE.Vector3(fim.x, 0.02, fim.z),
-    ]);
-    mapa.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 32, 0.012, 6), new THREE.MeshBasicMaterial({ map: texturaRota, alphaTest: 0.5, toneMapped: false })));
-  }
-  mapa.rotation.x = 0.82;
-
-  let anguloAnterior = 0;
-  function atualizarMapa(t, dt) {
-    mapa.rotation.y = Math.sin(t * 0.25) * 0.14;
-    if (reduzirMovimento) return;
-    texturaRota.offset.x = -t * 0.9;
-    const angulo = (t * 0.9) % (Math.PI * 2);
-    leque.rotation.z = angulo;
-    ondas.forEach((o) => {
-      const u = (t * 0.32 + o.userData.fase) % 1;
-      const r = 0.05 + u * RAIO_MAPA * 0.92;
-      o.scale.set(r, r, 1);
-      o.position.set(voce.position.x * (1 - u), 0.012, voce.position.z * (1 - u));
-      o.material.opacity = (1 - u) ** 2 * 0.75;
-    });
-    miolo.scale.setScalar(1 + Math.sin(t * 3) * 0.08);
-    // Quando o leque passa, o pino salta e solta um eco no chão.
-    for (const q of pinosMapa) {
-      const passou = anguloAnterior <= angulo ? q.angulo > anguloAnterior && q.angulo <= angulo : q.angulo > anguloAnterior || q.angulo <= angulo;
-      if (passou) q.salto = 0;
-      q.salto = Math.min(1, q.salto + dt * 1.6);
-      const s = q.salto;
-      const pulo = Math.sin(Math.min(s * 1.6, 1) * Math.PI) * 0.1;
-      const flutua = Math.sin(t * 1.6 + q.fase) * 0.008;
-      q.corpo.position.y = pulo + flutua + (q.melhor ? 0.01 : 0);
-      const amassa = s < 0.08 ? (1 - s / 0.08) * 0.14 : 0;
-      q.corpo.scale.set(q.tamanho * (1 + amassa), q.tamanho * (1 - amassa), q.tamanho * (1 + amassa));
-      q.eco.scale.setScalar(0.04 + s * 0.26);
-      q.eco.material.opacity = (1 - s) * 0.8;
-    }
-    anguloAnterior = angulo;
-  }
-
-  cena.add(cestaHero, cestaResultado, moedaGrande, mapa, cupom);
 
   // Com `grudar`, o objeto para logo abaixo da barra do topo até o palco inteiro passar.
   function ancorar(obj, seletor, escala, grudar, proporcao = 0.72) {
@@ -790,37 +572,6 @@ async function iniciar() {
     obj.scale.setScalar((medida / innerHeight) * alturaMundo * escala);
   }
 
-  // ---------- A cesta recebe os alimentos de verdade ----------
-  const caindo = [];
-  const estouro = [];
-
-  function encherCesta({ itens, animar, coube }) {
-    caindo.splice(0).forEach((c) => cestaResultado.remove(c.obj));
-    estouro.splice(0).forEach((m) => cestaResultado.remove(m.obj));
-    const lista = itens.slice(0, fraco ? 14 : 24);
-    lista.forEach((id, i) => {
-      const obj = criarAlimento(id);
-      const a = i * 2.4, r = 0.36 * Math.sqrt((i + 0.5) / lista.length);
-      const alvoY = -0.12 + (i / lista.length) * 0.42;
-      obj.scale.setScalar(0.34);
-      obj.position.set(Math.cos(a) * r, animar && !reduzirMovimento ? 2.8 + i * 0.25 : alvoY, Math.sin(a) * r);
-      obj.material.rotation = Math.sin(a) * 0.5;
-      cestaResultado.add(obj);
-      caindo.push({ obj, alvoY, v: 0, parado: !animar || reduzirMovimento });
-    });
-    if (animar && coube && !reduzirMovimento) {
-      for (let i = 0; i < (fraco ? 12 : 26); i++) {
-        const obj = new THREE.Mesh(tiposMoeda[0].geo, tiposMoeda[0].mat);
-        obj.scale.setScalar(0);
-        obj.position.y = 0.3;
-        cestaResultado.add(obj);
-        const a = Math.random() * 6.28;
-        estouro.push({ obj, espera: 1 + Math.random() * 0.5, vx: Math.cos(a) * (0.5 + Math.random()), vy: 1.6 + Math.random() * 1.3, vz: Math.sin(a) * 0.6, vida: 1.7 });
-      }
-    }
-  }
-  document.addEventListener("economia:cesta", (e) => encherCesta(e.detail));
-  if (ponte.cesta) encherCesta({ ...ponte.cesta, animar: false });
 
   let mouseX = 0, mouseY = 0;
   addEventListener("pointermove", (e) => {
@@ -847,6 +598,81 @@ async function iniciar() {
   const voando = [];
   let esperaProxima = 0.6, cheiaHa = 0, wobble = 0, wobbleV = 0, proximoBrilho = 0.4, avisouCheia = false;
   const vagaLivre = () => VAGAS.findIndex((_, i) => !naCesta.some((c) => c.vaga === i) && !voando.some((c) => c.vaga === i));
+
+  // ---------- O caminho de volta: o alimento sai da cesta e vira dinheiro (#144) ----------
+  let modo = "enchendo", esperaSaida = 0;
+  const saindo = [];
+  const mundo = new THREE.Vector3();
+
+  function limparSaidas() {
+    saindo.splice(0).forEach((s) => {
+      cena.remove(s.obj);
+      if (s.moeda) cena.remove(s.moeda);
+      else { s.obj.material.map.dispose(); s.obj.material.dispose(); }
+    });
+  }
+
+  function iniciarSaida() {
+    const c = naCesta.filter((x) => x.impacto === 0 && !(x.sai > 0)).pop();
+    if (!c) return;
+    naCesta.splice(naCesta.indexOf(c), 1);
+    c.obj.getWorldPosition(mundo);
+    cestaHero.remove(c.obj);
+    cena.add(c.obj);
+    c.obj.position.copy(mundo);
+    const escala = cestaHero.scale.x;
+    const lado = Math.random() < 0.5 ? -1 : 1;
+    const de = mundo.clone();
+    const para = de.clone().add(new THREE.Vector3(lado * (0.5 + Math.random() * 0.6) * escala * 2, (1 + Math.random() * 0.5) * escala * 2, 0.2));
+    saindo.push({ obj: c.obj, moeda: null, de, para, t: 0, fase: "sobe", tamanho: TAMANHO_COMIDA * escala, giro: 4 + Math.random() * 4 });
+    wobbleV += 1.8 * (Math.random() < 0.5 ? -1 : 1);
+  }
+
+  function atualizarSaidas(dt) {
+    if (modo === "esvaziando" && (esperaSaida -= dt) <= 0 && saindo.length < 3) {
+      iniciarSaida();
+      esperaSaida = 0.75;
+    }
+    for (let i = saindo.length - 1; i >= 0; i--) {
+      const s = saindo[i];
+      s.t += dt;
+      if (s.fase === "sobe") {
+        // Sobe num arco, girando, e encolhe um pouco antes de virar moeda.
+        const t = Math.min(s.t / 0.6, 1);
+        const sobe = 1 - (1 - t) ** 2;
+        s.obj.position.lerpVectors(s.de, s.para, sobe);
+        s.obj.position.y += Math.sin(Math.PI * t) * 0.25;
+        s.obj.material.rotation = -t * 0.8;
+        s.obj.scale.setScalar(Math.max(s.tamanho * (1 - t * 0.35), 0.0001));
+        if (t === 1) {
+          // Vira dinheiro: brilho dourado e uma moeda no lugar do alimento.
+          for (let k = 0; k < (fraco ? 4 : 9); k++) {
+            const a = (k / 9) * 6.28 + Math.random();
+            faisca(s.para.x, s.para.y, s.para.z, 0xf5cf5f, 0.32, Math.cos(a) * 2.2, Math.sin(a) * 2.2 + 0.8, 0.5);
+          }
+          cena.remove(s.obj);
+          s.obj.material.map.dispose();
+          s.obj.material.dispose();
+          const tipo = tiposMoeda[Math.floor(Math.random() * tiposMoeda.length)];
+          s.moeda = new THREE.Mesh(tipo.geo, tipo.mat);
+          s.moeda.position.copy(s.para);
+          cena.add(s.moeda);
+          s.obj = s.moeda;
+          s.fase = "moeda";
+          s.t = 0;
+        }
+      } else {
+        // A moeda nasce com um pulo, gira, sobe devagar e some.
+        const t = Math.min(s.t / 1.1, 1);
+        const nasce = Math.min(t / 0.25, 1);
+        const some = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+        s.moeda.scale.setScalar(Math.max(easeBack(nasce) * s.tamanho * 0.9 * some, 0.0001));
+        s.moeda.position.y = s.para.y + t * 0.35;
+        s.moeda.rotation.set(Math.PI / 2 + t * s.giro, Math.sin(t * 6) * 0.4, 0);
+        if (t === 1) { cena.remove(s.moeda); saindo.splice(i, 1); }
+      }
+    }
+  }
 
   function iniciarTransformacao() {
     const vaga = vagaLivre();
@@ -889,17 +715,19 @@ async function iniciar() {
 
   function atualizarVoos(dt, noHero, progresso) {
     if (!noHero || !cestaHero.visible) {
-      // Saiu da tela inicial: encerra o que estava no ar, sem deixar comida solta.
+      // Saiu do Início ou a cesta saiu da tela: encerra o que estava no ar, sem deixar comida solta.
       voando.splice(0).forEach((v) => { cena.remove(v.obj); v.obj.material.map.dispose(); v.obj.material.dispose(); v.q.ocupada = false; v.q.encolhe = 1; v.q.rv = Math.min(v.q.rv, 2.2); });
+      limparSaidas();
       return;
     }
     esperaProxima -= dt * (1 + progresso * 7);
     // A rolagem acelera: no fim da tela inicial, a cesta já está cheia.
     const meta = Math.floor(progresso * VAGAS.length);
-    if ((esperaProxima <= 0 || naCesta.length + voando.length < meta) && voando.length < 4) {
+    if (modo === "enchendo" && (esperaProxima <= 0 || naCesta.length + voando.length < meta) && voando.length < 4) {
       iniciarTransformacao();
       esperaProxima = 1.7;
     }
+    atualizarSaidas(dt);
     const escala = cestaHero.scale.x;
     for (let i = voando.length - 1; i >= 0; i--) {
       const v = voando[i];
@@ -970,10 +798,16 @@ async function iniciar() {
       cheiaHa = 0;
       document.dispatchEvent(new CustomEvent("economia:cesta-cheia"));
     }
-    if (avisouCheia && (cheiaHa += dt) > 6 && progresso < 0.3) {
-      // Depois de um tempo cheia, abre espaço para a história recomeçar.
+    // Ciclo sem fim (#144): cheia por um instante, a cesta devolve os alimentos, que viram dinheiro;
+    // vazia, as moedas voltam a virar comida e a enchê-la.
+    if (modo === "enchendo" && avisouCheia && voando.length === 0 && (cheiaHa += dt) > 1.6) {
+      modo = "esvaziando";
+      esperaSaida = 0;
+    }
+    if (modo === "esvaziando" && naCesta.length === 0 && saindo.length === 0) {
+      modo = "enchendo";
       avisouCheia = false;
-      naCesta.slice(0, 5).forEach((c) => { c.sai = 1; });
+      esperaProxima = 0.6;
     }
     proximoBrilho -= dt;
     if (proximoBrilho <= 0) {
@@ -990,7 +824,8 @@ async function iniciar() {
     const noHero = !!caixa && caixa.bottom > 40;
     const p = caixa ? Math.min(1, Math.max(0, -caixa.top / (caixa.height * 0.6))) : 0;
     // Com menos movimento pedido, não há chuva: a cesta aparece cheia e parada.
-    const ativos = reduzirMovimento ? 0 : noHero ? TOTAL : Math.min(6, TOTAL);
+    // A chuva é a mesma da abertura em todas as telas e até o fim da página (#144).
+    const ativos = reduzirMovimento ? 0 : TOTAL;
     const zonas = noHero ? zonasSeguras() : [];
     // Em tela larga, a chuva fica só na coluna à direita do texto.
     const conteudo = noHero && innerWidth >= 1024 ? document.querySelector("#palco-hero .hero-conteudo")?.getBoundingClientRect() : null;
@@ -1003,7 +838,6 @@ async function iniciar() {
       const profundidade = (camera.position.z - q.z) / camera.position.z;
       let x = (esquerda + q.u * (0.48 - esquerda)) * larguraMundo * profundidade;
       const y = (q.y - 0.5) * alturaMundo * profundidade;
-      if (!noHero) x = (i % 2 ? 1 : -1) * (0.36 + (q.u * 0.12)) * larguraMundo * profundidade;
       q.x = x;
       q.py = y;
       // Longe do texto a moeda aparece; perto dele, encolhe até sumir.
@@ -1014,17 +848,20 @@ async function iniciar() {
       auxiliar.position.set(x, y, q.z);
       // Duas rotações com oscilação: a moeda nunca gira em um eixo só.
       auxiliar.rotation.set(Math.PI / 2 + q.r, Math.sin(q.oscila) * 0.5, Math.cos(q.oscila * 0.7) * 0.4);
-      auxiliar.scale.setScalar(Math.max(q.s * q.visivel * q.encolhe * (noHero ? 1 : 0.7), 0.0001));
+      auxiliar.scale.setScalar(Math.max(q.s * q.visivel * q.encolhe, 0.0001));
       auxiliar.updateMatrix();
       q.tipo.malha.setMatrixAt(q.indice, auxiliar.matrix);
     });
     tiposMoeda.forEach((tipo) => { tipo.malha.instanceMatrix.needsUpdate = true; });
     if (!reduzirMovimento) {
-      atualizarVoos(dt, noHero, p);
+      // A cesta fica ao lado da dica do dia (#144): enquanto ela está na tela, as moedas viram comida e
+      // voam até ela num ritmo constante (o progresso fixo em 0.35 dá cerca de duas comidas por segundo).
+      atualizarVoos(dt, aba === "inicio", 0.35);
       atualizarFaiscas(dt);
     }
   }
 
+  // Com menos movimento pedido, a cesta aparece cheia e parada.
   if (reduzirMovimento) {
     VAGAS.forEach((vaga, i) => {
       const obj = criarAlimento(ATLAS[i % ATLAS.length]);
@@ -1047,11 +884,12 @@ async function iniciar() {
     camera.position.y += (-mouseY * 0.5 - camera.position.y) * 0.04;
     camera.lookAt(0, 0, 0);
 
-    ancorar(cestaHero, aba === "inicio" ? "#ancora-cesta-hero" : "#nada", 0.95, true);
-    ancorar(cestaResultado, aba === "cesta" ? "#palco-cesta" : "#nada", 0.8);
-    ancorar(mapa, aba === "perto" ? "#palco-perto" : "#nada", 0.5, false, 0.78);
-    ancorar(cupom, aba === "cupom" ? "#palco-cupom" : "#nada", 0.54, false, 2);
-    ancorar(moedaGrande, aba === "precos" ? "#palco-precos" : "#nada", 0.72);
+    encaixar(cestaHero, aba === "inicio" ? "#ancora-cesta-dica" : "#nada", medidaCesta);
+    ancorar(cupom, aba === "inicio" ? "#ancora-recibo-hero" : "#nada", 0.66, false, 2);
+    cupom.rotation.y = Math.sin(tempo * 0.5) * 0.22;
+    cupom.rotation.x = -0.06 + Math.sin(tempo * 0.37) * 0.04;
+    cupom.rotation.z = 0.04;
+    if (cupom.visible) atualizarRecibo(tempo);
 
     // A cesta balança sem dar a volta, com a boca sempre para a câmera.
     wobbleV += (-wobble * 90 - wobbleV * 7) * dt;
@@ -1059,38 +897,6 @@ async function iniciar() {
     cestaHero.rotation.y = Math.sin(tempo * 0.5) * 0.2;
     cestaHero.rotation.x = 0.34;
     cestaHero.rotation.z = wobble * 0.14;
-    cestaResultado.rotation.y = Math.sin(tempo * 0.4) * 0.25;
-    cestaResultado.rotation.x = 0.34;
-    moedaGrande.rotation.set(Math.PI / 2 + Math.sin(tempo) * 0.2, 0, Math.sin(tempo * 0.8) * 0.5);
-    if (mapa.visible) atualizarMapa(tempo, dt);
-    cupom.rotation.y = Math.sin(tempo * 0.5) * 0.22;
-    cupom.rotation.x = -0.06 + Math.sin(tempo * 0.37) * 0.04;
-    cupom.rotation.z = 0.04;
-    if (cupom.visible) atualizarRecibo(tempo);
-
-    for (const c of caindo) {
-      if (c.parado) continue;
-      c.v -= 7 * dt;
-      c.obj.position.y += c.v * dt;
-      c.obj.material.rotation += dt * 2;
-      if (c.obj.position.y <= c.alvoY) {
-        c.obj.position.y = c.alvoY;
-        if (Math.abs(c.v) < 0.5) c.parado = true;
-        c.v = -c.v * 0.28;
-      }
-    }
-    for (let i = estouro.length - 1; i >= 0; i--) {
-      const m = estouro[i];
-      if ((m.espera -= dt) > 0) continue;
-      m.vida -= dt;
-      m.vy -= 3.2 * dt;
-      m.obj.position.x += m.vx * dt;
-      m.obj.position.y += m.vy * dt;
-      m.obj.position.z += m.vz * dt;
-      m.obj.rotation.x += dt * 8;
-      m.obj.scale.setScalar(Math.max(Math.min(m.vida, 0.14), 0));
-      if (m.vida <= 0) { cestaResultado.remove(m.obj); estouro.splice(i, 1); }
-    }
 
     renderer.render(cena, camera);
 

@@ -44,9 +44,11 @@ export function animarAbertura(palco: HTMLElement) {
 export function animarTurma(personagens: HTMLElement[]) {
   if (semMovimento) return () => {};
   const contexto = gsap.context(() => {
+    // Entrada suave e única: o cartão sobe um pouco e aparece. O giro em 3D preso à rolagem distorcia
+    // os cartões largos da turma (#144). No fim, devolve o transform ao CSS (hover e clique).
     personagens.forEach((p, i) => gsap.from(p, {
-      rotateY: i % 2 ? 42 : -42, y: 60, opacity: 0.1, transformPerspective: 900,
-      scrollTrigger: { trigger: p, start: "top 95%", end: "top 62%", scrub: 0.6 },
+      y: 28, opacity: 0, duration: 0.55, ease: "power2.out", delay: (i % 2) * 0.08, clearProps: "transform,opacity",
+      scrollTrigger: { trigger: p, start: "top 92%", once: true },
     }));
   });
   return () => contexto.revert();
