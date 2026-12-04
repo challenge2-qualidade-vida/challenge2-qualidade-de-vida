@@ -8,6 +8,12 @@ from fastapi.testclient import TestClient
 from economia.api import documentos
 from economia.api.app import app
 from economia.api.documentos import obter_receitas, obter_repositorio_documentos
+from economia.compartilhado.infraestrutura.assinante_gastos import (
+    criar_assinante_de_gastos,
+)
+from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
+    PublicadorDeEventosEmMemoria,
+)
 from economia.leitura_documentos.aplicacao.ler_nota_fiscal import nota_para_dict
 from economia.leitura_documentos.dominio.nota_fiscal import (
     CategoriaDoEstabelecimento,
@@ -66,20 +72,31 @@ def _estado(status="revisao_pendente", com_nota=True):
 @pytest.fixture
 def api(monkeypatch):
     repositorio, receitas, gastos = RepositorioFake(), Receitas(), Gastos()
+
+    publicador = PublicadorDeEventosEmMemoria()
+    publicador.assinar(criar_assinante_de_gastos(gastos))
+
     monkeypatch.setattr(
-        "economia.worker.processar_documento._repositorio_de_gastos", lambda c: gastos
+        documentos,
+        "_publicador_de_eventos",
+        lambda: publicador,
     )
+
     monkeypatch.setattr(
         documentos,
         "obter_configuracao",
         lambda: SimpleNamespace(
-            limiar_confianca_leitura=0.9, limiar_confianca_pagina=0.75
+            limiar_confianca_leitura=0.9,
+            limiar_confianca_pagina=0.75,
         ),
     )
+
     app.dependency_overrides[obter_repositorio_documentos] = lambda: repositorio
     app.dependency_overrides[obter_receitas] = lambda: receitas
+
     with TestClient(app) as cliente:
         yield cliente, repositorio, receitas, gastos
+
     app.dependency_overrides.clear()
 
 

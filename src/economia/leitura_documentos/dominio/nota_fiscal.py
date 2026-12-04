@@ -34,6 +34,13 @@ class SituacaoDoItem(StrEnum):
     A_CONFIRMAR = "a_confirmar"
 
 
+class OrigemDoValor(StrEnum):
+    """Origem do valor registrado para o item da nota (RN03)."""
+
+    LIDO = "lido"
+    INFORMADO_PELA_PESSOA = "informado_pela_pessoa"
+
+
 class CategoriaDoEstabelecimento(StrEnum):
     """Categoria da nota (RN32)."""
 
@@ -79,6 +86,7 @@ class ItemDaNota:
     situacao: SituacaoDoItem = SituacaoDoItem.CONFIRMADO
     motivos: list[MotivoDeRevisao] = field(default_factory=list)
     alimento: bool = False
+    origem: OrigemDoValor = OrigemDoValor.LIDO
 
     @property
     def valor_liquido_centavos(self) -> int | None:
