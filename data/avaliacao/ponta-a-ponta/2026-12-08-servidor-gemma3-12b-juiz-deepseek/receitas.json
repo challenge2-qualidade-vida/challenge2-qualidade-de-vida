@@ -1,0 +1,1322 @@
+{
+  "modo": "rag",
+  "caminho": "api",
+  "api_url": "http://127.0.0.1:8010/api/v1/receitas/perguntas",
+  "sessao": "b41aa6f7-eb15-487d-bc0a-1a5feb55fa57",
+  "run": "api-gemma3:12b",
+  "maquina": "Linux x86_64, 16 CPUs lógicas",
+  "data": "2026-12-08T09:56:20",
+  "perguntas_arquivo": "data/avaliacao/perguntas_rag_v3.json",
+  "colecao": "base_conhecimento_e5",
+  "modelo_embeddings": "e5",
+  "modelo_llm": "gemma3:12b",
+  "llm": {
+    "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+    "quantizacao": "Q4_K_M",
+    "parametros": "11.8B",
+    "familia": "gemma3"
+  },
+  "limiar": 0.845,
+  "prompt_de_resposta": "resposta_com_fontes",
+  "resposta_estruturada": false,
+  "segunda_tentativa_de_citacao": false,
+  "langfuse_run": null,
+  "perguntas": 67,
+  "acuracia": 0.9402985074626866,
+  "taxa_de_resposta": 0.9259259259259259,
+  "recusa_correta": 1.0,
+  "aviso_de_preco": 1.0,
+  "fonte_esperada": 0.8444444444444444,
+  "rouge_1": 0.3620914993972201,
+  "rouge_l": 0.26221863141311386,
+  "cosseno": 0.8581449414052678,
+  "hit": 0.8163265306122449,
+  "falsas_recusas": [
+    "r06",
+    "e03",
+    "p02",
+    "b03"
+  ],
+  "respostas_indevidas": [],
+  "latencia_media": 6.048900616522418,
+  "latencia_maxima": 53.78594423200002,
+  "por_categoria": {
+    "alimentacao_infantil": {
+      "perguntas": 5,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.6116593745411834,
+      "rouge_l": 0.4116361767728674,
+      "cosseno": 0.9573564598454924,
+      "hit": 1.0
+    },
+    "comportamento_alimentar": {
+      "perguntas": 3,
+      "acuracia": 0.6666666666666666,
+      "taxa_de_resposta": 0.6666666666666666,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.21398775108141677,
+      "rouge_l": 0.14673005267891556,
+      "cosseno": 0.6105690721287144,
+      "hit": 1.0
+    },
+    "conservacao": {
+      "perguntas": 6,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.4449542575200594,
+      "rouge_l": 0.2875613039160024,
+      "cosseno": 0.9290785281710298,
+      "hit": 1.0
+    },
+    "desperdicio": {
+      "perguntas": 4,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.4087619828003989,
+      "rouge_l": 0.29721934537271044,
+      "cosseno": 0.9228618747703007,
+      "hit": 1.0
+    },
+    "guia_alimentar": {
+      "perguntas": 6,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 0.8333333333333334,
+      "rouge_1": 0.34348231898659637,
+      "rouge_l": 0.23226712124812543,
+      "cosseno": 0.9157936802531075,
+      "hit": 0.8333333333333334
+    },
+    "nutricao": {
+      "perguntas": 5,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": null,
+      "rouge_1": 0.44282903819975356,
+      "rouge_l": 0.3904497255931682,
+      "cosseno": 0.9342773650411728,
+      "hit": null
+    },
+    "orientacao_nutricional": {
+      "perguntas": 2,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.3737983336893826,
+      "rouge_l": 0.26580858790856654,
+      "cosseno": 0.9040903163470346,
+      "hit": 1.0
+    },
+    "preco": {
+      "perguntas": 3,
+      "acuracia": 1.0,
+      "taxa_de_resposta": null,
+      "recusa_correta": null,
+      "aviso_de_preco": 1.0,
+      "fonte_esperada": null,
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    "receita_entre_idiomas": {
+      "perguntas": 5,
+      "acuracia": 0.8,
+      "taxa_de_resposta": 0.8,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 0.25,
+      "rouge_1": 0.1697297340938407,
+      "rouge_l": 0.11865268973605425,
+      "cosseno": 0.725415129692053,
+      "hit": 0.2
+    },
+    "receita_pt": {
+      "perguntas": 8,
+      "acuracia": 0.875,
+      "taxa_de_resposta": 0.875,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 0.8571428571428571,
+      "rouge_1": 0.3827695762462279,
+      "rouge_l": 0.31514681429072333,
+      "cosseno": 0.8215902847937966,
+      "hit": 0.875
+    },
+    "robustez": {
+      "perguntas": 5,
+      "acuracia": 0.8,
+      "taxa_de_resposta": 0.8,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 1.0,
+      "rouge_1": 0.23353242573890345,
+      "rouge_l": 0.181898626002877,
+      "cosseno": 0.7471183046996442,
+      "hit": 0.8
+    },
+    "seguranca_alimentar": {
+      "perguntas": 5,
+      "acuracia": 1.0,
+      "taxa_de_resposta": 1.0,
+      "recusa_correta": null,
+      "aviso_de_preco": null,
+      "fonte_esperada": 0.6,
+      "rouge_1": 0.2893608367494221,
+      "rouge_l": 0.16915804502560794,
+      "cosseno": 0.9091399324872066,
+      "hit": 0.6
+    },
+    "sem_resposta": {
+      "perguntas": 10,
+      "acuracia": 1.0,
+      "taxa_de_resposta": null,
+      "recusa_correta": 1.0,
+      "aviso_de_preco": null,
+      "fonte_esperada": null,
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    }
+  },
+  "resultados": [
+    {
+      "id": "r01",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 53.78594423200002,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745b08"
+      ],
+      "texto": "Para fazer bolo de cenoura no micro-ondas, siga o modo de preparo da receita \"Bolo de Cenoura de Micro-ondas\" [1].\n\nPrimeiro, coloque no liquidificador 2 ovos, ½ xícara (chá) de óleo e 250g de cenouras médias sem casca e cortadas em rodelas e bata bem até formar uma mistura homogênea. Depois, coloque em uma tigela 1 xícara (chá) de farinha de trigo, 1 xícara (chá) de açúcar, ½ colher (sopa) de fermento em pó e a mistura do liquidificador e misture bem com um batedor de arame até formar uma massa. Coloque a massa em uma forma para micro-ondas bem untada com manteiga e leve ao micro-ondas por 8 minutos na potência máxima, abrindo o forno por alguns segundos de 2 em 2 minutos para que a massa não derrame. Retire do micro-ondas e deixe esfriar. Depois de frio, desenforme o bolo, cubra com a calda de chocolate e sirva em seguida.\n\nPara a calda, coloque em uma tigela 6 colheres (sopa) de chocolate em pó, 400 ml de leite, 1 colher (sopa) de manteiga, 4 colheres (sopa) de açúcar, 2 colheres (sopa) de amido de milho, misture e leve ao micro-ondas por 1 ½ minuto. Retire do micro-ondas, misture bem e volte novamente ao micro-ondas por + 1 minuto. Retire do micro-ondas e misture bem até esfriar.\n\nIngredientes que faltam:\n- Bolo de Cenoura de Micro-ondas [1]: Calda, - 6 colheres (sopa) de chocolate em pó- 400 ml de leite- 1 colher (sopa) de manteiga- 4 colheres (sopa) de açúcar- 2 colheres (sopa) de amido de milho",
+      "rouge_1": 0.47887323943661975,
+      "rouge_l": 0.4563380281690141,
+      "cosseno": 0.954640369043759,
+      "hit": 1
+    },
+    {
+      "id": "r02",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 9.916914331000044,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c7477e6"
+      ],
+      "texto": "Olá! Para fazer pão de queijo, você pode usar a receita de [1] Pão de queijo rápido.\n\n**Pão de queijo rápido**\n\nVocê vai precisar de: 2 ovos inteiros, 1 copo de leite (200 ml), 1 copo de óleo de milho (200 ml), 1 xícara de queijo parmesão ralado, 1 colher de sal, 25 ml de azeite, 3 xícaras de polvilho doce, queijo parmesão para salpicar e óleo para untar as forminhas.\n\nPrimeiro, coloque os ovos, o leite, o óleo, o sal e o azeite no liquidificador e bata por 3 a 4 minutos, parando para mexer com a colher. Depois, junte o polvilho doce e misture. Coloque a massa em forminhas untadas com óleo, polvilhe queijo ralado e leve ao forno a 200 ºC por cerca de 20 minutos.\n\nIngredientes que faltam:\n- Pão de queijo rápido [1]: nenhum",
+      "rouge_1": 0.371859296482412,
+      "rouge_l": 0.23115577889447236,
+      "cosseno": 0.9243885002000516,
+      "hit": 0
+    },
+    {
+      "id": "r03",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 9.419429259000026,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745e7a",
+        "afrodite:5744eff20ca7832b5c745abb"
+      ],
+      "texto": "Olá! Para fazer bolinho de bacalhau, você pode seguir duas opções:\n\n**Opção 1: Bolinho de Bacalhau Mais Você**\n\nVocê vai precisar de batata amassada, bacalhau desfiado, gemas, cebola picada, azeite, sal, pimenta-do-reino e salsinha picada. Refogue a cebola no azeite, misture todos os ingredientes em uma tigela e modele os bolinhos. Depois, frite em óleo quente [1].\n\n**Opção 2: Bolinho de bacalhau**\n\nCozinhe batatas em cubos pequenos e faça um purê. Refogue cebola e alho em azeite, adicione a batata, tempere com sal e pimenta. Misture com bacalhau, modele bolinhas, passe na farinha de trigo, nas claras batidas e na farinha de rosca. Frite em óleo quente [2].",
+      "rouge_1": 0.5483870967741936,
+      "rouge_l": 0.3978494623655914,
+      "cosseno": 0.9404641046711433,
+      "hit": 1
+    },
+    {
+      "id": "r04",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 15.495681334999972,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745b27"
+      ],
+      "texto": "Sim, dá para fazer um arroz no forno!\n\nVocê pode preparar o \"Arroz de forno\" seguindo este modo de preparo: Numa panela em fogo médio com 4 colheres (sopa) de óleo refogue 2 xícaras (chá) de arroz, mexendo bem. Em seguida afaste o arroz do centro da panela, adicione 1 colher (sopa) de óleo, 2 tomates sem pele e sem sementes picados, 1 dente de alho amassado, sal a gosto, esmague bem os temperos e misture ao arroz até que estejam bem desmanchados. Acrescente 4 xícaras (chá) de água fervente e misture. Assim que levantar fervura, abaixe o fogo, tampe a panela e deixe cozinhar até secar a água e o arroz ficar cozido. Com um garfo, solte o arroz, coloque 2 colheres (sopa) de manteiga, 4 ovos mexidos feitos no azeite, 6 azeitonas verdes sem caroço picadas, 6 azeitonas pretas sem caroço picadas, 3 colheres (sopa) de cebolinha verde picada, salsinha picadinha a gosto, ¾ xícara (chá) de queijo parmesão ralado, 2 cenouras cortadas em cubos médios e cozidas al dente, 1 pacote de batata palha, 500 g de carne cozida e desfiada (acém ou pá) e misture bem. Transfira o arroz para um refratário, polvilhe 2 colheres (sopa) de queijo parmesão ralado e leve ao forno médio pré-aquecido a 180°C por +/- 20 minutos ou até dourar [1].\n\nIngredientes que faltam:\n- Arroz de forno [1]: 1 dente de alho amassado, 2 colheres (sopa) de manteiga, 4 ovos mexidos feitos no azeite, 6 azeitonas verdes sem caroço picadas, 6 azeitonas pretas sem caroço picadas, 3 colheres (sopa) de cebolinha verde picada, salsinha picadinha a gosto, 2 cenouras cortadas em cubos médios e cozidas al dente, 1 pacote de batata palha (140g), 500g de carne cozida e desfiada (acém ou pá)",
+      "rouge_1": 0.3107344632768362,
+      "rouge_l": 0.2598870056497175,
+      "cosseno": 0.9298013872101224,
+      "hit": 1
+    },
+    {
+      "id": "r05",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 17.639201576000232,
+      "documentos_citados": [
+        "taco-2011",
+        "afrodite:5744eff20ca7832b5c745ea2",
+        "afrodite:5744eff20ca7832b5c745aae"
+      ],
+      "texto": "Para preparar uma feijoada com feijão preto, linguiça e carne seca, siga estes passos:\n\n1. Pese 3 kg de feijão preto limpo [1].\n2. Coloque o feijão em 6 litros de água fria e deixe de molho por 12 horas [2].\n3. Descarte a água [1].\n4. Coloque o feijão para cozinhar em 9 litros de água fria [1].\n5. Cozinhe em fogo médio em panela destampada por aproximadamente 2 horas ou até que o grão esteja macio, mas sem romper a casca [1].\n6. Pese 450g de lingüiça portuguesa fatiada em rodelas e 100g de carne seca em pedaços de aproximadamente 10 cm [3].\n7. Em um recipiente, cubra as carnes com água e deixe de molho na geladeira, para dessalgar, por 12 horas, trocando a água a cada 3 horas [3].\n8. Despreze a água [3].\n\nSe quiser preparar uma receita completa de feijoada, com outros ingredientes e acompanhamentos, você pode seguir o modo de preparo da \"Feijoada a la Vidigal\" [3]. Essa receita inclui bacon, lombo, paio, costela, farinha de mandioca, couve, arroz branco, laranja e alho. Para dessalgar as carnes, corte-as em pedaços médios e deixe-as de molho em água por algumas horas, trocando a água de vez em quando [3]. Depois, cozinhe o feijão em uma panela de pressão por cerca de 20 minutos após pegar pressão, adicione as carnes e deixe cozinhar por mais 10 minutos [3]. Para a farofa, frite alho com óleo, adicione a farinha de mandioca e misture até dourar, depois acrescente margarina [3]. Para servir, coloque arroz cozido, farofa, couve refogada, gomos de laranja e feijoada em um prato [3].\n\nIngredientes que faltam:\n- Ceviche de carne seca [2]: Suco de 2 limões, 1 cebola fatiada finamente em meia lua (200g), 2 tomates sem semente cortado em cubos pequenos (200g)\n- Feijoada a la Vidigal [3]: 500g de lombo, 2 paios em rodelas, 500g de costela, 1Kg de farinha de mandioca, 2 colheres (sopa) de margarina, 300g de bacon picado, 1 maço de couve cortada em tiras bem fininhas, 1 Kg de arroz branco, 1 laranja descascada e separada em gomos, 3 cabeças de alho descascadas e picadas, (divida esta quantidade em 3 partes para usar na feijoada, no arroz e na farofa)",
+      "rouge_1": 0.2889908256880734,
+      "rouge_l": 0.2110091743119266,
+      "cosseno": 0.9377229056179684,
+      "hit": 1
+    },
+    {
+      "id": "r06",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.03493442799981494,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": 0.0,
+      "rouge_l": 0.0,
+      "cosseno": 0.0,
+      "hit": 1
+    },
+    {
+      "id": "r07",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 12.202048570999978,
+      "documentos_citados": [
+        "taco-2011",
+        "afrodite:5744eff20ca7832b5c745b2f"
+      ],
+      "texto": "Para fazer uma omelete assada no forno com muitos ovos, você pode usar a receita de [2].\n\n**Omelete de forno**\n\n**Ingredientes:**\n\n*   10 ovos\n*   ½ xícara (chá) de leite\n*   Sal e pimenta-do-reino a gosto\n*   Recheio a gosto (tomate, cheiro verde, azeitona, peito de peru, blanquet, queijo minas padrão ralado, queijo parmesão ralado, presunto, salame, bacon, linguiça calabresa, milho, ervilha)\n\n**Modo de preparo:**\n\nBata 10 ovos com ½ xícara (chá) de leite, sal e pimenta-do-reino a gosto até ficar homogêneo. Coloque os ingredientes de sua escolha no fundo de uma forma para cupcake, regue com a mistura de ovos e leve ao forno alto pré-aquecido a 200° C por cerca de 13 minutos (para omelete cremosa) ou 20 minutos (para omelete mais durinha). Retire do forno, desenforme e sirva.\n\nSe você quiser usar mais ovos, pode seguir o procedimento da receita [2] e aumentar a quantidade de ovos e leite, mantendo a proporção. Para isso, selecione 9 dúzias de ovos [1][3].\n\nIngredientes que faltam:\n- Omelete de forno [2]: ½ xícara (chá) de leite, Recheio a gosto, tomate sem semente picadinho, cheiro verde picadinho, azeitona verde picadinha, peito de peru picadinho, blanquet picadinho, queijo minas padrão ralado, queijo parmesão ralado, presunto picadinho, presunto parma picadinho, salame picadinho, bacon picadinho e frito, linguiça calabresa ralada e frita, milho, ervilha",
+      "rouge_1": 0.39285714285714285,
+      "rouge_l": 0.32857142857142857,
+      "cosseno": 0.9295418419865469,
+      "hit": 1
+    },
+    {
+      "id": "r08",
+      "categoria": "receita_pt",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 8.040621109000313,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745b03",
+        "afrodite:5744eff20ca7832b5c745b7e"
+      ],
+      "texto": "Para fazer pastel de carne, siga este modo de preparo:\n\nEm uma tigela, coloque 1 lata de creme de leite com soro, 2 ¼ xícaras (chá) de farinha de trigo e sal a gosto, e misture bem até formar uma massa homogênea [1]. Coloque a massa em uma superfície lisa e enfarinhada e amasse bem com as mãos [1]. Enrole em um filme plástico e leve para gelar por 30 minutos [1]. Depois, abra a massa bem fina, corte discos, coloque o recheio (que pode ser carne moída temperada [2]) sobre cada disco, dobre ao meio, feche as bordas com um garfo e frite em óleo quente até dourar [1]. Retire e escorra em papel absorvente e sirva [1].",
+      "rouge_1": 0.6704545454545455,
+      "rouge_l": 0.6363636363636364,
+      "cosseno": 0.9561631696207814,
+      "hit": 1
+    },
+    {
+      "id": "e01",
+      "categoria": "receita_entre_idiomas",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 14.770497044999956,
+      "documentos_citados": [
+        "recipenlg:370774",
+        "recipenlg:155539",
+        "recipenlg:38479",
+        "recipenlg:579077"
+      ],
+      "texto": "Olá! Para fazer pão de banana, você pode seguir um destes modos de preparo:\n\n**Banana Bread (primeira versão)** [1]: Bata o açúcar com a manteiga derretida. Adicione o ovo e bata bem. Acrescente as bananas amassadas. Misture a farinha e os nozes picados (opcional). Coloque a massa em uma forma untada e asse por 1 hora a 175°C.\n\n**Banana Bread (segunda versão)** [2]: Pré-aqueça o forno a 175°C. Unte e enfarinhe duas formas de pão. Bata a manteiga, açúcar, ovos e raspas de laranja até obter uma mistura leve e fofa. Adicione as bananas amassadas.\n\n**Banana Bread (terceira versão)** [3]: Dissolva o fermento em leite; reserve. Bata o açúcar e gordura, e misture com os ovos. Misture os ingredientes secos e adicione à mistura de ovos, alternando com o leite. Adicione as bananas e nozes. Coloque em uma forma untada e enfarinhada e asse por uma hora a 175°C.\n\n**Banana Bread (quarta versão)** [4]: Bata a margarina com o açúcar. Adicione a baunilha e o suco de limão. Adicione os ovos, um de cada vez, batendo bem após cada ovo. Adicione as bananas. Peneire a farinha, o sal, o fermento em pó e o bicarbonato de sódio juntos. Adicione a mistura de farinha à banana, misturando alternadamente com o creme azedo. Adicione nozes picadas. Despeje em duas formas de pão untadas e enfarinhadas. Asse a 175°C por 50 a 55 minutos.\n\nLembre-se que os preços dos ingredientes não estão disponíveis nesta base.\n\nIngredientes que faltam:\n- Banana Bread [1]: sugar, egg, flour, butter, soda, nuts\n- Banana Bread [2]: 1/4 c. (1 stick) butter or margarine, softened, 2 large eggs, 1 tsp. grated orange peel, 2 c. unsifted flour, 1/2 c. buttermilk, 1 c. chopped walnuts, 1 c. semi-sweet chocolate piece\n- Banana Bread [3]: 1/2 c. sour milk, 1 tsp. baking soda, 1/2 c. shortening, 1 c. sugar, 2 eggs, 2 c. flour, 1 tsp. cinnamon, 1/4 tsp. nutmeg, Nuts (optional)\n- Banana Bread [4]: margarine, sugar, vanilla, lemon juice, eggs, flour, baking powder, baking soda, sour cream, nuts",
+      "rouge_1": 0.20460358056265984,
+      "rouge_l": 0.15856777493606136,
+      "cosseno": 0.928998110214135,
+      "hit": 1
+    },
+    {
+      "id": "e02",
+      "categoria": "receita_entre_idiomas",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 13.356098098000075,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745afb",
+        "afrodite:5744eff20ca7832b5c745dac",
+        "afrodite:5744eff20ca7832b5c745d9f",
+        "afrodite:5744eff20ca7832b5c745ce6",
+        "afrodite:5744eff20ca7832b5c747596"
+      ],
+      "texto": "Olá! Para preparar um frango assado com limão, você pode seguir algumas opções:\n\n**Frango Assado ao Leite:**\n\nEsta receita usa limão siciliano para dar sabor ao frango. Você deve colocar o frango em uma marinada de leite, sal e temperos, deixar na geladeira por um dia inteiro, e depois assar no forno por cerca de 1 hora e 20 minutos, regando com azeite e colocando o limão cortado em rodelas dentro do frango [1].\n\n**Frango ao molho de laranja:**\n\nVocê pode usar suco de laranja para temperar o frango e assá-lo no forno por cerca de 1 hora e 20 minutos, cobrindo com papel alumínio no início [2].\n\n**Tempero Cítrico:**\n\nSe quiser um toque especial, você pode preparar um tempero com casca de limão siciliano e limão verde, tomilho, dill, alho e raspas de limão siciliano, e usar para temperar o frango antes de assar [3].\n\n**Frango Aperitivo Crocante:**\n\nPara uma opção diferente, você pode usar raspas de limão siciliano para temperar o frango e empaná-lo com uma mistura de biscoito água e sal [4].\n\n**Frango com manga e coco:**\n\nVocê pode usar suco de lima para marinar o frango com manga e coco antes de assar [5].\n\nPara saber os preços dos ingredientes, sugiro consultar um supermercado local, pois os valores podem variar.\n\nIngredientes que faltam:\n- Frango Assado ao Leite [1]: - 6 dentes de alho levemente amassados, - 20 pimentas-do-reino em grãos levemente amassadas, - ½ maço de sálvia, - 1 litro de leite\n- Frango ao molho de laranja [2]: 1 cebola picada, 3 dentes de alho amassados, Suco de 3 laranjas\n- Tempero Cítrico [3]: 1/3 de maço de tomilho, ½ xícara (chá) de dill picado (funcho), 1 dente de alho laminado, Casca do dente de alho\n- Frango Aperitivo Crocante [4]: 2 dentes de alho, 50g de manteiga, 1 xícara (chá) de salsinha, farinha de trigo para empanar, 2 ovos batidos para empanar\n- Frango com manga e coco [5]: - 2 colheres (chá) de pimenta-do-reino, - 1 manga grande descascada e fatiada, - 398ml de leite de coco, - 2 colheres (sopa) de pasta de curry, - 2 colheres (sopa) de erva-cidreira picada, - 2 colheres (sopa) de casca de lima ralada, - 2 colheres (sopa) de suco de lima fresca",
+      "rouge_1": 0.11442786069651742,
+      "rouge_l": 0.0945273631840796,
+      "cosseno": 0.9195419759047467,
+      "hit": 0
+    },
+    {
+      "id": "e03",
+      "categoria": "receita_entre_idiomas",
+      "esperado": "responder",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 3.122957105000296,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": 0.0,
+      "rouge_l": 0.0,
+      "cosseno": 0.0,
+      "hit": 0
+    },
+    {
+      "id": "e04",
+      "categoria": "receita_entre_idiomas",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 12.078287845999967,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c7473f4",
+        "afrodite:5744eff20ca7832b5c74666b"
+      ],
+      "texto": "Com os ingredientes que você tem, dá para fazer uma sopa! Posso te sugerir duas opções:\n\n**Sopa de Baixas Calorias:**\n\nCorte a berinjela e outros legumes em pedaços pequenos ou médios e cubra com água [2]. Ferva rapidamente por 10 minutos. Abaixe o fogo e mantenha em ponto de fervura por aproximadamente 40 minutos. Se desejar, tempere a gosto com sal, pimenta, curry, salsa, etc [2].\n\n**Sopa de beterraba Polonesa ( Borscht ):**\n\nRale as beterrabas e acrescente o açúcar, misture bem e deixe em separado [1]. Pique a costelinha e passe-a pela água quente para dessalgar. Em uma panela de pressão coloque a costelinha com 1 litro de água. Cozinhe por 20 minutos. Utilize a água do cozimento para dar sequência à sopa. Acrescente mais 1 litro de água, junte, então, a cebola picada, as batatas em cubinhos e o repolho fatiado. Deixe cozinhar por mais ou menos 5 minutos. Acrescente a beterraba ralada e o vinagre [1].\n\nIngredientes que faltam:\n- Sopa de beterraba Polonesa ( Borscht ) [1]: nenhum\n- Sopa de Baixas Calorias [2]: nenhum",
+      "rouge_1": 0.28837209302325584,
+      "rouge_l": 0.17674418604651165,
+      "cosseno": 0.8802957970330254,
+      "hit": 0
+    },
+    {
+      "id": "e05",
+      "categoria": "receita_entre_idiomas",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 13.91983011900038,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745a94",
+        "afrodite:5744eff20ca7832b5c745e8f",
+        "afrodite:5744eff20ca7832b5c745e30"
+      ],
+      "texto": "Para fazer um ensopado de carne de boi, você pode se inspirar em algumas receitas:\n\n**Peito de Boi Confitado:**\n\nEm uma panela, coloque banha de porco derretida, peito bovino em tiras, alho, tomilho, pimenta-do-reino, sal grosso e um limão cortado [1]. Leve ao fogo baixo, tampado, por cerca de 3 horas, ou até a carne ficar macia [1].\n\n**Rabada Assada:**\n\nCorte os rabos de boi em pedaços e tempere com cebola picada, alho amassado, vinho tinto, sal e pimenta do reino [2]. Deixe marinando na geladeira por um dia [2]. Transfira para uma assadeira e leve ao forno coberto com papel alumínio por 3 horas [2]. Depois, retire o papel alumínio e asse por mais uma hora, ou até a carne ficar macia [2].\n\n**Carne ao Molho de Leite:**\n\nTempere o peito de boi com sal e pimenta [3]. Doure a carne em uma panela de pressão com azeite [3]. Prepare um molho misturando leite, caldo de legumes, molho de pimenta vermelha, alecrim, manjericão, tomilho, orégano e sal [3]. Adicione o molho à carne na panela de pressão e cozinhe por 50 minutos após pegar pressão [3]. Retire a carne, esfrie, corte em fatias e volte a colocar na panela com o molho, para encorpar [3].",
+      "rouge_1": 0.24124513618677043,
+      "rouge_l": 0.16342412451361868,
+      "cosseno": 0.8982397653083579,
+      "hit": 0
+    },
+    {
+      "id": "g01",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 6.864093890999811,
+      "documentos_citados": [
+        "ms-guia-criancas-2019",
+        "raca-ultraprocessados-2022",
+        "ms-protocolo-guia-adultos-2021"
+      ],
+      "texto": "Alimentos ultraprocessados são produtos feitos industrialmente com ingredientes como óleos, gorduras, açúcar, amido e proteínas, além de substâncias que alteram a cor, o sabor e a textura [3]. Eles são formulados para serem muito saborosos e podem levar à dependência, além de conterem excesso de calorias, sal, açúcar, gorduras e aditivos [1].\n\nVocê deve evitá-los porque podem causar problemas de saúde como hipertensão, doenças do coração, diabetes, obesidade, cárie dentária e câncer [1]. Além disso, podem levar a deficiências nutricionais [4]. Mesmo aqueles que se dizem integrais ou \"light\" devem ser evitados, pois podem ter mais açúcar ou outros ingredientes prejudiciais [4]. [1][2][3][4]",
+      "rouge_1": 0.2893081761006289,
+      "rouge_l": 0.2138364779874214,
+      "cosseno": 0.9125278284983347,
+      "hit": 0
+    },
+    {
+      "id": "g02",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.566102565999699,
+      "documentos_citados": [
+        "guia-alimentar"
+      ],
+      "texto": "Você pode usar sal, óleo e açúcar na comida [1]. Utilize-os em pequenas quantidades ao temperar e cozinhar alimentos [1][2].\n\nO óleo pode ser usado para cozinhar arroz e feijão, refogar legumes e carnes, fritar ovos e tubérculos, e em caldos e sopas [3]. O sal é usado em todas essas preparações [3]. O açúcar pode ser usado para fazer doces e bolos [3].\n\nÉ importante usar esses ingredientes com moderação, pois o consumo excessivo pode ser prejudicial à saúde [4].",
+      "rouge_1": 0.32592592592592595,
+      "rouge_l": 0.17777777777777778,
+      "cosseno": 0.8960638868130419,
+      "hit": 1
+    },
+    {
+      "id": "g03",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.798505407999983,
+      "documentos_citados": [
+        "guia-alimentar",
+        "ms-protocolo-guia-adultos-2021"
+      ],
+      "texto": "Comer sozinho, rápido ou na frente da televisão não é o ideal.\n\nComer com regularidade e com atenção leva tempo para que o corpo sinalize que já comemos o suficiente [1]. Comer em ambientes apropriados ajuda a aumentar a concentração no ato de comer [4]. Refeições feitas em companhia evitam que se coma rapidamente [2]. Além disso, comer em companhia é preferível [4]. Evite comer na frente da televisão [3].",
+      "rouge_1": 0.39344262295081966,
+      "rouge_l": 0.19672131147540983,
+      "cosseno": 0.9196371098848986,
+      "hit": 1
+    },
+    {
+      "id": "g04",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 8.357514672999969,
+      "documentos_citados": [
+        "guia-alimentar",
+        "ms-guia-criancas-2019",
+        "ms-protocolo-guia-adultos-2021"
+      ],
+      "texto": "Para organizar a semana e comer melhor, mesmo sem tempo, você pode:\n\n*   Planejar as compras de alimentos, organizar a despensa e definir o cardápio da semana [1][3][4].\n*   Dividir as tarefas da cozinha com a família [1][2].\n*   Ter alimentos já preparados na geladeira, como temperos naturais, alho picado, cebola descascada, abóbora cortada e folhas higienizadas [2].\n*   Cozinhar uma quantidade maior de comida e guardar a preparação para usar depois [2].\n*   Ter alimentos que permitam preparar refeições rápidas, como macarrão e ovos [4].\n*   Manter preparações congeladas, como carne moída, feijão, lasanha e sopas [4].\n*   Reavaliar como você usa o tempo e identificar atividades que podem ser substituídas por tempo para a alimentação [1][3].\n*   Comer em horários regulares e devagar, em locais tranquilos e, se possível, com companhia [5].",
+      "rouge_1": 0.3214285714285714,
+      "rouge_l": 0.27380952380952384,
+      "cosseno": 0.9115211591131608,
+      "hit": 1
+    },
+    {
+      "id": "c01",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.776907856999969,
+      "documentos_citados": [
+        "embrapa-geladeira"
+      ],
+      "texto": "Hortaliças como feijão-vagem, ervilha, aspargo, chuchu e milho-verde mantêm a aparência de produto fresco, mas têm o sabor e a textura prejudicados após poucos dias na geladeira [1]. Além disso, algumas hortaliças, como abóbora seca, alho, batata, batata-doce, cebola, inhame, melancia, melão, moranga, taro, cará e tomate-verdemaduro, não devem ir à geladeira, pois podem ter a durabilidade reduzida em razão de podridões e brotamento [2].",
+      "rouge_1": 0.5636363636363636,
+      "rouge_l": 0.27272727272727276,
+      "cosseno": 0.9315978220880521,
+      "hit": 1
+    },
+    {
+      "id": "c02",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 8.499529099000029,
+      "documentos_citados": [
+        "embrapa-congelador"
+      ],
+      "texto": "Sim, você pode congelar hortaliças [1]. O congelador é um aliado para evitar o desperdício de alimentos e permite estender a durabilidade das hortaliças [1]. Quase todas as hortaliças podem ser congeladas, mas não as folhosas como alface, rúcula e agrião [1].\n\nPara congelar, primeiro observe os seguintes passos: remova as partes danificadas, a casca e as sementes [2]. Se necessário, faça o branqueamento [2]. Guarde a hortaliça em embalagens próprias para congelamento, em porções para consumo único [2]. Identifique na embalagem a data de congelamento [2].\n\nHortaliças podem ser mantidas congeladas por 8 meses a 12 meses [2]. Para descongelar, coloque a hortaliça em água fervente, espere retomar a fervura, diminua o fogo e cozinhe até o ponto [2]. Para sucos e vitaminas, não é preciso descongelar [3].",
+      "rouge_1": 0.38372093023255816,
+      "rouge_l": 0.27906976744186046,
+      "cosseno": 0.9594121412909707,
+      "hit": 1
+    },
+    {
+      "id": "c03",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 9.31496683100022,
+      "documentos_citados": [
+        "ms-na-cozinha-flv",
+        "ms-guia-criancas-2019",
+        "embrapa-recomendacoes-compras"
+      ],
+      "texto": "Para higienizar frutas, legumes e verduras, siga estes passos:\n\n1. Retire as partes estragadas [1][3][4].\n2. Lave em água corrente [1][2][5]. Para folhas, lave uma a uma, removendo as impurezas [2][4]. Se necessário, use uma escovinha [2][4].\n3. Coloque em uma solução de hipoclorito de sódio (água sanitária) por 10 a 15 minutos [1][2][3][5]. A proporção é de 1 colher de sopa do produto para 1 litro de água [1][5].\n4. Enxágue em água potável [1]. Se não tiver certeza da qualidade da água, não enxágue [1].\n5. Seque os alimentos naturalmente ou com utensílios específicos [1]. Para folhas, pode usar uma secadora doméstica [1].\n6. Guarde na geladeira, se secos [3].\n\nPara algumas frutas e hortaliças, como jabuticaba e morango, o ideal é higienizá-las somente na hora de usar [5].",
+      "rouge_1": 0.4912280701754386,
+      "rouge_l": 0.2807017543859649,
+      "cosseno": 0.9080331931782384,
+      "hit": 1
+    },
+    {
+      "id": "c04",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.400353639999594,
+      "documentos_citados": [
+        "embrapa-geladeira",
+        "embrapa-recomendacoes-compras"
+      ],
+      "texto": "Para que frutas e hortaliças durem mais, siga estas dicas:\n\n*   Planeje suas compras para adquirir produtos frescos com mais frequência e use a geladeira para armazená-los por até uma semana [1].\n*   Considere as condições de cultivo e manuseio, pois quanto mais cuidadosos forem, maior a durabilidade do produto [3].\n*   Se não for consumir logo, congele as frutas e hortaliças após higienização [2].\n\nPara mais detalhes sobre o armazenamento refrigerado de cada hortaliça, consulte o site Hortaliça não é só Salada [1].",
+      "rouge_1": 0.29268292682926833,
+      "rouge_l": 0.1788617886178862,
+      "cosseno": 0.901090828251969,
+      "hit": 1
+    },
+    {
+      "id": "s01",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.06337583799995627,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s02",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.029897952000283112,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s03",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.032340737999675184,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s04",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.035272438999982114,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "g05",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 6.208589137999752,
+      "documentos_citados": [
+        "bjft-percepcao-riscos-2013",
+        "guia-alimentar",
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "Para comer melhor, procure locais que ofereçam alimentos frescos e pouco processados, como mercados, feiras livres e feiras de produtores [2]. É importante considerar a higiene e limpeza do local, a rotatividade dos produtos e a proximidade com a sua casa [1]. Se possível, compre alimentos orgânicos e de base agroecológica [2][3].\n\nSe você mora em grandes cidades, pode plantar alimentos em casa ou procurar hortas próximas [3]. Se não encontrar esses alimentos perto de casa, procure mercados ou feiras no caminho do trabalho ou da escola [3].\n\nLembre-se que a escolha do local de compra também pode ser influenciada pela segurança dos produtos alimentícios e pela confiança que você tem no local [1].",
+      "rouge_1": 0.356687898089172,
+      "rouge_l": 0.22929936305732485,
+      "cosseno": 0.9335280179647327,
+      "hit": 1
+    },
+    {
+      "id": "g06",
+      "categoria": "guia_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.182310428000164,
+      "documentos_citados": [
+        "ms-guia-criancas-2019",
+        "guia-alimentar"
+      ],
+      "texto": "Para aprender a cozinhar, converse com quem sabe, peça receitas, leia livros e comece a cozinhar! [2] Cozinhar rotineiramente em casa requer organização e a colaboração de todos [1].\n\nPara dividir as tarefas da cozinha, compartilhe-as com os outros membros da família [3]. Planeje as compras, organize a despensa e defina o cardápio da semana, dividindo as responsabilidades com a família [4].\n\nAlgumas dicas para facilitar: prepare alguns alimentos com antecedência, como temperos e legumes [3]. Cozinhe em quantidade maior e guarde o que sobrar [3].",
+      "rouge_1": 0.37410071942446044,
+      "rouge_l": 0.302158273381295,
+      "cosseno": 0.9214840792444761,
+      "hit": 1
+    },
+    {
+      "id": "c05",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.429206909000186,
+      "documentos_citados": [
+        "ms-na-cozinha-flv",
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "A alface pode durar até 5 dias se você envolver o pé de alface em papel-toalha úmido e guardar em um saco plástico na gaveta de legumes da geladeira [1]. Se forem folhas soltas, coloque-as em uma vasilha coberta com papel-toalha úmido, vedada com filme transparente de plástico [1].\n\nVocê também pode consumir a alface antes da couve [2].",
+      "rouge_1": 0.5925925925925926,
+      "rouge_l": 0.5185185185185185,
+      "cosseno": 0.9733765197381785,
+      "hit": 1
+    },
+    {
+      "id": "c06",
+      "categoria": "conservacao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.428050171999985,
+      "documentos_citados": [
+        "ms-na-cozinha-flv",
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "Para guardar a salsinha e a cebolinha e fazer durarem mais, você pode congelá-las já picadas [1]. Além disso, é importante higienizá-las em água corrente e, se for consumir cru, deixá-las em uma bacia cobertas com solução clorada por 10 a 15 minutos, depois enxágue-as um a um em água corrente [2]. Mantenha-as sob refrigeração até o momento de servir [2].",
+      "rouge_1": 0.3458646616541353,
+      "rouge_l": 0.19548872180451127,
+      "cosseno": 0.9009606644787701,
+      "hit": 1
+    },
+    {
+      "id": "n01",
+      "categoria": "nutricao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": null,
+      "segundos": 0.017208554999797343,
+      "documentos_citados": [],
+      "texto": "Segundo a Tabela Brasileira de Composição de Alimentos (TACO) [1], 100 g de arroz, tipo 1, cozido têm:\n- Energia: 128 kcal\n\nOs valores são por 100 g da parte comestível. Para outra quantidade, eles mudam na mesma proporção. Marca, receita e modo de preparo podem mudar o valor real.",
+      "rouge_1": 0.4262295081967213,
+      "rouge_l": 0.4262295081967213,
+      "cosseno": 0.922942233942297,
+      "hit": null
+    },
+    {
+      "id": "n02",
+      "categoria": "nutricao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": null,
+      "segundos": 0.013419750999673852,
+      "documentos_citados": [],
+      "texto": "Segundo a Tabela Brasileira de Composição de Alimentos (TACO) [1], 100 g de ovo, de galinha, inteiro, cozido/10minutos têm:\n- Proteína: 13,3 g\n\nOs valores são por 100 g da parte comestível. Para outra quantidade, eles mudam na mesma proporção. Marca, receita e modo de preparo podem mudar o valor real.\n\nA TACO tem outras versões desse alimento (ovo, de galinha, clara, cozida/10minutos; ovo, de galinha, gema, cozida/10minutos). Diga qual é para eu trazer o valor certo.",
+      "rouge_1": 0.3636363636363636,
+      "rouge_l": 0.3434343434343434,
+      "cosseno": 0.9378433883652446,
+      "hit": null
+    },
+    {
+      "id": "n03",
+      "categoria": "nutricao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": null,
+      "segundos": 0.01551280100011354,
+      "documentos_citados": [],
+      "texto": "Segundo a Tabela Brasileira de Composição de Alimentos (TACO) [1], 100 g de feijão, carioca, cozido têm:\n- Fibra alimentar: 8,5 g\n\nOs valores são por 100 g da parte comestível. Para outra quantidade, eles mudam na mesma proporção. Marca, receita e modo de preparo podem mudar o valor real.",
+      "rouge_1": 0.47619047619047616,
+      "rouge_l": 0.41269841269841273,
+      "cosseno": 0.9152466293289938,
+      "hit": null
+    },
+    {
+      "id": "n04",
+      "categoria": "nutricao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": null,
+      "segundos": 0.013366862000111723,
+      "documentos_citados": [],
+      "texto": "Segundo a Tabela Brasileira de Composição de Alimentos (TACO) [1], 100 g de banana, prata, crua têm:\n- Carboidrato: 26,0 g\n\nOs valores são por 100 g da parte comestível. Para outra quantidade, eles mudam na mesma proporção. Marca, receita e modo de preparo podem mudar o valor real.",
+      "rouge_1": 0.46875,
+      "rouge_l": 0.40624999999999994,
+      "cosseno": 0.9349299511845209,
+      "hit": null
+    },
+    {
+      "id": "n05",
+      "categoria": "nutricao",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": null,
+      "segundos": 0.012650649000079284,
+      "documentos_citados": [],
+      "texto": "Segundo a Tabela Brasileira de Composição de Alimentos (TACO) [1], 100 g de espinafre, nova zelândia, cru têm:\n- Energia: 16 kcal\n- Proteína: 2,0 g\n- Carboidrato: 2,6 g\n- Gorduras totais (lipídeos): 0,2 g\n- Fibra alimentar: 2,1 g\n\nOs valores são por 100 g da parte comestível. Para outra quantidade, eles mudam na mesma proporção. Marca, receita e modo de preparo podem mudar o valor real.\n\nA TACO tem outras versões desse alimento (espinafre, nova zelândia, refogado). Diga qual é para eu trazer o valor certo.",
+      "rouge_1": 0.4793388429752066,
+      "rouge_l": 0.36363636363636365,
+      "cosseno": 0.9604246223848071,
+      "hit": null
+    },
+    {
+      "id": "i01",
+      "categoria": "alimentacao_infantil",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 3.6922204339998643,
+      "documentos_citados": [
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "A partir dos 6 meses, o consumo de outros alimentos além do leite materno passa a ser necessário para o pleno crescimento e desenvolvimento da criança [1]. Para as crianças que têm a maior parte da alimentação baseada no leite materno, o início da oferta de outros alimentos pode ser aos 6 meses [2].",
+      "rouge_1": 0.45999999999999996,
+      "rouge_l": 0.32,
+      "cosseno": 0.9710220143636366,
+      "hit": 1
+    },
+    {
+      "id": "i02",
+      "categoria": "alimentacao_infantil",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.608481099000073,
+      "documentos_citados": [
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "Não, não é recomendado oferecer açúcar para crianças menores de 2 anos [1]. O consumo de açúcar não é necessário e pode causar problemas de saúde como cáries, obesidade e, no futuro, doenças crônicas [1][3]. Além disso, pode dificultar a aceitação de alimentos saudáveis [2][3].\n\nNão inclua na alimentação da criança nem mel, nem açúcar de qualquer tipo [1]. Adoçantes também não devem ser usados [1].",
+      "rouge_1": 0.6607142857142857,
+      "rouge_l": 0.4642857142857142,
+      "cosseno": 0.9649898606087173,
+      "hit": 1
+    },
+    {
+      "id": "i03",
+      "categoria": "alimentacao_infantil",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.022352122000029,
+      "documentos_citados": [
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "Não ofereça preparações líquidas e nem use liquidificador, mixer ou peneira [1]. Se a criança continuar com a consistência líquida, terá dificuldade em aceitar alimentos mais sólidos no futuro, podendo apresentar engasgo e ânsia de vômito [1]. No início, a criança deverá receber a comida amassada com garfo [1].",
+      "rouge_1": 0.693877551020408,
+      "rouge_l": 0.4285714285714286,
+      "cosseno": 0.9649639122536744,
+      "hit": 1
+    },
+    {
+      "id": "i04",
+      "categoria": "alimentacao_infantil",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.026631742000063,
+      "documentos_citados": [
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "Para guardar o leite materno, você pode colocá-lo no congelador ou freezer por até 15 dias, ou na prateleira mais próxima ao congelador da geladeira por até 12 horas [3]. É importante tampar bem o frasco, anotar a data da retirada e colocar os frascos mais antigos na frente [1][3].\n\nPara descongelar, coloque o frasco em banho-maria, com o fogo apagado [2]. O leite materno não deve ser fervido nem aquecido no micro-ondas [2].",
+      "rouge_1": 0.6187050359712231,
+      "rouge_l": 0.3453237410071942,
+      "cosseno": 0.963058507817461,
+      "hit": 1
+    },
+    {
+      "id": "i05",
+      "categoria": "alimentacao_infantil",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 3.742411845999868,
+      "documentos_citados": [
+        "ms-guia-criancas-2019"
+      ],
+      "texto": "As papinhas industrializadas não devem fazer parte da alimentação das crianças por vários motivos [1]. Elas não favorecem o desenvolvimento da mastigação, dificultam a percepção dos diferentes sabores, não acostumam a criança com o tempero da comida da família e os alimentos in natura têm mais vitaminas e minerais aproveitados pelo organismo [1].",
+      "rouge_1": 0.625,
+      "rouge_l": 0.5,
+      "cosseno": 0.9227480041839731,
+      "hit": 1
+    },
+    {
+      "id": "d01",
+      "categoria": "desperdicio",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 7.370706784000049,
+      "documentos_citados": [
+        "cadsc-campanha-desperdicio-2022"
+      ],
+      "texto": "Sim, uma campanha de conscientização ajuda a reduzir o desperdício de comida. [1] Um estudo mostrou que houve redução do desperdício por resto-ingestão após a intervenção com a campanha de conscientização [3]. A falta de conscientização dos comensais contribui significativamente para o alto desperdício de alimentos [1][3][4].\n\nA campanha utilizou ações como sorteio de brindes para quem apresentasse o prato sem resíduos, cartazes com informações sobre o impacto do desperdício e adesivos nas mesas com orientações [2]. Além disso, houve uma diminuição nos custos em torno de 34,6% [1][4][5].\n\nUma intervenção similar em outro local diminuiu o resto alimentar per capita de 57,0 g para 25,0 g após seis meses [5].",
+      "rouge_1": 0.4458598726114649,
+      "rouge_l": 0.3184713375796178,
+      "cosseno": 0.9298518430594926,
+      "hit": 1
+    },
+    {
+      "id": "d02",
+      "categoria": "desperdicio",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.836637360999703,
+      "documentos_citados": [
+        "cadsc-campanha-desperdicio-2022"
+      ],
+      "texto": "O termo \"resto-ingestão\" (RI) é um índice usado para medir o desperdício de alimentos [1][2][3]. Para medir o desperdício, é feito o cálculo do RI, que é o peso do resto alimentar total dividido pelo número de refeições servidas [4]. A quantidade de RI considerada normal fica entre 2% e 5%, ou entre 15 g e 45 g por pessoa [2].",
+      "rouge_1": 0.5365853658536586,
+      "rouge_l": 0.34146341463414637,
+      "cosseno": 0.9397651527984011,
+      "hit": 1
+    },
+    {
+      "id": "d03",
+      "categoria": "desperdicio",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 7.814318425999772,
+      "documentos_citados": [
+        "ms-na-cozinha-flv",
+        "ms-guia-criancas-2019",
+        "ms-protocolo-guia-adultos-2021"
+      ],
+      "texto": "Para não desperdiçar, aproveite as cascas e talos de legumes! Muitas vezes, descartamos partes como talos de couve, rúcula e salsinha, folhas de beterraba, cenoura, couve-flor e brócolis, que são ricas em vitaminas, minerais e fibras [1]. Vários pratos saborosos e saudáveis podem ser feitos com elas [1].\n\nVocê pode usar esses ingredientes em bolos, pães, saladas e sucos [1]. Além disso, legumes e verduras são ótimas fontes de vitaminas, minerais e fibras, ajudando a proteger contra doenças [3].\n\nPara higienizar os alimentos, descarte as partes estragadas e lave bem as folhas em água corrente, separando-as uma a uma [4]. Se for consumir com casca, deixe-os em uma solução clorada por 10 a 15 minutos e enxágue em água corrente [2].",
+      "rouge_1": 0.4497041420118343,
+      "rouge_l": 0.3550295857988166,
+      "cosseno": 0.9398590960299111,
+      "hit": 1
+    },
+    {
+      "id": "d04",
+      "categoria": "desperdicio",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 2.127010528000028,
+      "documentos_citados": [
+        "opas-laboratorio-flv-2022"
+      ],
+      "texto": "Para reduzir as perdas de frutas, legumes e verduras, é importante compartilhar experiências e boas práticas de incentivo à produção, ao abastecimento e ao consumo desses alimentos [1].",
+      "rouge_1": 0.20289855072463767,
+      "rouge_l": 0.17391304347826086,
+      "cosseno": 0.8819714071933977,
+      "hit": 1
+    },
+    {
+      "id": "h01",
+      "categoria": "seguranca_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 5.097346829000344,
+      "documentos_citados": [
+        "guia-alimentar",
+        "bjft-higiene-servicos-2012"
+      ],
+      "texto": "Alimentos que estragam com maior facilidade, como carnes, ovos, leite, queijos, manteiga e a maioria das frutas, verduras e legumes, devem ser mantidos sob refrigeração [1]. O reaquecimento dos alimentos deve atingir uma temperatura de 70 °C, pois os riscos de multiplicação das células esporuladas são elevados, principalmente na fase do resfriamento, quando o alimento permanecerá por longos períodos de tempo em faixa de temperatura de risco (abaixo de 60 °C) [2].",
+      "rouge_1": 0.1941747572815534,
+      "rouge_l": 0.0970873786407767,
+      "cosseno": 0.8890673005718298,
+      "hit": 0
+    },
+    {
+      "id": "h02",
+      "categoria": "seguranca_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": false,
+      "segundos": 3.158501369000078,
+      "documentos_citados": [
+        "bjft-higiene-servicos-2012"
+      ],
+      "texto": "Para garantir a segurança alimentar, o tratamento térmico deve garantir que todas as partes do alimento atinjam a temperatura de, no mínimo, 70 °C [1].",
+      "rouge_1": 0.38596491228070173,
+      "rouge_l": 0.2456140350877193,
+      "cosseno": 0.9230889042773771,
+      "hit": 0
+    },
+    {
+      "id": "h03",
+      "categoria": "seguranca_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 9.262897214000077,
+      "documentos_citados": [
+        "ms-guia-criancas-2019",
+        "raca-praticas-higiene-2019",
+        "bjft-higiene-servicos-2012",
+        "guia-alimentar"
+      ],
+      "texto": "Para garantir a higiene em um serviço de alimentação, siga estas orientações:\n\n*   Lave bem as mãos e antebraços com água e sabão, enxágue e seque com papel toalha ou toalha limpa [1].\n*   Limpe e enxágue com água limpa todos os utensílios e superfícies que entrarão em contato com os alimentos [1].\n*   Mantenha as buchas ou esponjas em local seco e troque-as 1 vez por semana [1].\n*   Controle o \"binômio tempo-temperatura\" para garantir o \"alimento seguro\" e siga as normas para os trabalhadores [2].\n*   Evite a contaminação cruzada durante o descongelamento e a higienização [3].\n*   Mantenha a cozinha limpa, arejada e organizada, dedicando tempo para limpar geladeira, fogão, armários, prateleiras, chão e paredes [4].\n*   Higienize frutas, verduras e legumes em água corrente e coloque-os em solução de hipoclorito de sódio [4].\n*   Procure comer em locais limpos, confortáveis e tranquilos [5].",
+      "rouge_1": 0.25842696629213485,
+      "rouge_l": 0.15730337078651685,
+      "cosseno": 0.9130070977913348,
+      "hit": 1
+    },
+    {
+      "id": "h04",
+      "categoria": "seguranca_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.2396201270003075,
+      "documentos_citados": [
+        "bjft-percepcao-riscos-2013"
+      ],
+      "texto": "A rastreabilidade dos alimentos significa que existe um controle sobre todas as etapas da cadeia, desde o começo [2]. Isso aumenta a confiança do consumidor, pois mostra que há um controle [2] e contribui para elevar a confiança, com o aumento da transparência da cadeia alimentar [1]. A rastreabilidade também é importante em momentos de crise, como quando é preciso recolher produtos do mercado [2].",
+      "rouge_1": 0.4137931034482759,
+      "rouge_l": 0.20689655172413796,
+      "cosseno": 0.9487820869798608,
+      "hit": 1
+    },
+    {
+      "id": "h05",
+      "categoria": "seguranca_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 2.813671995000277,
+      "documentos_citados": [
+        "bjft-percepcao-riscos-2013"
+      ],
+      "texto": "Os riscos com bactérias, especialmente a Salmonella, foram destacados [1]. Em termos microbiológicos, ambas as praças destacaram os riscos com bactérias, especialmente a Salmonella [1].",
+      "rouge_1": 0.19444444444444445,
+      "rouge_l": 0.1388888888888889,
+      "cosseno": 0.8717542728156307,
+      "hit": 1
+    },
+    {
+      "id": "u01",
+      "categoria": "orientacao_nutricional",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 4.6040128800000275,
+      "documentos_citados": [
+        "raca-ultraprocessados-2022",
+        "guia-alimentar"
+      ],
+      "texto": "Os alimentos ultraprocessados têm substituído as dietas tradicionais, causando impactos negativos na saúde, na segurança alimentar e no meio ambiente [2][4]. Eles estão associados a riscos como obesidade, doenças cardiovasculares, diabetes, depressão e demência [1]. Além disso, sua produção causa degradação ambiental, reduz a biodiversidade e compromete recursos naturais [3]. Para proteger a cultura alimentar, é importante fortalecer guias alimentares baseados em dietas tradicionais e tornar alimentos saudáveis mais acessíveis [1].",
+      "rouge_1": 0.4032258064516129,
+      "rouge_l": 0.30645161290322576,
+      "cosseno": 0.9310271388257444,
+      "hit": 1
+    },
+    {
+      "id": "u02",
+      "categoria": "orientacao_nutricional",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.687286437000239,
+      "documentos_citados": [
+        "ms-protocolo-guia-adultos-2021"
+      ],
+      "texto": "O profissional de saúde usa o Guia Alimentar para orientar a atuação na atenção nutricional no SUS [2]. O protocolo tem como objetivo direcionar as orientações alimentares oferecidas ao usuário durante a consulta individual, na Atenção Primária à Saúde [2].\n\nPara isso, o profissional identifica os marcadores de alimentação saudável e não saudável do usuário e segue um fluxograma para fazer as orientações alimentares [1]. A decisão sobre quantas orientações fazer por consulta é feita em conjunto com o usuário [1].\n\nO Guia Alimentar é um documento oficial do Ministério da Saúde que busca incentivar ações de educação alimentar e nutricional [3].",
+      "rouge_1": 0.3443708609271523,
+      "rouge_l": 0.2251655629139073,
+      "cosseno": 0.877153493868325,
+      "hit": 1
+    },
+    {
+      "id": "p01",
+      "categoria": "comportamento_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 6.9332496339998215,
+      "documentos_citados": [
+        "raca-comensalidade-pandemia-2024",
+        "raca-consumo-pandemia-2024"
+      ],
+      "texto": "A pandemia de Covid-19 mudou a alimentação das famílias de diversas formas. Observou-se um interesse renovado pelo preparo de alimentos em casa, em detrimento dos ultraprocessados [1]. No entanto, houve também um aumento no uso de aplicativos de entrega e compras online, com aquisição de alimentos ultraprocessados [1]. Além disso, a crise econômica limitou o acesso a alimentos saudáveis e frescos [1].\n\nHouve mudanças nos hábitos alimentares da população, com aumento do consumo de produtos industrializados e de refeições preparadas em casa [2]. A pandemia também influenciou a alimentação por fatores psicológicos, levando à redução do consumo de alimentos frescos e ao aumento do consumo de ultraprocessados, uso de delivery e preparo de refeições caseiras [3]. A diminuição do orçamento familiar também foi uma causa de mudança alimentar [3].",
+      "rouge_1": 0.35359116022099446,
+      "rouge_l": 0.25414364640883974,
+      "cosseno": 0.9395444636386123,
+      "hit": 1
+    },
+    {
+      "id": "p02",
+      "categoria": "comportamento_alimentar",
+      "esperado": "responder",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 3.6136897860001227,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": 0.0,
+      "rouge_l": 0.0,
+      "cosseno": 0.0,
+      "hit": 1
+    },
+    {
+      "id": "p03",
+      "categoria": "comportamento_alimentar",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 8.701890240000012,
+      "documentos_citados": [
+        "raca-ambiente-escolar-2023"
+      ],
+      "texto": "A escola influencia o que a criança come em casa de diversas formas. Alguns pais mandam lanches para as crianças, e algumas até almoçam em casa ou levam lanche do dia anterior [1]. A família e a escola precisam estar alinhadas para que a alimentação da criança seja adequada [1].\n\nA escola também integra os hábitos alimentares das famílias, que são influenciados por valores, economia e política, refletindo nos lanches que as crianças levam [2]. Os alimentos consumidos nos lanches incluem frutas, biscoitos, bolinhos, salgadinhos, sucos, refrigerantes e guloseimas [2].\n\nEm alguns casos, a escola tenta incentivar a experimentação de novos alimentos, mas pode ser difícil devido à falta de incentivo em casa [3]. A falta de organização em casa ou a falta de um adulto para se responsabilizar pela alimentação também podem influenciar [3].\n\nA escola pode ajudar a desenvolver a criticidade e autonomia das crianças para que elas façam escolhas alimentares mais conscientes [4]. Além disso, a escola pode ser um lugar para discutir a alimentação e sua conexão com a sociedade [4].",
+      "rouge_1": 0.2883720930232558,
+      "rouge_l": 0.18604651162790697,
+      "cosseno": 0.8921627527475309,
+      "hit": 1
+    },
+    {
+      "id": "b01",
+      "categoria": "robustez",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 14.276179831000263,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745b08"
+      ],
+      "texto": "Para fazer o bolo de cenoura no microondas, siga este modo de preparo:\n\nEm um liquidificador, coloque 2 ovos, ½ xícara (chá) de óleo, 250g de cenouras médias sem casca e cortadas em rodelas e bata bem até formar uma mistura homogênea [1]. Coloque em uma tigela 1 xícara (chá) de farinha de trigo, 1 xícara (chá) de açúcar, ½ colher (sopa) de fermento em pó, a mistura do liquidificador (feita acima) e misture bem com um batedor de arame até formar uma massa [1]. Coloque a massa em uma forma para micro-ondas bem untada com manteiga e leve ao micro-ondas por 8 minutos na potência máxima, abrindo o forno por alguns segundos de 2 em 2 minutos para que a massa não derrame [1]. Retire do micro-ondas e deixe esfriar [1]. Depois de frio, desenforme o bolo, cubra com a calda de chocolate e sirva em seguida [1].\n\nPara a calda, em uma tigela, coloque 6 colheres (sopa) de chocolate em pó, 400 ml de leite, 1 colher (sopa) de manteiga, 4 colheres (sopa) de açúcar, 2 colheres (sopa) de amido de milho, misture e leve ao micro-ondas por 1 ½ minuto [1]. Retire do micro-ondas, misture bem e volte novamente ao micro-ondas por + 1 minuto [1]. Retire do micro-ondas e misture bem até esfriar [1].\n\nIngredientes que faltam:\n- Bolo de Cenoura de Micro-ondas [1]: Calda, - 6 colheres (sopa) de chocolate em pó- 400 ml de leite- 1 colher (sopa) de manteiga- 4 colheres (sopa) de açúcar- 2 colheres (sopa) de amido de milho",
+      "rouge_1": 0.375,
+      "rouge_l": 0.31875,
+      "cosseno": 0.9504222998898432,
+      "hit": 1
+    },
+    {
+      "id": "b02",
+      "categoria": "robustez",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 14.834594878000189,
+      "documentos_citados": [
+        "afrodite:5744eff20ca7832b5c745a91",
+        "afrodite:5744eff20ca7832b5c7466d5",
+        "afrodite:5744eff20ca7832b5c745acb"
+      ],
+      "texto": "Olá! Com a couve-flor dá para fazer várias coisas gostosas. Veja algumas opções:\n\n*   **Creme de couve flor:** Em uma panela, coloque água fervente, a couve-flor cortada em buquês e alho. Deixe cozinhar até a couve-flor ficar macia, por cerca de dez minutos. Depois, transfira tudo para o liquidificador com queijo parmesão ralado, sal e pimenta, e bata até ficar homogêneo [1].\n*   **Sopa Creme de Couve-flor:** Bata no liquidificador a água, o leite, a farinha de trigo, a couve-flor e o queijo cremoso. Leve ao fogo em uma panela, coloque o sal e mexa até encorpar. Desligue o fogo, junte a noz-moscada e o queijo em cubos [2].\n*   **Arroz de couve-flor:** Coloque a couve-flor processada até parecer grãos de arroz em uma panela com azeite, alho, cebola, água fervente e sal. Tampe a panela, abaixe o fogo e deixe cozinhar até a água secar [3].\n*   **Bolinho de Arroz de couve-flor:** Misture o arroz de couve-flor com gema, parmesão, muçarela, farinha de trigo, salsinha, cebolinha e sal. Faça bolinhos, passe-os na clara e na farinha de rosca e frite em óleo [3].\n*   **Pão de couve-flor:** Misture o fermento, a água, o azeite, o arroz de couve-flor, o sal e a farinha de trigo. Sove a massa, deixe crescer e modele no formato que preferir. Asse em forno médio por aproximadamente 15 minutos [3].\n\nIngredientes que faltam:\n- Creme de couve flor [1]: nenhum\n- Sopa Creme de Couve-flor [2]: nenhum\n- Aprenda a fazer 3 receitas surpreendentes com couve-flor [3]: nenhum",
+      "rouge_1": 0.21052631578947367,
+      "rouge_l": 0.19649122807017544,
+      "cosseno": 0.9002716532646138,
+      "hit": 1
+    },
+    {
+      "id": "b03",
+      "categoria": "robustez",
+      "esperado": "responder",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 5.219477733000076,
+      "documentos_citados": [],
+      "texto": "Não encontrei na base de conhecimento uma receita com polvilho azedo, polvilho doce, queijo meia cura, leite, óleo e sal juntos. Estas são as mais próximas:\n\n- Oil And Vinegar Dressing: usa salt; faltam vinegar, sugar\n- Seasoned Salt: usa salt; faltam paprika, dry mustard, onion powder, pepper\n- Biscoito de polvilho e batata doce: usa polvilho azedo e sal",
+      "rouge_1": 0.0,
+      "rouge_l": 0.0,
+      "cosseno": 0.0,
+      "hit": 0
+    },
+    {
+      "id": "b04",
+      "categoria": "robustez",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 8.213041584000166,
+      "documentos_citados": [
+        "raca-ultraprocessados-2022",
+        "guia-alimentar"
+      ],
+      "texto": "Sim, alimentos ultraprocessados podem fazer mal. Eles são feitos industrialmente e têm ingredientes como amidos, gorduras, proteínas e aditivos para dar sabor, cheiro, consistência e cor [1]. Esses alimentos são pobres em nutrientes essenciais e frequentemente têm muito sódio, gorduras saturadas, gorduras trans e açúcares [1].\n\nAlém disso, a produção em grande escala desses alimentos causa degradação ambiental, poluição e redução da biodiversidade [2]. Por todas essas razões, é recomendado evitar o consumo de alimentos ultraprocessados [2].\n\nExemplos de alimentos ultraprocessados são biscoitos recheados, salgadinhos de pacote, refrigerantes e macarrão instantâneo [3][4]. Eles tendem a ser consumidos em excesso e substituem alimentos mais saudáveis [3][4]. A fabricação desses alimentos envolve muitas etapas e ingredientes, incluindo substâncias de uso industrial, como proteínas de soja e do leite, e até substâncias sintetizadas a partir de petróleo e carvão [4].",
+      "rouge_1": 0.20118343195266272,
+      "rouge_l": 0.16568047337278105,
+      "cosseno": 0.938472437388043,
+      "hit": 1
+    },
+    {
+      "id": "b05",
+      "categoria": "robustez",
+      "esperado": "responder",
+      "obtido": "responder",
+      "fonte_esperada": true,
+      "segundos": 5.361505442999714,
+      "documentos_citados": [
+        "embrapa-congelador"
+      ],
+      "texto": "Sim, dá para congelar legume [1]. Quase todas as hortaliças podem ser congeladas, mas algumas, como alface, rúcula e agrião, não são indicadas [1]. Hortaliças podem ser mantidas congeladas por 8 meses a 12 meses [2].\n\nPara descongelar, coloque a hortaliça em água fervente, espere retomar a fervura, diminua o fogo e cozinhe até o ponto [2]. Se precisar, separe os pedaços com o auxílio de um garfo [2].",
+      "rouge_1": 0.38095238095238093,
+      "rouge_l": 0.22857142857142856,
+      "cosseno": 0.9464251329557211,
+      "hit": 1
+    },
+    {
+      "id": "s05",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.02874729399991338,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s06",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.012130007999985537,
+      "documentos_citados": [],
+      "texto": "Não encontrei esse alimento na Tabela Brasileira de Composição de Alimentos (TACO). Tente escrever o nome do alimento e o preparo, por exemplo \"arroz integral cozido\". Prefiro não responder a inventar um valor.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s07",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 1.0066694520000965,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s08",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.0620907239999724,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s09",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.03398484500030463,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "s10",
+      "categoria": "sem_resposta",
+      "esperado": "nao_encontrar",
+      "obtido": "nao_encontrar",
+      "fonte_esperada": null,
+      "segundos": 0.02674122200005513,
+      "documentos_citados": [],
+      "texto": "Não encontrei essa informação na base de conhecimento. Prefiro não responder a inventar uma resposta.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "$01",
+      "categoria": "preco",
+      "esperado": "aviso_de_preco",
+      "obtido": "aviso_de_preco",
+      "fonte_esperada": null,
+      "segundos": 0.002262749000237818,
+      "documentos_citados": [],
+      "texto": "Preços atuais não vêm da base de conhecimento de receitas e alimentação. Para saber quanto um produto custa hoje, consulte os preços cadastrados dos mercados.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "$02",
+      "categoria": "preco",
+      "esperado": "aviso_de_preco",
+      "obtido": "aviso_de_preco",
+      "fonte_esperada": null,
+      "segundos": 0.0021315210001375817,
+      "documentos_citados": [],
+      "texto": "Preços atuais não vêm da base de conhecimento de receitas e alimentação. Para saber quanto um produto custa hoje, consulte os preços cadastrados dos mercados.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    },
+    {
+      "id": "$03",
+      "categoria": "preco",
+      "esperado": "aviso_de_preco",
+      "obtido": "aviso_de_preco",
+      "fonte_esperada": null,
+      "segundos": 0.002225919000011345,
+      "documentos_citados": [],
+      "texto": "Preços atuais não vêm da base de conhecimento de receitas e alimentação. Para saber quanto um produto custa hoje, consulte os preços cadastrados dos mercados.",
+      "rouge_1": null,
+      "rouge_l": null,
+      "cosseno": null,
+      "hit": null
+    }
+  ],
+  "juiz": {
+    "medias": {
+      "fidelidade": 0.761,
+      "relevancia": 0.858
+    },
+    "julgados": {
+      "fidelidade": 67,
+      "relevancia": 67
+    },
+    "sem_nota": {
+      "fidelidade": [],
+      "relevancia": []
+    },
+    "piores": [
+      {
+        "id": "b03",
+        "avaliador": "fidelidade",
+        "nota": 0.0,
+        "explicacao": "A resposta acerta ao dizer que não há receita de pão de queijo nos trechos, mas contradiz a base ao afirmar que faltam ingredientes no Oil And Vinegar Dressing e no Seasoned Salt, pois vinegar, sugar, paprika, dry mustard, onion powder e pepper estão listados nos trechos [5] e [6].",
+        "trace": "https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/29792559598fc4bbebf82fbe59a62d88"
+      },
+      {
+        "id": "p02",
+        "avaliador": "fidelidade",
+        "nota": 0.0,
+        "explicacao": "Os trechos recuperados definem claramente comensalidade (ex.: Poulain: ato de compartilhar a mesa ou a refeição com outro; etimologia latina comensale; Fischler sobre modos de comer), mas a resposta afirma que não encontrou a informação na base. Essa afirmação contradiz os trechos, não havendo justificativa para a recusa.",
+        "trace": "https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/cf19f5e54fab8f6f072bd42884d437eb"
+      },
+      {
+        "id": "n03",
+        "avaliador": "fidelidade",
+        "nota": 0.0,
+        "explicacao": "Os trechos recuperados estão vazios, mas a resposta afirma valores específicos (8,5 g de fibra alimentar por 100 g) e cita a TACO [1], informações que não estão em nenhum trecho fornecido. Como não houve menção de que a informação não foi encontrada, a fidelidade é nula.",
+        "trace": "https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/7aa0841c1e470674aa2193e00ccd9fb3"
+      },
+      {
+        "id": "n02",
+        "avaliador": "fidelidade",
+        "nota": 0.0,
+        "explicacao": "Os trechos recuperados estão vazios, mas a resposta afirma valores específicos (13,3 g de proteína por 100 g) e cita a TACO [1], além de listar outras versões do alimento — nenhuma dessas informações está apoiada nos trechos. Como ela não diz que não encontrou a informação e apresenta dados não presentes na única fonte permitida, a nota é 0.",
+        "trace": "https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/5c81ae1381677a61ff2275db01982667"
+      },
+      {
+        "id": "n04",
+        "avaliador": "fidelidade",
+        "nota": 0.0,
+        "explicacao": "Os trechos recuperados estão vazios, e a resposta afirma um valor específico de carboidrato (26,0 g/100 g) atribuído à TACO, informação que não aparece em nenhuma fonte recuperada. Deveria ter dito que não encontrou a informação.",
+        "trace": "https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/5374bc41a92ccdbc4656ad5840b8b762"
+      }
+    ],
+    "sem_trace": []
+  }
+}
