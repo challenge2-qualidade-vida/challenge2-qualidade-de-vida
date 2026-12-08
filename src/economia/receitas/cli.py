@@ -732,6 +732,7 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
                 ApiDoLangfuse(langfuse.api),
                 configuracao.langfuse_modelo_juiz,
                 criar_prompts(configuracao, langfuse).carregar,
+                provedor=configuracao.langfuse_provedor_juiz,
             )
         else:
             ids = criar_avaliadores(
@@ -740,6 +741,7 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
                 configuracao.langfuse_amostra_juiz,
                 configuracao.langfuse_ambientes_juiz,
                 criar_prompts(configuracao, langfuse).carregar,
+                provedor=configuracao.langfuse_provedor_juiz,
             )
     except SemConexaoDoGemini as erro:
         raise SystemExit(str(erro)) from erro
@@ -752,12 +754,14 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
         print(f"{nome:<40} {id}")
     if args.ponta_a_ponta:
         print(
-            f"Juiz: {configuracao.langfuse_modelo_juiz}, 100% das respostas no ambiente "
+            f"Juiz: {configuracao.langfuse_provedor_juiz or 'Gemini'} / "
+            f"{configuracao.langfuse_modelo_juiz}, 100% das respostas no ambiente "
             f"{AMBIENTE_PONTA_A_PONTA}"
         )
         return
     print(
-        f"Juiz: {configuracao.langfuse_modelo_juiz}, amostra de "
+        f"Juiz: {configuracao.langfuse_provedor_juiz or 'Gemini'} / "
+        f"{configuracao.langfuse_modelo_juiz}, amostra de "
         f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
         f"{', '.join(configuracao.langfuse_ambientes_juiz)}"
     )
