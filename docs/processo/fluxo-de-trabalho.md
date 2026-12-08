@@ -68,7 +68,7 @@ Formato: `tipo/numero-da-issue-descricao`
 scripts/nova-branch.sh feat 24 endpoint-rag
 ```
 
-**`main` e `develop` (decisão de 29/11/2026):** as branches de trabalho saem da `develop` e voltam para ela por PR. A `main` só recebe PR vindo da `develop`, porque ela serve para o deploy: cada merge na `main` vai para a produção ([visão geral, seção 6](../arquitetura/visao-geral.md#branches-e-entrega-contínua)). O check **Branch de origem (main só recebe da develop)** barra um PR para a `main` vindo de outra branch, e o `nova-branch.sh` cria as branches a partir da `develop`. Enquanto a `develop` não existir no GitHub, o `nova-branch.sh` usa a `main` e o check só avisa.
+**`main` e `develop` (decisão de 29/11/2026):** as branches de trabalho saem da `develop` e voltam para ela por PR. A `main` só recebe PR vindo da `develop`, porque ela serve para o deploy: cada merge na `main` vai para a produção ([visão geral, seção 6](../arquitetura/visao-geral.md#branches-e-entrega-contínua)). O check **Branch de origem (main só recebe da develop)** barra um PR para a `main` vindo de outra branch, e o `nova-branch.sh` cria as branches a partir da `develop`. No PR da `develop` para a `main`, os checks **Branch ligada a uma issue** e **Título, issue e spec** são pulados, porque cada tarefa já passou por eles no PR para a `develop`. Enquanto a `develop` não existir no GitHub, o `nova-branch.sh` usa a `main` e o check só avisa.
 
 ### Commits
 
@@ -130,7 +130,7 @@ Sempre **"Create a merge commit"**. Squash e rebase ficam desabilitados no repos
 | **Trivy** | Vulnerabilidades da imagem: barra as críticas com correção disponível e lista as altas no resumo | CI |
 | **Testes de contrato** | Prompts do Langfuse nas versões `latest` e `production` (`pytest -m langfuse`). Todo dia, à mão e nos PRs que mexem na leitura dos prompts. Uma falha agendada abre issue | Workflow `Contratos dos prompts (Langfuse)` |
 | **Avaliação com aprovação** | RAG de receitas e verificação comparados com a linha de base de `data/avaliacao/aprovacao/`, no runner self-hosted do servidor ([guia](runner-self-hosted.md)) | Workflow `Avaliação` |
-| **Dependabot** | PRs semanais de atualização (pip, npm, actions, Docker), dispensados da issue no workflow `Convenções` | GitHub |
+| **Dependabot** | PRs semanais de atualização (pip, npm, actions, Docker) para a `develop`, dispensados da issue no workflow `Convenções` | GitHub |
 
 ### Configuração inicial (uma vez por integrante)
 

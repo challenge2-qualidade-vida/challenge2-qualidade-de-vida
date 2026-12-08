@@ -9,7 +9,8 @@
 #   Piloto local:  LIMITE=3 JUIZ=false scripts/avaliar-ponta-a-ponta.sh /tmp/pap qwen2.5:7b 8010
 #
 # Variáveis: LIMITE (só as N primeiras perguntas e alegações), JUIZ (true/false, padrão true),
-# TEMPO_DO_JUIZ (segundos de espera pelas notas, padrão 900).
+# TEMPO_DO_JUIZ (segundos de espera pelas notas, padrão 900), ESPERA_DO_REGISTRO (segundos para o
+# Langfuse receber os últimos traces antes de a API de teste parar, padrão 15).
 #
 # A API de teste usa a configuração padrão do código (a de produção), como a avaliação do CI;
 # só o LLM, as URLs do Qdrant e do Ollama e as chaves do Langfuse vêm do ambiente. Ela não usa
@@ -92,7 +93,10 @@ echo "== Verificação pela API"
   --casos data/avaliacao/verificacao/casos_v1.json \
   --saida "$PASTA/verificacao.json" ${limite_verificacao[@]+"${limite_verificacao[@]}"}
 
-kill "$API" 2>/dev/null || true
+# o SDK do Langfuse envia os spans em lotes: sem a espera, o trace da última alegação se perdia
+sleep "${ESPERA_DO_REGISTRO:-15}"
+kill -INT "$API" 2>/dev/null || true
+wait "$API" 2>/dev/null || true
 trap - EXIT
 
 if [ "$JUIZ" = "true" ]; then

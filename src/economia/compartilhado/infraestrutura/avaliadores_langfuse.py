@@ -79,8 +79,30 @@ AVALIADOR_DO_VEREDITO = Avaliador(
 TODOS_OS_AVALIADORES = (*AVALIADORES, AVALIADOR_DO_VEREDITO)
 
 
-class SemConexaoDoGemini(RuntimeError):
-    """O projeto do Langfuse ainda não tem a LLM Connection do Gemini."""
+class SemConexaoDoJuiz(RuntimeError):
+    """O projeto do Langfuse não tem a LLM Connection do juiz."""
+
+
+# nome antigo, de quando o juiz era sempre o Gemini
+SemConexaoDoGemini = SemConexaoDoJuiz
+
+
+def provedor_do_juiz(conexoes: Sequence[dict], provedor: str | None = None) -> str:
+    """Nome da LLM Connection do juiz, para o `modelConfig`.
+
+    Com `provedor` (`LANGFUSE_PROVEDOR_JUIZ`, ex.: `deepseek`), usa essa conexão. Sem ele,
+    a primeira conexão do Gemini, como no juiz original.
+    """
+    if provedor:
+        nomes = [c.get("provider") for c in conexoes]
+        if provedor in nomes:
+            return provedor
+        raise SemConexaoDoJuiz(
+            f"A LLM Connection '{provedor}' (LANGFUSE_PROVEDOR_JUIZ) não existe no Langfuse. "
+            f"Conexões do projeto: {', '.join(map(str, nomes)) or 'nenhuma'}. "
+            "Cadastre em Settings > LLM Connections ou corrija o nome."
+        )
+    return provedor_do_gemini(conexoes)
 
 
 def provedor_do_gemini(conexoes: Sequence[dict]) -> str:
@@ -88,7 +110,7 @@ def provedor_do_gemini(conexoes: Sequence[dict]) -> str:
     for conexao in conexoes:
         if conexao.get("adapter") in ADAPTADORES_DO_GEMINI:
             return conexao["provider"]
-    raise SemConexaoDoGemini(
+    raise SemConexaoDoJuiz(
         "Cadastre a LLM Connection do Gemini no Langfuse (Settings > LLM Connections, "
         "adaptador Google AI Studio) antes de criar os evaluators. "
         "Passo a passo em docs/semana-3/observabilidade.md."
@@ -276,9 +298,10 @@ def _garantir_avaliadores(
     avaliadores: Sequence[Avaliador],
     modelo: str,
     carregar_prompt: Callable[[str, str], str],
+    provedor: str | None = None,
 ) -> dict[str, str]:
     """Cria ou atualiza cada evaluator; só atualiza quando algo mudou. Nome → id."""
-    provedor = provedor_do_gemini(api.conexoes())
+    provedor = provedor_do_juiz(api.conexoes(), provedor)
     existentes = api.avaliadores()
     ids = {}
     for avaliador in avaliadores:
@@ -308,26 +331,32 @@ def criar_avaliadores(
     amostra: float,
     ambientes: Sequence[str],
     carregar_prompt: Callable[[str, str], str],
+    provedor: str | None = None,
 ) -> dict[str, str]:
     """Cria ou atualiza os evaluators e a regra. Devolve nome → id, com a regra no fim.
 
     `carregar_prompt(agente, nome)` lê o prompt do juiz (`PromptsDoLangfuse.carregar`).
     """
-    ids = _garantir_avaliadores(api, AVALIADORES, modelo, carregar_prompt)
+    ids = _garantir_avaliadores(api, AVALIADORES, modelo, carregar_prompt, provedor)
     regra = corpo_da_regra(list(ids.values()), amostra, ambientes)
     ids[NOME_DA_REGRA] = _garantir_regra(api, regra, api.regras())
     return ids
 
 
 def criar_avaliacao_ponta_a_ponta(
-    api: ApiDoLangfuse, modelo: str, carregar_prompt: Callable[[str, str], str]
+    api: ApiDoLangfuse,
+    modelo: str,
+    carregar_prompt: Callable[[str, str], str],
+    provedor: str | None = None,
 ) -> dict[str, str]:
     """Juiz da avaliação de ponta a ponta (spec 140): os três evaluators e duas regras.
 
     As regras valem só no ambiente `ponta_a_ponta`, com 100% das respostas: a regra do
     tráfego real (20%) não muda. Devolve nome → id dos evaluators e das regras.
     """
-    ids = _garantir_avaliadores(api, TODOS_OS_AVALIADORES, modelo, carregar_prompt)
+    ids = _garantir_avaliadores(
+        api, TODOS_OS_AVALIADORES, modelo, carregar_prompt, provedor
+    )
     regras = api.regras()
     receitas = corpo_da_regra(
         [ids[a.nome] for a in AVALIADORES],

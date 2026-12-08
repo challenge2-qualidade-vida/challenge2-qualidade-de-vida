@@ -28,7 +28,7 @@ Além disso, nada confere a qualidade dos dados que as respostas usam: um PDF se
    - **base de evidências:** o `fontes.json` contra os PDFs e as licenças;
    - **conjuntos de avaliação:** ids, campos obrigatórios e gabaritos;
    - **índices:** a contagem das coleções do Qdrant contra os manifestos de indexação.
-3. **Juiz.** As respostas da avaliação de ponta a ponta são julgadas pelo LLM juiz (Gemini) no Langfuse:
+3. **Juiz.** As respostas da avaliação de ponta a ponta são julgadas pelo LLM juiz no Langfuse (provedor configurável, regra 5):
    - **receitas:** fidelidade e relevância, os evaluators que já existem;
    - **verificação:** veredito, um juiz novo que confere se a mensagem final é fiel às evidências citadas.
 
@@ -59,12 +59,13 @@ Regras desta funcionalidade:
 2. **Campos novos na API:** cada trecho de `trechos_recuperados` passa a trazer `documento_id` e `secao`. Os campos são opcionais: a mudança é aditiva e o frontend continua funcionando.
 3. **Sessão:** a avaliação manda o mesmo `X-Conversa` em todas as perguntas da execução, e a rota da verificação passa a aceitar esse cabeçalho. É assim que o Langfuse agrupa a execução e que as notas do juiz são lidas depois.
 4. **Ambiente próprio:** a API de teste registra no ambiente `ponta_a_ponta` do Langfuse, separado de `producao`, `local` e `avaliacao` (CI). As regras do juiz desse ambiente têm amostra de 100%; a regra da produção (20%) não muda.
-5. **Juiz assíncrono:** o juiz roda no Langfuse depois de cada resposta.
+5. **Provedor do juiz configurável:** o juiz usa a LLM Connection do Langfuse indicada em `LANGFUSE_PROVEDOR_JUIZ` (ex.: `deepseek`), com o modelo de `LANGFUSE_MODELO_JUIZ`. Sem ela, vale a primeira conexão do Gemini. Uma conexão que não existe interrompe o `criar-avaliadores` com a lista das conexões do projeto, sem mexer nos evaluators.
+6. **Juiz assíncrono:** o juiz roda no Langfuse depois de cada resposta.
    - A coleta espera até um tempo limite (padrão 15 min).
    - Uma resposta sem nota no fim desse tempo conta como "sem nota", não como zero, e o relatório mostra quantas ficaram sem nota.
-6. **Conferência da base sem os PDFs:** como os PDFs estão no DVC (#138), a conferência avisa e confere só o manifesto quando eles não estão na máquina. Sem `dvc pull`, isso não é tratado como problema.
-7. **Produção intacta:** o workflow não usa o k3s, a porta nem os dados da produção. Ele só lê o Qdrant e usa o Ollama do servidor, como o workflow Avaliação (#115).
-8. **Comparabilidade:** o resultado grava o LLM, o digest do modelo, as versões dos prompts, a coleção e o limiar. A comparação entre modelos só vale para execuções com os mesmos conjuntos, prompts e coleções.
+7. **Conferência da base sem os PDFs:** como os PDFs estão no DVC (#138), a conferência avisa e confere só o manifesto quando eles não estão na máquina. Sem `dvc pull`, isso não é tratado como problema.
+8. **Produção intacta:** o workflow não usa o k3s, a porta nem os dados da produção. Ele só lê o Qdrant e usa o Ollama do servidor, como o workflow Avaliação (#115).
+9. **Comparabilidade:** o resultado grava o LLM, o digest do modelo, as versões dos prompts, a coleção e o limiar. A comparação entre modelos só vale para execuções com os mesmos conjuntos, prompts e coleções.
 
 ## Entradas e saídas
 
