@@ -123,7 +123,9 @@ export function avisoDaEtapa(resultado: ResultadoDoDocumento): string | null {
     case "revisao_pendente": return MENSAGEM_DE_REVISAO;
     case "foto_ilegivel": return resultado.resposta || MENSAGEM_DE_FALHA;
     case "falhou": return resultado.mensagem_erro || MENSAGEM_DE_FALHA;
-    case "processando": return "O Recibaldo está lendo o documento. A resposta aparece quando a leitura terminar.";
+    // A leitura de uma foto difícil leva cerca de um minuto (o worker tenta dois OCRs): o aviso diz isso
+    // antes, para a pessoa não achar que travou (#96).
+    case "processando": return "O Recibaldo está lendo o documento. Pode levar até um minuto, e a resposta aparece quando a leitura terminar.";
     case "encaminhado": return "O documento foi encaminhado para leitura. A resposta aparece quando a leitura terminar.";
     default: return "O documento foi recebido, mas a leitura ainda não começou.";
   }
