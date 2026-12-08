@@ -2,7 +2,7 @@
 
 Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps do Google (CI/CD de pipeline automatizado), adaptado para LLMOps, e lista o que falta como um backlog. A coluna **Feito** é atualizada a cada entrega de LLMOps (skill [atualizar-maturidade-llmops](../../.claude/skills/atualizar-maturidade-llmops/SKILL.md)).
 
-**Atualizado em:** 04/12/2026
+**Atualizado em:** 08/12/2026
 
 ## Como o nível 2 foi adaptado
 
@@ -51,8 +51,8 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | B4 | Workflow `Avaliação` nos PRs para a `main` e a `develop` que mexem em código, dados ou dependências: roda no runner e publica a tabela no resumo. O check **Avaliação com aprovação** sempre termina (dispensa, aprova ou reprova) | M | B2, B3 | – | ✅ PR #116 (29/11/2026) |
 | B5 | A mesma aprovação para a verificação (`verificacao.cli avaliar`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
 | B6 | Cada execução do CI vira um run no Langfuse (ambiente `avaliacao`, sufixo `ci-pr<N>-<commit>`) | P | B4 | – | ✅ PR #116 (29/11/2026) |
-| B7 | Avaliação de ponta a ponta pela API (spec 140): `avaliar-respostas --api-url` e `avaliar --api-url` com as mesmas métricas da CLI, `scripts/avaliar-ponta-a-ponta.sh` (API de teste numa porta própria, ambiente `ponta_a_ponta`) e o workflow manual `Ponta a ponta` no runner, com o relatório lado a lado por LLM | M | B3 | Modelo baixado no Ollama do servidor | 🟡 branch `feat/140-avaliacao-ponta-a-ponta`: piloto local com 3 perguntas e 3 alegações (01/12/2026); falta rodar no servidor com o `gemma3:12b` e o `qwen2.5:7b` |
-| B8 | Juiz na avaliação de ponta a ponta: regras de 100% no ambiente `ponta_a_ponta` para fidelidade e relevância (receitas) e para o juiz novo `veredito` (verificação, prompt `juiz/veredito`), e `coletar-notas-do-juiz` grava as notas no resultado | P | B7 | LLM Connection do Gemini respondendo | 🟡 branch `feat/140-avaliacao-ponta-a-ponta`: prompt `juiz/veredito` v1 no Langfuse e contratos passando; o evaluator e as regras não foram salvos, porque o Langfuse não conseguiu validar o Gemini (412) (01/12/2026) |
+| B7 | Avaliação de ponta a ponta pela API (spec 140): `avaliar-respostas --api-url` e `avaliar --api-url` com as mesmas métricas da CLI, `scripts/avaliar-ponta-a-ponta.sh` (API de teste numa porta própria, ambiente `ponta_a_ponta`) e o workflow manual `Ponta a ponta` no runner, com o relatório lado a lado por LLM | M | B3 | Modelo baixado no Ollama do servidor | 🔄 branch `fix/140-juiz-ponta-a-ponta`: rodou no servidor com o `gemma3:12b` (execução 47419706887) e no Mac com o `gemma3:12b` e o `qwen2.5:7b`; resultados em `data/avaliacao/ponta-a-ponta/` e relatório em `docs/semana-5/avaliacao-ponta-a-ponta.md` (08/12/2026) |
+| B8 | Juiz na avaliação de ponta a ponta: regras de 100% no ambiente `ponta_a_ponta` para fidelidade e relevância (receitas) e para o juiz novo `veredito` (verificação, prompt `juiz/veredito`), e `coletar-notas-do-juiz` grava as notas no resultado | P | B7 | LLM Connection do Gemini respondendo | 🟡 branch `fix/140-juiz-ponta-a-ponta`: evaluators e regras criados em 04/12 com a chave nova; coleta pelo trace e trecho completo no trace corrigidos; o juiz parou depois de 19 notas (provável cota do Gemini gratuito) (08/12/2026) |
 
 ### C. Dados e índice versionados (#27)
 
