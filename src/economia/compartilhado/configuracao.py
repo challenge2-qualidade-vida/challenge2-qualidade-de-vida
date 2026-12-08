@@ -22,7 +22,7 @@ class Configuracao(BaseSettings):
 
     qdrant_url: str = "http://localhost:6333"
     ollama_url: str = "http://localhost:11434"
-    ollama_modelo: str = "qwen2.5:7b"
+    ollama_modelo: str = "gemma3:12b"
     ollama_contexto: int = Field(default=8192, ge=2048)
     # segundos de espera por resposta do LLM; na CPU, cinco receitas no prompt passam de 10 min
     ollama_tempo_limite: float = Field(default=1800, gt=0)

@@ -49,7 +49,7 @@ Na página **Runners**, ele aparece como **Idle**, com os rótulos `self-hosted`
 
 ## 3. Ligar a avaliação
 
-1. **Pré-requisitos no servidor:** o Qdrant de pé com as coleções `base_conhecimento_e5` e `evidencias_verificacao_e5`, e o Ollama com o `qwen2.5:7b` (o modelo padrão da configuração).
+1. **Pré-requisitos no servidor:** o Qdrant de pé com as coleções `base_conhecimento_e5` e `evidencias_verificacao_e5`, e o Ollama com o `gemma3:12b` (o modelo padrão da configuração desde 08/12/2026).
 2. **Variável do repositório:** em **Settings > Secrets and variables > Actions > Variables**, crie `AVALIACAO_NO_SERVIDOR` com o valor `true`. Sem ela, o check **Avaliação com aprovação** só avisa e passa, para não deixar os PRs esperando um runner que não existe.
 3. **Check obrigatório:** depois que ele rodar uma vez num PR, marque **Avaliação com aprovação** na proteção da `main` (e da `develop`, quando ela existir), como em [configuracao-github.md](configuracao-github.md).
 

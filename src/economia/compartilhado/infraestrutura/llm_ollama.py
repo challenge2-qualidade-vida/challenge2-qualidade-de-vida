@@ -36,7 +36,7 @@ class ModeloOllama:
     def __init__(
         self,
         url: str = "http://localhost:11434",
-        modelo: str = "qwen2.5:7b",
+        modelo: str = "gemma3:12b",
         temperatura: float = 0.2,
         contexto: int = 8192,
         tempo_limite: float = 1800,
