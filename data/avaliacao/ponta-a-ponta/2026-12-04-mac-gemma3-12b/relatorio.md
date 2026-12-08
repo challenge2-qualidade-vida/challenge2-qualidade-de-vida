@@ -29,9 +29,20 @@
 
 ## Juiz (Gemini no Langfuse)
 
-**Receitas, gemma3:12b:** sem notas do juiz nesta execução.
+**Receitas, gemma3:12b:**
 
-**Verificação, gemma3:12b:** sem notas do juiz nesta execução.
+| Avaliador | Média | Julgadas | Sem nota |
+| --- | --- | --- | --- |
+| fidelidade | — | 0 | 67 |
+| relevancia | — | 0 | 67 |
+
+**Verificação, gemma3:12b:**
+
+| Avaliador | Média | Julgadas | Sem nota |
+| --- | --- | --- | --- |
+| veredito | — | 0 | 14 |
+
+Sem trace no Langfuse: v15
 
 ## Qualidade dos dados
 

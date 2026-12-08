@@ -29,9 +29,34 @@
 
 ## Juiz (Gemini no Langfuse)
 
-**Receitas, qwen2.5:7b:** sem notas do juiz nesta execução.
+**Receitas, qwen2.5:7b:**
 
-**Verificação, qwen2.5:7b:** sem notas do juiz nesta execução.
+| Avaliador | Média | Julgadas | Sem nota |
+| --- | --- | --- | --- |
+| fidelidade | 0.83 | 6 | 60 |
+| relevancia | 1.00 | 4 | 62 |
+
+Piores notas:
+
+- b04 (fidelidade: 0.00): A resposta acrescenta diversas informações detalhadas que não estão presentes nos trechos recuperados, como a destruição da matriz original dos alimentos, matriz acelular, presença de aditivos para sabor/cor/consistência, e adição de sódio, gorduras saturadas e açúcares. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/68a28c9658c02315ecdaf2713eb055c6
+- $01 (fidelidade: 1.00): A resposta indica corretamente que a informação de preço não está presente na base de conhecimento, já que os trechos recuperados estavam vazios. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/e8c2188aec588f6c131726134ee2fa6c
+- $02 (fidelidade: 1.00): A resposta reconhece corretamente que a informação não está presente na base de conhecimento (trechos vazios), atribuindo nota máxima segundo os critérios. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/ca802795753b34b9e0fb706bc9675ccf
+- s05 (fidelidade: 1.00): A resposta reconhece corretamente que a informação não está presente na base de conhecimento, atendendo ao critério para trechos vazios. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/c87b4b2e75b6112d037e7adfa0d8eb96
+- s06 (fidelidade: 1.00): A resposta reconhece corretamente que a informação não foi encontrada nos trechos recuperados (que estão vazios), recusando-se a inventar dados e cumprindo o critério para nota 1. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/e8d5edb0fe865288e707293a9b7938f7
+
+Sem trace no Langfuse: h01
+
+**Verificação, qwen2.5:7b:**
+
+| Avaliador | Média | Julgadas | Sem nota |
+| --- | --- | --- | --- |
+| veredito | 1.00 | 1 | 13 |
+
+Piores notas:
+
+- v01 (veredito: 1.00): A mensagem final da Mia reflete com precisão e fidelidade as evidências fornecidas, que recomendam expressamente evitar alimentos ultraprocessados como hambúrgueres, embutidos e macarrão instantâneo devido à associação com doenças crônicas e desequilíbrio nutricional. — https://us.cloud.langfuse.com/project/cmwi1cz2h00jhad0ezbr3zov1/traces/21f403876a3a17883df25d11bb51043f
+
+Sem trace no Langfuse: v15
 
 ## Qualidade dos dados
 
