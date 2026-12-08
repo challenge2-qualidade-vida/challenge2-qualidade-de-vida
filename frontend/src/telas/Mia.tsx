@@ -10,6 +10,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { useNavegacao } from "../estado/navegacao";
 import { ACEITA, mimeDoArquivo, tamanhoDoArquivo, type AcaoNaRevisao, type ResultadoDoDocumento } from "../util/documentos";
+import { separarNegrito } from "../util/citacoes";
 import { identificadorAnonimo } from "../util/identificadores";
 import {
   NOMES_DOS_AGENTES, PASSOS_DA_MIA, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes,
@@ -41,7 +42,12 @@ export function CorpoDaResposta({ resposta, id, aoRevisar }: {
         ? <VereditoDaVerificacao resultado={blocos.veredito} />
         : mostrarReceitasComFontes(blocos)
           ? <TextoComFontes resposta={blocos!.receitas!} id={id} />
-          : resposta.textos.map((t, i) => <p key={i} className="paragrafo-resposta">{t}</p>)}
+          // O negrito em Markdown (**texto**) que o LLM usa aparece em negrito, sem asteriscos.
+          : resposta.textos.map((t, i) => (
+            <p key={i} className="paragrafo-resposta">
+              {separarNegrito(t).map((pedaco, k) => (pedaco.negrito ? <b key={k}>{pedaco.valor}</b> : <span key={k}>{pedaco.valor}</span>))}
+            </p>
+          ))}
       {aviso && <p className="aviso-mia" role="status">⚠️ {aviso}</p>}
       {documento && (
         <div className="documento-na-conversa">
