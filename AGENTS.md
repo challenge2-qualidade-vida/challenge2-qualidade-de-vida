@@ -41,7 +41,7 @@ Se a tarefa for uma funcionalidade e não houver spec, escreva a spec e os cená
 - Testes: pytest e pytest-bdd
 - Lint e formatação: Ruff
 
-O modelo do LLM em produção sai da comparação da #69 (LLM puro x RAG). Os embeddings da versão 1 usam o `intfloat/multilingual-e5-base`. Não introduza uma biblioteca nova sem registrar a decisão em `docs/decisoes.md`.
+O LLM em produção é o `gemma3:12b` (decisão de 08/12/2026, pela avaliação de ponta a ponta da #140), e o padrão de `OLLAMA_MODELO` no código é o mesmo. Os embeddings da versão 1 usam o `intfloat/multilingual-e5-base`. Não introduza uma biblioteca nova sem registrar a decisão em `docs/decisoes.md`.
 
 ## Decisões
 

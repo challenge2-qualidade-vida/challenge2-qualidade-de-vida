@@ -83,7 +83,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | E1 | Perfil versionado do pacote (`config/perfis/producao.toml`): LLM, contexto, saída máxima, embeddings, limiar, rótulo do prompt, flags de resposta. A API e a avaliação leem dele | M | – | Formato (decisão) | ⬜ |
 | E2 | Comando `promover-prompt <nome> <versão>`: roda o contrato e o B2 com aquela versão e só então move o `production` no Langfuse | M | B2 | – | ⬜ |
 | E3 | Gatilho por versão nova de prompt: se o Langfuse tiver automação para isso (a conferir), ela dispara o E2 sem mover o rótulo. Se não tiver, um workflow agendado procura versões novas | P–M | E2 | Pesquisa nos docs do Langfuse | ⬜ |
-| E4 | Escolher o modelo de produção pela matriz da #69 e registrar no perfil | P | E1 | Decisão da equipe | ⬜ |
+| E4 | Escolher o modelo de produção pela matriz da #69 e registrar no perfil | P | E1 | Decisão da equipe | 🟡 branch `chore/162-llm-gemma3-12b`: `gemma3:12b` escolhido pela avaliação de ponta a ponta (#140) e decisão registrada; vira o padrão do código, sem o perfil versionado (E1) (08/12/2026) |
 | E5 | Prompt `recibaldo/estruturar_itens` (estruturação dos itens da nota pelo LLM, spec 93) no Langfuse com o rótulo `production` e no teste de contrato | P | – | – | 🔄 branch `feat/93-ocr-imagens` (30/11/2026) |
 | E6 | Prompt `verificacao/analise` v2 promovido a `production` no Langfuse depois da avaliação das variantes (spec 79): contratos passando nas versões `latest` e `production`, e a comparação registrada em `docs/semana-4/arquitetura-agentes.md`. Promoção manual, sem o E2 | P | – | Decisão de 01/12/2026 | 🔄 branch `build/138-dvc-dados`; rótulo movido no Langfuse em 01/12/2026 |
 

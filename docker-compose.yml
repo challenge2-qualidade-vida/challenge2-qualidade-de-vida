@@ -8,7 +8,7 @@ services:
     environment:
       QDRANT_URL: http://qdrant:6333
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen2.5:7b}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-gemma3:12b}
       OLLAMA_CONTEXTO: ${OLLAMA_CONTEXTO:-8192}
       OLLAMA_TEMPO_LIMITE: ${OLLAMA_TEMPO_LIMITE:-1800}
       MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-e5}
@@ -38,7 +38,7 @@ services:
     environment:
       QDRANT_URL: http://qdrant:6333
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen2.5:7b}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-gemma3:12b}
       OLLAMA_CONTEXTO: ${OLLAMA_CONTEXTO:-8192}
       OLLAMA_TEMPO_LIMITE: ${OLLAMA_TEMPO_LIMITE:-1800}
       MODELO_EMBEDDINGS: ${MODELO_EMBEDDINGS:-e5}
