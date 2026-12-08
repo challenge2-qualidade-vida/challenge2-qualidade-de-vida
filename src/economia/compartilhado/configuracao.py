@@ -22,7 +22,7 @@ class Configuracao(BaseSettings):
 
     qdrant_url: str = "http://localhost:6333"
     ollama_url: str = "http://localhost:11434"
-    ollama_modelo: str = "qwen2.5:7b"
+    ollama_modelo: str = "gemma3:12b"
     ollama_contexto: int = Field(default=8192, ge=2048)
     # segundos de espera por resposta do LLM; na CPU, cinco receitas no prompt passam de 10 min
     ollama_tempo_limite: float = Field(default=1800, gt=0)
@@ -60,10 +60,15 @@ class Configuracao(BaseSettings):
     langfuse_secret_key: str | None = None
     langfuse_base_url: str = "https://us.cloud.langfuse.com"
     # ambiente dos registros: separa no Langfuse o uso local, a produção e a avaliação offline
-    langfuse_ambiente: Literal["local", "producao", "avaliacao"] = "local"
+    # ponta_a_ponta: a API de teste da avaliação pela API no servidor (spec 140)
+    langfuse_ambiente: Literal["local", "producao", "avaliacao", "ponta_a_ponta"] = (
+        "local"
+    )
     # fração do tráfego real avaliada pelos evaluators gerenciados, por conta do custo
     langfuse_amostra_juiz: float = Field(default=0.2, ge=0.0, le=1.0)
-    # modelo do Gemini usado como juiz pelos evaluators gerenciados (LLM Connection do projeto)
+    # LLM Connection do Langfuse usada pelo juiz (ex.: deepseek). Vazio: a primeira do Gemini
+    langfuse_provedor_juiz: str | None = None
+    # modelo do juiz nessa conexão (ex.: deepseek-flash, gemini-3.6-flash)
     langfuse_modelo_juiz: str = "gemini-3.6-flash"
     # ambientes cujas perguntas o juiz avalia
     langfuse_ambientes_juiz: list[str] = ["producao", "local"]

@@ -118,3 +118,30 @@ def test_para_payload_rejeita_documento_incompativel():
 )
 def test_limitar_score_corrige_o_arredondamento_do_cosseno(score, esperado):
     assert limitar_score(score) == esperado
+
+
+def test_resumo_por_arquivo_conta_os_pontos_e_os_hashes():
+    from dataclasses import replace
+
+    from qdrant_client import QdrantClient
+
+    from economia.pesquisa_evidencias.aplicacao.conferencia_da_base import (
+        DocumentoIndexado,
+    )
+    from economia.pesquisa_evidencias.infraestrutura.repositorio_qdrant import (
+        RepositorioQdrant,
+    )
+
+    evidencia = criar_evidencia()
+    outro_trecho = replace(evidencia.trecho, id="doc_001_p13_t01")
+    repositorio = RepositorioQdrant(QdrantClient(":memory:"), "evidencias_teste")
+    repositorio.preparar(dimensao=2)
+    repositorio.gravar(
+        [evidencia.trecho, outro_trecho],
+        [evidencia.documento, evidencia.documento],
+        [[1.0, 0.0], [0.0, 1.0]],
+    )
+
+    resumo = repositorio.resumo_por_arquivo(lote=1)
+
+    assert resumo == {"estudo.pdf": DocumentoIndexado(2, frozenset({"a" * 64}))}
