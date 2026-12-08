@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from economia.api.conversas import roteador as roteador_de_conversas
 from economia.api.documentos import roteador as roteador_de_documentos
 from economia.api.evidencias import roteador as roteador_de_evidencias
+from economia.api.financas import roteador as roteador_de_financas
 from economia.api.observabilidade import ObservadorDePerguntas
 from economia.api.verificacoes import roteador as roteador_de_verificacoes
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
@@ -244,6 +245,7 @@ app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)
 app.include_router(roteador_de_conversas)
+app.include_router(roteador_de_financas)
 
 
 @app.exception_handler(PromptIndisponivel)

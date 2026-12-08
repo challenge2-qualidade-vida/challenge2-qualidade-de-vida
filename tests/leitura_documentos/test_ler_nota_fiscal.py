@@ -77,7 +77,7 @@ class Gastos:
 
 
 def _caso(leitor, fallback=None, estruturador=None, receitas=None, gastos=None):
-    return LerNotaFiscal(leitor, fallback, estruturador, receitas, gastos)
+    return LerNotaFiscal(leitor, fallback, estruturador, receitas)
 
 
 def test_foto_ilegivel_pede_outra_foto():
@@ -213,7 +213,7 @@ def test_llm_fora_do_ar_mantem_a_leitura_por_regras():
     assert len(resultado.nota.itens) == 6
 
 
-def test_evento_com_mes_presumido_independe_do_repositorio_de_gastos():
+def test_evento_com_mes_presumido_independe_do_registro_financeiro():
     sem_data = FARMACIA_SEM_ALIMENTO.replace("07/02/2019 15:33:34", "")
     gastos = Gastos()
 

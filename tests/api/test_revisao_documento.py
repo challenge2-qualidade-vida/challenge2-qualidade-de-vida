@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from economia.api import documentos
 from economia.api.app import app
 from economia.api.documentos import obter_receitas, obter_repositorio_documentos
-from economia.compartilhado.infraestrutura.assinante_gastos import (
-    criar_assinante_de_gastos,
-)
 from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
     PublicadorDeEventosEmMemoria,
+)
+from economia.financas.infraestrutura.assinante_extracao_revisada import (
+    criar_assinante_de_gastos,
 )
 from economia.leitura_documentos.aplicacao.ler_nota_fiscal import nota_para_dict
 from economia.leitura_documentos.dominio.nota_fiscal import (
@@ -38,11 +38,10 @@ class Receitas:
 
 class Gastos:
     def __init__(self) -> None:
-        self.somas = []
+        self.registros = []
 
-    def somar(self, identificador, ano_mes, categoria, valor_centavos):
-        self.somas.append((ano_mes, categoria, valor_centavos))
-        return valor_centavos
+    def registrar(self, gasto):
+        self.registros.append(gasto)
 
 
 def _estado(status="revisao_pendente", com_nota=True):
@@ -100,50 +99,83 @@ def api(monkeypatch):
     app.dependency_overrides.clear()
 
 
-def test_confirmar_alimento_de_farmacia_libera_a_receita_e_soma_o_gasto(api):
+def test_confirmar_alimento_de_farmacia_libera_receita_e_registra_gasto(api):
     cliente, repositorio, receitas, gastos = api
     repositorio.estado = _estado()
+
     resposta = cliente.post(
         "/api/v1/documentos/d1/revisao",
         json={"itens": [{"indice": 1, "acao": "confirmar"}]},
     )
+
     assert resposta.status_code == 200
     corpo = resposta.json()
     assert corpo["status"] == "concluido"
     assert corpo["tipo_de_resposta"] == "receita"
     assert receitas.perguntas == ["Que receita posso fazer com chocolate?"]
     assert corpo["resposta"] == "Brigadeiro de chocolate [1]"
-    assert gastos.somas and gastos.somas[0][1:] == ("farmacia", 76878)
+    assert len(gastos.registros) == 1
+
+    gasto = gastos.registros[0]
+    assert gasto.documento_id == "d1"
+    assert gasto.categoria.value == "farmacia"
+    assert gasto.valor.centavos == 76878
     assert repositorio.estado["status"] == "concluido"
 
 
-def test_revisao_de_nota_ja_somada_nao_soma_de_novo(api):
+def test_revisao_de_documento_ja_concluido_sem_evento_pendente(api):
     cliente, repositorio, _, gastos = api
     repositorio.estado = _estado(status="concluido")
-    cliente.post(
+
+    resposta = cliente.post(
         "/api/v1/documentos/d1/revisao",
         json={"itens": [{"indice": 1, "acao": "confirmar"}]},
     )
-    assert gastos.somas == []
+
+    assert resposta.status_code == 409
+    assert gastos.registros == []
 
 
 def test_revisao_de_documento_inexistente_ou_sem_nota(api):
     cliente, repositorio, _, _ = api
     acao = {"itens": [{"indice": 0, "acao": "confirmar"}]}
-    assert cliente.post("/api/v1/documentos/d1/revisao", json=acao).status_code == 404
+
+    assert (
+        cliente.post(
+            "/api/v1/documentos/d1/revisao",
+            json=acao,
+        ).status_code
+        == 404
+    )
+
     repositorio.estado = _estado(status="processando")
-    assert cliente.post("/api/v1/documentos/d1/revisao", json=acao).status_code == 409
+    assert (
+        cliente.post(
+            "/api/v1/documentos/d1/revisao",
+            json=acao,
+        ).status_code
+        == 409
+    )
+
     repositorio.estado = _estado(com_nota=False)
-    assert cliente.post("/api/v1/documentos/d1/revisao", json=acao).status_code == 409
+    assert (
+        cliente.post(
+            "/api/v1/documentos/d1/revisao",
+            json=acao,
+        ).status_code
+        == 409
+    )
 
 
 def test_revisao_com_item_inexistente(api):
     cliente, repositorio, _, _ = api
     repositorio.estado = _estado()
+
     resposta = cliente.post(
         "/api/v1/documentos/d1/revisao",
         json={"itens": [{"indice": 9, "acao": "confirmar"}]},
     )
+
     assert resposta.status_code == 400
 
 
@@ -158,19 +190,25 @@ def test_receitas_da_api_sinaliza_quando_nao_encontra(monkeypatch):
         responder=lambda p: SimpleNamespace(encontrou=False, trechos=())
     )
     assert documentos.ReceitasDaApi(sem).responder("x") is None
+
     com = SimpleNamespace(
         responder=lambda p: SimpleNamespace(encontrou=True, texto="Receita", trechos=())
     )
     assert documentos.ReceitasDaApi(com).responder("x") == "Receita"
+
     monkeypatch.setattr(
         "economia.receitas.aplicacao.responder_pergunta.formatar_fonte",
         lambda t: "Fonte",
     )
+
     fontes = SimpleNamespace(
         responder=lambda p: SimpleNamespace(
-            encontrou=True, texto="Receita", trechos=("t",)
+            encontrou=True,
+            texto="Receita",
+            trechos=("t",),
         )
     )
+
     assert (
         documentos.ReceitasDaApi(fontes).responder("x") == "Receita\n\nFontes:\n- Fonte"
     )
