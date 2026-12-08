@@ -2,11 +2,13 @@
 # As mensagens seguem os Conventional Commits (`chore(deps): ...`), e o workflow Convenções
 # dispensa os PRs do Dependabot da branch ligada a uma issue e do `Closes #N`.
 # Atualizações menores e de correção vêm agrupadas num PR por ecossistema, para não inundar a fila.
+# Os PRs vão para a develop, como as outras branches de trabalho; a main só recebe PR vindo da develop.
 version: 2
 
 updates:
   - package-ecosystem: pip # lê o pyproject.toml e o poetry.lock
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -21,6 +23,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /frontend
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -35,6 +38,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /site
+    target-branch: develop
     schedule:
       interval: monthly
     open-pull-requests-limit: 3
@@ -48,6 +52,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -60,6 +65,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
