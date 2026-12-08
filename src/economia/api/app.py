@@ -309,6 +309,11 @@ def perguntar(
 
         segundos = time.perf_counter() - inicio
         saida = para_a_api(resposta, segundos, getattr(caso, "limiar", None))
-        registro.concluir(entrada.pergunta, saida, segundos)
+        registro.concluir(
+            entrada.pergunta,
+            saida,
+            segundos,
+            [r.trecho.conteudo for r in resposta.recuperados],
+        )
 
     return saida

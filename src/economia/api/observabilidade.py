@@ -11,7 +11,7 @@ Nada aqui pode mudar a resposta: toda falha do Langfuse é registrada no log e i
 """
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from typing import Any
 
@@ -23,6 +23,9 @@ from economia.conversa.dominio.identificadores import (
 logger = logging.getLogger(__name__)
 
 NOME_DO_REGISTRO = "miau-ricio.pergunta"
+# teto do texto de cada trecho no registro: o juiz de fidelidade lê o que o LLM recebeu
+# (#140), sem que um trecho muito longo encareça a avaliação
+TAMANHO_DO_TRECHO_PARA_O_JUIZ = 4000
 
 
 def scores_da_resposta(
@@ -48,6 +51,14 @@ def scores_da_resposta(
 _BOOLEANOS = {"encontrou", "fonte_citada", "aviso_de_preco", "erro"}
 
 
+def _texto_do_trecho(trecho: Any, conteudos: Sequence[str]) -> str:
+    """Texto completo do trecho (até o teto), ou o resumo quando ele não veio."""
+    indice = trecho.posicao - 1
+    if 0 <= indice < len(conteudos) and conteudos[indice]:
+        return conteudos[indice][:TAMANHO_DO_TRECHO_PARA_O_JUIZ]
+    return trecho.resumo
+
+
 class RegistroDaPergunta:
     """A observação aberta de uma pergunta. Sem Langfuse, os métodos não fazem nada."""
 
@@ -62,7 +73,20 @@ class RegistroDaPergunta:
                 data_type="BOOLEAN" if nome in _BOOLEANOS else "NUMERIC",
             )
 
-    def concluir(self, pergunta: str, resposta: Any, segundos: float) -> None:
+    def concluir(
+        self,
+        pergunta: str,
+        resposta: Any,
+        segundos: float,
+        conteudos: Sequence[str] = (),
+    ) -> None:
+        """Grava a resposta e os trechos usados.
+
+        `conteudos` traz o texto completo de cada trecho recuperado, na ordem de
+        `trechos_recuperados`. É o que o juiz de fidelidade compara com a resposta: o resumo
+        de 280 caracteres corta o modo de preparo das receitas, e o juiz dava fidelidade 0
+        a respostas fiéis. Sem `conteudos`, vai o resumo.
+        """
         if self._observacao is None:
             return
         try:
@@ -72,7 +96,7 @@ class RegistroDaPergunta:
                     "encontrou": resposta.encontrou,
                     "fontes": [f.descricao for f in resposta.fontes],
                     "trechos": [
-                        f"[{t.posicao}] {t.titulo}: {t.resumo}"
+                        f"[{t.posicao}] {t.titulo}: " + _texto_do_trecho(t, conteudos)
                         for t in resposta.trechos_recuperados
                         if t.acima_do_limiar
                     ],

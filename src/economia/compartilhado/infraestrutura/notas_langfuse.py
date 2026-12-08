@@ -7,7 +7,7 @@ leitura até ter todas as notas ou até o tempo limite (regra 5).
 import json
 import logging
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from typing import Any
 
 from economia.compartilhado.notas_do_juiz import (
@@ -34,6 +34,16 @@ def _paginas(listar: Callable[..., Any], **filtros) -> Iterator[Any]:
             return
 
 
+def _trace_da_nota(nota: Any) -> str | None:
+    """Trace de uma nota: em `subject` (API v3) ou em `trace_id` (formato antigo)."""
+    sujeito = getattr(nota, "subject", None)
+    if isinstance(sujeito, Mapping):
+        return sujeito.get("trace_id")
+    if sujeito is not None and getattr(sujeito, "trace_id", None):
+        return sujeito.trace_id
+    return getattr(nota, "trace_id", None)
+
+
 def _texto_da_entrada(entrada: Any, chave: str) -> str | None:
     if isinstance(entrada, str):
         try:
@@ -51,6 +61,8 @@ class LeitorDeNotas:
 
     def __init__(self, cliente: Any):
         self._cliente = cliente
+        # início da sessão: as notas do juiz são lidas a partir dele
+        self.inicio: Any = None
 
     def entradas(self, sessao: str, observacao: str, chave: str) -> dict[str, str]:
         """trace_id → texto da pergunta ou da alegação, nas observações raiz da sessão."""
@@ -64,13 +76,39 @@ class LeitorDeNotas:
             texto = _texto_da_entrada(o.input, chave)
             if texto:
                 entradas[o.trace_id] = texto
+            inicio = getattr(o, "start_time", None)
+            if inicio is not None and (self.inicio is None or inicio < self.inicio):
+                self.inicio = inicio
         return entradas
 
-    def notas(self, sessao: str, avaliadores: Sequence[str]) -> list[Nota]:
+    def notas(
+        self, trace_ids: Collection[str], avaliadores: Sequence[str]
+    ) -> list[Nota]:
+        """Notas do juiz dos traces da sessão.
+
+        As notas dos evaluators ficam na observação avaliada e não guardam a sessão: a leitura
+        é por avaliador, a partir do início da sessão, e fica só com os traces dela. O trace
+        vem em `subject` (API v3 de scores, com `fields=subject`).
+        """
+        traces = set(trace_ids)
+        filtros = {"fields": "core,details,subject"}
+        if self.inicio is not None:
+            filtros["from_timestamp"] = self.inicio
         notas = []
-        for s in _paginas(self._cliente.api.scores.get_many, session_id=sessao):
-            if s.name in avaliadores and s.trace_id and s.value is not None:
-                notas.append(Nota(s.trace_id, s.name, float(s.value), s.comment))
+        for avaliador in avaliadores:
+            for s in _paginas(
+                self._cliente.api.scores.get_many, name=avaliador, **filtros
+            ):
+                trace_id = _trace_da_nota(s)
+                if trace_id in traces and s.value is not None:
+                    notas.append(
+                        Nota(
+                            trace_id,
+                            s.name,
+                            float(s.value),
+                            getattr(s, "comment", None),
+                        )
+                    )
         return notas
 
     def url(self, trace_id: str) -> str | None:
@@ -98,7 +136,7 @@ def coletar(
     while True:
         pares = ligar_aos_ids(leitor.entradas(sessao, observacao, chave), id_por_texto)
         itens = [ItemJulgado(id_, trace_id) for trace_id, id_ in pares]
-        notas = leitor.notas(sessao, avaliadores)
+        notas = leitor.notas([i.trace_id for i in itens], avaliadores)
         restam = faltando(itens, notas, avaliadores)
         completo = itens and len(itens) >= len(id_por_texto) and restam == 0
         if completo or relogio() >= fim:
