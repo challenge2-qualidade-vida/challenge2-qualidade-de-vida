@@ -28,6 +28,10 @@ def cliente():
 def repositorio(monkeypatch):
     repositorio_falso = MagicMock()
 
+    # o repositório é cacheado entre requests: limpa o cache para cada teste
+    # usar o dublê configurado aqui, e não o de um teste anterior
+    financas.obter_repositorio_de_gastos.cache_clear()
+
     monkeypatch.setattr(
         financas.RepositorioDeGastosPostgres,
         "criar",

@@ -1,5 +1,6 @@
 """Rotas HTTP do contexto financeiro (Cifrão)."""
 
+from functools import cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -21,8 +22,14 @@ from economia.financas.infraestrutura.repositorio_gastos_postgres import (
 roteador = APIRouter(route_class=RotaComProblemDetails)
 
 
+@cache
 def obter_repositorio_de_gastos() -> RepositorioDeGastos:
-    """Cria o repositório financeiro usando a configuração da aplicação."""
+    """Reutiliza o repositório financeiro (e o engine) entre as requisições.
+
+    Antes, cada request criava um engine novo. O cache segue o padrão já usado
+    em `_publicador_de_eventos` (documentos e worker); em testes, limpe com
+    `obter_repositorio_de_gastos.cache_clear()` ao trocar a configuração.
+    """
     configuracao = obter_configuracao()
     return RepositorioDeGastosPostgres.criar(configuracao.database_url)
 
