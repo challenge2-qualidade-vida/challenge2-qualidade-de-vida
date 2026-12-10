@@ -162,7 +162,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
           <input type="text" name="mensagem" maxLength={500} placeholder="Escreva sua pergunta…" autoComplete="off" required value={texto} onChange={(e) => setTexto(e.target.value)} ref={campo} />
           <button type="submit" className="botao botao-redondo" aria-label="Enviar" disabled={enviando}>➤</button>
         </form>
-        <p className="nota">A Mia ainda não conversa: por enquanto, as perguntas vão direto ao Miau-ricio.</p>
+        <p className="nota">Aqui você fala direto com o Miau-ricio. Para mandar a foto de um recibo ou verificar uma alegação, converse com a Mia.</p>
       </div>
     </section>
   );

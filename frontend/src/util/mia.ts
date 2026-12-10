@@ -2,7 +2,7 @@
 // Funções puras, testadas sem navegador.
 import type { AgenteDaMia, BlocosDaMia, EventoDaConversa, IntencaoDaMia } from "../api/sse";
 import { mensagemDoProblema } from "../api/problemas";
-import { tipoDoArquivo, TAMANHO_MAXIMO_DO_ARQUIVO, type ArquivoEscolhido } from "./documentos";
+import { problemaDoFormato, TAMANHO_MAXIMO_DO_ARQUIVO, type ArquivoEscolhido } from "./documentos";
 
 export interface RespostaDaMia {
   agente: AgenteDaMia | null;
@@ -56,7 +56,8 @@ export const mostrarReceitasComFontes = (blocos: BlocosDaMia | null) => Boolean(
 /** Aviso para o anexo, antes de enviar. A API valida de novo. */
 export function problemaDoAnexo(arquivo: ArquivoEscolhido | null): string | null {
   if (!arquivo) return null;
-  if (!tipoDoArquivo(arquivo)) return "Anexe uma imagem (JPEG ou PNG) ou um PDF.";
+  const formato = problemaDoFormato(arquivo, "Anexe");
+  if (formato) return formato;
   if (arquivo.size === 0) return "O arquivo está vazio.";
   if (arquivo.size > TAMANHO_MAXIMO_DO_ARQUIVO) return "O arquivo pode ter até 10 MB.";
   return null;
@@ -66,5 +67,5 @@ export const SUGESTOES_DA_MIA = [
   "O que fazer com banana muito madura?",
   "É verdade que ovo aumenta o colesterol?",
   "Que receita posso fazer com o que comprei?",
-  "Quanto gastei este mês?",
+  "Como guardar folhas verdes na geladeira?",
 ];

@@ -828,7 +828,7 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
   .cardapio-refeicao { display: grid; grid-template-columns: 170px 1fr; column-gap: 16px; }
   .cardapio-refeicao > .cardapio-tipo { grid-row: span 4; padding-top: 3px; }
   .cardapio-refeicao > :not(.cardapio-tipo) { grid-column: 2; }
-  .chat, #aba-config, #aba-cupom { max-width: 720px; margin-inline: auto; width: 100%; }
+  .chat, #aba-config { max-width: 720px; margin-inline: auto; width: 100%; }
 }
 
 @media (min-width: 880px) {
@@ -888,25 +888,13 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
   .aba-central-texto { display: inline; }
   .form-chat { bottom: 12px; }
 
-  /* Início: mascote e última cesta lado a lado. */
+  /* Início: a dica do dia ocupa meia largura, como antes. */
   #aba-inicio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-items: start; }
   #aba-inicio > * { grid-column: 1 / -1; }
-  #aba-inicio:has(#inicio-resumo:not([hidden])) > .mascote-cartao { grid-column: 1; }
-  #aba-inicio > #inicio-resumo { grid-column: 2; }
   #aba-inicio > .dica { grid-column: 1; }
-  #aba-inicio > [data-ir="precos"] { grid-column: 2; align-self: start; }
 
-  /* Cesta: formulário fixo à esquerda e resultado à direita. */
-  #aba-cesta { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); column-gap: 24px; align-items: start; }
-  #aba-cesta > .cabecalho-tela { grid-column: 1 / -1; }
-  #aba-cesta > #form-cesta { grid-column: 1; grid-row: 2 / span 3; position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
-  #aba-cesta > #carregando, #aba-cesta > #erro, #aba-cesta > #resultado { grid-column: 2; }
-  #aba-cesta > #resultado { min-width: 0; }
 
-  /* Perto: cartões de mercado em duas colunas quando houver espaço. */
-  #resultado-perto { min-width: 0; }
-  #lista-mercados { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-  #lista-mercados > * { margin: 0; }
+
 }
 
 @media (min-width: 1280px) {
@@ -921,9 +909,6 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
 .palco { display: none; }
 .com-3d .palco { display: block; height: 260px; margin-bottom: 8px; }
 .com-3d .palco-pequeno { height: 170px; }
-.com-3d .palco-cesta { height: 300px; }
-.com-3d #palco-cupom { height: 440px; }
-.com-3d #palco-perto { height: 380px; }
 
 /* Fundo mostarda em toda a página, com ou sem 3D. */
 html { background: linear-gradient(100deg, #463708 0%, #6b5614 38%, #b08d26 76%, #e3b62f 100%) fixed; }
@@ -999,7 +984,6 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
   .hero-palco { height: 100%; min-height: 460px; }
   .hero-gato { max-height: 300px; height: 48%; left: -6%; bottom: 4%; }
   #ancora-cesta-hero { right: -6%; bottom: 8%; width: 54%; height: 50%; }
-  .com-3d .palco-cesta { height: 320px; }
   /* Na lateral, o cupom é um item como os outros: o verde indicaria tela aberta. */
   .aba-central { background: transparent; color: var(--suave); }
   .aba-central:hover { background: var(--marca-clara); }
