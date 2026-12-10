@@ -255,6 +255,26 @@ Esta é a lista dos eventos que a aplicação deve registrar para os painéis e 
 | --- | --- | --- | --- |
 | `avaliacao_registrada` | INFO | agente, útil, motivo (sem o comentário) | P5 |
 
+### Conta e serviços do Google (e-mail e login)
+
+A conta depende de dois serviços do Google fora do servidor: o **SMTP do Gmail** (`smtp.gmail.com:587`, senha de app da conta da equipe), que manda o link de verificação, e as **chaves públicas do Google** (`https://www.googleapis.com/oauth2/v3/certs`), que conferem o ID token do login pelo Google. Se um dos dois parar, ninguém consegue criar conta nem entrar pelo Google, e a API continua de pé: só os logs mostram o problema.
+
+A coluna "Hoje" diz o que já sai no log da branch `feat/180-feedback-e-llmops` e o que falta implementar.
+
+| Evento | Nível | Campos | Para | Hoje |
+| --- | --- | --- | --- | --- |
+| `conta_criada` | INFO | `metodo` (`senha` ou `google`) | P6 | ✅ só `senha`; falta registrar a conta criada pelo Google |
+| `email_de_verificacao_enviado` | INFO | `duracao_ms` (tempo da conversa com o SMTP) | P6, A9 | ⬜ |
+| `email_de_verificacao_falhou` | ERROR | `tipo_do_erro` (ex.: `SMTPAuthenticationError`, `SMTPServerDisconnected`, `TimeoutError`), `codigo_smtp` (ex.: 535 para senha de app recusada), `duracao_ms` | P6, A9, A10 | ⬜ (hoje a falha só vira 503 no cadastro e um `exception` sem evento no reenvio) |
+| `email_verificado` / `link_de_verificacao_invalido` | INFO | – | P6 | ✅ |
+| `login` | INFO | `metodo` (`senha` ou `google`) | P6 | ✅ |
+| `login_recusado` | INFO | `metodo`, `motivo` (`senha_errada`, `email_nao_verificado`, `google_assinatura`, `google_publico`, `google_vencido`, `google_chave_desconhecida`, `google_email_nao_verificado`, `google_nao_configurado`) | P6, A11, A12 | 🟡 o evento existe; faltam o `metodo` e o `motivo` |
+| `chaves_do_google_atualizadas` | INFO | quantidade de chaves, `duracao_ms` | P6 | ⬜ |
+| `chaves_do_google_indisponiveis` | ERROR | `tipo_do_erro`, `duracao_ms` | P6, A10 | ⬜ (hoje a falha de rede ao buscar as chaves vira erro 500 no login pelo Google; precisa virar 503 com este evento) |
+| `sessao_renovada` / `sessao_encerrada` | INFO | – | P6 | ⬜ |
+
+**O que nunca vai para esses logs:** o e-mail da pessoa, o nome, a senha, o ID token do Google, o `sub` do Google, o token de verificação e o link com ele. O evento `email_de_verificacao_local` (que escreve o link no log) só existe no ambiente `local` sem SMTP; na produção, sem SMTP, o cadastro responde 503. Para contar pessoas distintas, vale o `pessoa_hash` da seção 4.
+
 ### Dependências
 
 | Evento | Nível | Campos | Para |
@@ -281,6 +301,7 @@ Cada painel é um JSON em `k8s/observabilidade/grafana/paineis/`, com o filtro d
 | **P2. Agentes** | Perguntas por minuto; taxa de recusa; latência por etapa (embedding, busca, LLM); segunda tentativa; saída inválida do LLM; verificações e retornos; conversas interrompidas | `quantile_over_time(0.95, {app="api"} \| json \| evento="pergunta_respondida" \| unwrap llm_ms [10m])` |
 | **P3. Recibos (worker)** | Jobs concluídos e falhos; duração e tempo na fila; uso do fallback (RapidOCR e LLM); fotos ilegíveis; itens a confirmar; recibos duplicados; gastos registrados | `sum(count_over_time({app="worker"} \| json \| evento="fallback_llm" [1h]))` |
 | **P4. Dependências** | Erros e lentidão por dependência; prompt da cópia local; falhas de registro no Langfuse; memória da conversa indisponível | `sum by (dependencia) (count_over_time({namespace="economia"} \| json \| evento="dependencia_indisponivel" [5m]))` |
+| **P6. Conta e Google** | Cadastros por método; e-mails de verificação enviados e falhos (com o `codigo_smtp`); taxa de confirmação (`email_verificado` sobre `conta_criada`); logins por método; recusas por `motivo`; atualização e falha das chaves do Google; renovações de sessão | `sum by (motivo) (count_over_time({app="api"} \| json \| evento="login_recusado" [1h]))` |
 | **P5. Segurança e dados** | Respostas 429 por rota; 403 por falta de consentimento; aceites e revogações; avaliações da pessoa (👍 e 👎 por agente) | `sum by (rota) (count_over_time({app="api"} \| json \| evento="limite_de_requisicoes_atingido" [1h]))` |
 
 ## 7. Alertas
@@ -297,6 +318,16 @@ As regras ficam em `k8s/observabilidade/grafana/alertas/`, provisionadas. Todo a
 | **A6. Possível abuso** | Mais de 50 `limite_de_requisicoes_atingido` em 10 min | aviso |
 | **A7. LLM devolvendo saída inválida** | Mais de 20% de `saida_do_llm_invalida` sobre as perguntas em 30 min, com pelo menos 10 perguntas | aviso |
 | **A8. Langfuse fora** | `prompt_da_copia_local` ou `prompt_indisponivel` em 10 min | aviso |
+| **A9. E-mail de verificação falhando** | 3 ou mais `email_de_verificacao_falhou` em 15 min, ou mais de 20% de falhas sobre os envios em 1 hora com pelo menos 5 envios | crítico |
+| **A10. Credencial do Google recusada** | Qualquer `email_de_verificacao_falhou` com `codigo_smtp` 535 (senha de app revogada ou trocada), ou 2 ou mais `chaves_do_google_indisponiveis` em 15 min | crítico |
+| **A11. Login pelo Google quebrado** | Mais de 50% de `login_recusado` com `metodo` `google` sobre as tentativas pelo Google em 1 hora, com pelo menos 5 tentativas (client ID trocado, origem não autorizada no Google Cloud ou app em modo Teste) | aviso |
+| **A12. Tentativas de senha em sequência** | Mais de 20 `login_recusado` com `motivo` `senha_errada` em 10 min (o limite de requisições já barra cada IP; o alerta mostra o ataque espalhado) | aviso |
+
+Exemplo da A10 (senha de app recusada pelo Gmail) em LogQL:
+
+```logql
+sum(count_over_time({app="api"} | json | evento="email_de_verificacao_falhou" | codigo_smtp="535" [15m])) > 0
+```
 
 Exemplo da A1 em LogQL:
 
@@ -329,7 +360,8 @@ Para testar os painéis e os alertas antes da produção, o `docker-compose.yml`
 - [ ] Todo log da API e do worker sai em JSON, com os campos fixos e sem dado pessoal (teste automatizado).
 - [ ] Os eventos da seção 5 marcados com P ou A estão implementados.
 - [ ] Loki recebe os logs da produção e apaga os de mais de 7 dias.
-- [ ] Os 5 painéis estão provisionados pelo repositório.
+- [ ] Os 6 painéis estão provisionados pelo repositório.
+- [ ] Os eventos da conta e dos serviços do Google (seção 5) estão implementados, sem e-mail, token ou link nos logs, e o A10 abriu uma issue num teste com a senha de app errada.
 - [ ] Os alertas A1, A3, A4 e A5 abriram uma issue num teste forçado.
 - [ ] O Grafana só abre com o Cloudflare Access.
 - [ ] O uso de disco e de memória da stack está medido e documentado.
@@ -340,4 +372,5 @@ Para testar os painéis e os alertas antes da produção, o `docker-compose.yml`
 - **Cai junto com o servidor:** o Grafana não avisa se o próprio servidor cair. Esse caso continua coberto pelo deploy e pela ausência de traces no Langfuse.
 - **Cardinalidade:** um rótulo errado (por exemplo `trace_id` como rótulo) cria milhares de fluxos e trava o Loki. A configuração do Alloy só promove `nivel`.
 - **Logs com dado pessoal por engano:** um `logger.info(f"... {pergunta}")` esquecido vaza a pergunta. O teste de formato e a revisão do PR precisam pegar isso.
+- **Serviços do Google fora do nosso controle:** a senha de app do Gmail deixa de valer se alguém trocar a senha da conta da equipe ou desligar a verificação em duas etapas, e o Gmail limita os envios por dia. O A10 avisa da senha recusada; se o volume de cadastros crescer, o envio passa para um serviço de e-mail transacional.
 - **Mais três serviços para manter:** versões fixadas e atualizadas com cuidado. Conferir se o Dependabot do repositório cobre as imagens dos manifests do `k8s/`; se não cobrir, a atualização é manual, revisada no PR.
