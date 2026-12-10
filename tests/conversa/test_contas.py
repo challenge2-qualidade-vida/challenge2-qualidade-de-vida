@@ -274,8 +274,8 @@ def test_smtp_usa_starttls_e_login(monkeypatch):
         def __exit__(self, *args):
             return False
 
-        def starttls(self):
-            chamadas.append(("starttls",))
+        def starttls(self, context=None):
+            chamadas.append(("starttls", context.verify_mode.name))
 
         def login(self, usuario, senha):
             chamadas.append(("login", usuario))
@@ -294,7 +294,7 @@ def test_smtp_usa_starttls_e_login(monkeypatch):
 
     assert chamadas == [
         ("conectar", "smtp.exemplo.test", 587),
-        ("starttls",),
+        ("starttls", "CERT_REQUIRED"),
         ("login", "equipe"),
         ("enviar", "ana@exemplo.test", True),
     ]
@@ -366,3 +366,60 @@ def test_repositorio_do_historico():
     sqls = [_sql(c) for c in engine.comandos]
     assert any("INSERT INTO historico_de_conversas" in s for s in sqls)
     assert sum("DELETE FROM historico_de_conversas" in s for s in sqls) == 2
+
+
+def test_falha_do_smtp_vira_email_indisponivel_com_o_codigo(monkeypatch, caplog):
+    import smtplib
+
+    from economia.conversa.infraestrutura import seguranca
+
+    class Recusa:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self, context=None):
+            pass
+
+        def login(self, usuario, senha):
+            raise smtplib.SMTPAuthenticationError(535, b"senha de app recusada")
+
+    monkeypatch.setattr(seguranca.smtplib, "SMTP", Recusa)
+
+    with pytest.raises(EmailIndisponivel):
+        EnviadorDeEmailSmtp(
+            "smtp.exemplo.test", 587, "equipe", "x", "r"
+        ).enviar_verificacao(
+            "ana@exemplo.test", "Ana", "http://site/verificar?token=segredo"
+        )
+
+    [registro] = [
+        r
+        for r in caplog.records
+        if getattr(r, "evento", "") == "email_de_verificacao_falhou"
+    ]
+    assert (registro.tipo_do_erro, registro.codigo_smtp) == (
+        "SMTPAuthenticationError",
+        535,
+    )
+    assert "ana@exemplo.test" not in caplog.text and "segredo" not in caplog.text
+
+
+def test_sem_as_chaves_do_google_o_login_fica_indisponivel(chave):
+    import urllib.error
+
+    from economia.conversa.infraestrutura.seguranca import ChavesDoGoogleIndisponiveis
+
+    privada, _ = chave
+
+    def sem_rede():
+        raise urllib.error.URLError("CERTIFICATE_VERIFY_FAILED")
+
+    verificador = VerificadorDoGoogleJwks(CLIENT_ID, buscar_chaves=sem_rede)
+    with pytest.raises(ChavesDoGoogleIndisponiveis):
+        verificador.verificar(_token_do_google(privada, "bia@exemplo.test"))

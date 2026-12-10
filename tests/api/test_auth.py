@@ -114,6 +114,31 @@ def test_escolha_do_envio_de_email(monkeypatch):
         obter_configuracao.cache_clear()
         return auth._enviador_de_email()
 
-    assert isinstance(com(LANGFUSE_AMBIENTE="local"), EnviadorDeEmailNoLog)
+    # o .env de quem roda os testes pode ter um SMTP: o teste não depende dele
+    assert isinstance(
+        com(LANGFUSE_AMBIENTE="local", SMTP_HOST=""), EnviadorDeEmailNoLog
+    )
     assert isinstance(com(LANGFUSE_AMBIENTE="producao"), EnviadorDeEmailAusente)
     assert isinstance(com(SMTP_HOST="smtp.exemplo.test"), EnviadorDeEmailSmtp)
+
+
+def test_sem_as_chaves_do_google_a_rota_responde_503(estado, monkeypatch):
+    import urllib.error
+
+    from economia.conversa.infraestrutura.seguranca import VerificadorDoGoogleJwks
+    from tests.bdd.test_feedback_e_llmops import CLIENT_ID, _token_do_google
+
+    def sem_rede():
+        raise urllib.error.URLError("CERTIFICATE_VERIFY_FAILED")
+
+    caso = app.dependency_overrides[auth.obter_contas]()
+    monkeypatch.setattr(caso, "_google", VerificadorDoGoogleJwks(CLIENT_ID, sem_rede))
+
+    resposta = estado["cliente"].post(
+        "/api/v1/auth/google",
+        json={
+            "id_token": _token_do_google(estado["chave_do_google"], "bia@exemplo.test")
+        },
+    )
+
+    assert "indisponível" in _problema(resposta, 503)["detail"]

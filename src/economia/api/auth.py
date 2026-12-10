@@ -28,6 +28,7 @@ from economia.conversa.aplicacao.contas import (
 )
 from economia.conversa.dominio.conta import DadosDaContaInvalidos
 from economia.conversa.infraestrutura.seguranca import (
+    ChavesDoGoogleIndisponiveis,
     CifradorScrypt,
     EmailIndisponivel,
     EnviadorDeEmailAusente,
@@ -290,6 +291,8 @@ def entrar_com_google(
     except (TokenDoGoogleInvalido, DadosDaContaInvalidos) as erro:
         logger.info("Login pelo Google recusado", extra={"evento": "login_recusado"})
         raise HTTPException(status_code=401, detail=str(erro)) from erro
+    except ChavesDoGoogleIndisponiveis as erro:
+        raise HTTPException(status_code=503, detail=str(erro)) from erro
     logger.info("Login", extra={"evento": "login", "metodo": "google"})
     return _responder_sessao(sessao, resposta)
 

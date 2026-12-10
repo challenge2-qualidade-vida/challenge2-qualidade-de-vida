@@ -17,6 +17,7 @@ import logging
 import os
 import secrets
 import smtplib
+import ssl
 import time
 import urllib.request
 from collections.abc import Callable
@@ -142,6 +143,10 @@ def _buscar_chaves() -> dict:
         return json.loads(resposta.read())
 
 
+class ChavesDoGoogleIndisponiveis(RuntimeError):
+    """As chaves públicas do Google não puderam ser buscadas (rede ou certificado)."""
+
+
 class VerificadorDoGoogleJwks:
     def __init__(
         self,
@@ -160,15 +165,40 @@ class VerificadorDoGoogleJwks:
 
         vencidas = self._relogio() - self._buscadas_em > _VALIDADE_DAS_CHAVES_S
         if vencidas or kid not in self._chaves:
+            inicio = time.perf_counter()
+            try:
+                publicadas = self._buscar().get("keys", [])
+            except (OSError, ValueError) as erro:
+                # rede, certificado ou resposta inválida: o login pelo Google fica
+                # indisponível (503), e não "token inválido"
+                logger.exception(
+                    "Não foi possível buscar as chaves do Google",
+                    extra={
+                        "evento": "chaves_do_google_indisponiveis",
+                        "tipo_do_erro": type(erro).__name__,
+                        "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+                    },
+                )
+                raise ChavesDoGoogleIndisponiveis(
+                    "O login pelo Google está indisponível agora."
+                ) from erro
             self._chaves = {
                 chave["kid"]: RSAPublicNumbers(
                     int.from_bytes(_de_b64(chave["e"]), "big"),
                     int.from_bytes(_de_b64(chave["n"]), "big"),
                 ).public_key()
-                for chave in self._buscar().get("keys", [])
+                for chave in publicadas
                 if chave.get("kty") == "RSA"
             }
             self._buscadas_em = self._relogio()
+            logger.info(
+                "Chaves do Google atualizadas",
+                extra={
+                    "evento": "chaves_do_google_atualizadas",
+                    "quantidade": len(self._chaves),
+                    "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+                },
+            )
         if kid not in self._chaves:
             raise TokenDoGoogleInvalido("Chave do Google desconhecida.")
         return self._chaves[kid]
@@ -235,14 +265,43 @@ class EnviadorDeEmailSmtp:
         self._remetente = remetente
 
     def enviar_verificacao(self, email: str, nome: str, link: str) -> None:
+        """Manda o e-mail com o TLS conferido (certificado e nome do servidor). Uma falha do
+        SMTP vira `EmailIndisponivel`, com o tipo do erro e o código SMTP no log, nunca o
+        e-mail da pessoa nem o link."""
         mensagem = _mensagem_de_verificacao(self._remetente, email, nome, link)
-        classe = smtplib.SMTP_SSL if self._porta == 465 else smtplib.SMTP
-        with classe(self._host, self._porta, timeout=10) as servidor:
-            if self._porta == 587:
-                servidor.starttls()
-            if self._usuario:
-                servidor.login(self._usuario, self._senha)
-            servidor.send_message(mensagem)
+        contexto = ssl.create_default_context()
+        inicio = time.perf_counter()
+        try:
+            if self._porta == 465:
+                servidor = smtplib.SMTP_SSL(
+                    self._host, self._porta, timeout=10, context=contexto
+                )
+            else:
+                servidor = smtplib.SMTP(self._host, self._porta, timeout=10)
+            with servidor:
+                if self._porta == 587:
+                    servidor.starttls(context=contexto)
+                if self._usuario:
+                    servidor.login(self._usuario, self._senha)
+                servidor.send_message(mensagem)
+        except (smtplib.SMTPException, OSError) as erro:
+            logger.exception(
+                "Falha ao mandar o e-mail de verificação",
+                extra={
+                    "evento": "email_de_verificacao_falhou",
+                    "tipo_do_erro": type(erro).__name__,
+                    "codigo_smtp": getattr(erro, "smtp_code", None),
+                    "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+                },
+            )
+            raise EmailIndisponivel("Não foi possível mandar o e-mail agora.") from erro
+        logger.info(
+            "E-mail de verificação enviado",
+            extra={
+                "evento": "email_de_verificacao_enviado",
+                "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+            },
+        )
 
 
 class EnviadorDeEmailNoLog:
