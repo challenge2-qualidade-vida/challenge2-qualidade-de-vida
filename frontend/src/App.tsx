@@ -4,6 +4,9 @@ import { BarraDoTopo, NavegacaoPrincipal, Rodape } from "./componentes/Estrutura
 import { prepararAnimacoes } from "./efeitos/animacoes";
 import { iniciarCena3d } from "./efeitos/cena3d";
 import { ProvedorDeNavegacao, useNavegacao } from "./estado/navegacao";
+import { consultarConsentimento } from "./api/consentimento";
+import { AceiteDoTermo } from "./componentes/TermoDeConsentimento";
+import { identificadorAnonimo } from "./util/identificadores";
 import { Acesso } from "./telas/Acesso";
 import { Configuracoes } from "./telas/Configuracoes";
 import { Conversa } from "./telas/Conversa";
@@ -17,6 +20,22 @@ import { Verificar } from "./telas/Verificar";
 function Telas() {
   const { aba } = useNavegacao();
   useEffect(() => { prepararAnimacoes(); iniciarCena3d(); }, []);
+  // Sem o aceite da versão atual do termo, os agentes não respondem (H6): a tela pede o aceite antes.
+  const [consentimento, setConsentimento] = useState<"verificando" | "aceito" | "pendente">("verificando");
+  useEffect(() => {
+    consultarConsentimento(identificadorAnonimo()).then(
+      (situacao) => setConsentimento(situacao.aceito ? "aceito" : "pendente"),
+      () => setConsentimento("pendente"),
+    );
+  }, []);
+  if (consentimento === "pendente") {
+    return (
+      <>
+        <BarraDoTopo comBotoes={false} />
+        <main><AceiteDoTermo aoAceitar={() => setConsentimento("aceito")} /><Rodape /></main>
+      </>
+    );
+  }
   return (
     <>
       <BarraDoTopo />

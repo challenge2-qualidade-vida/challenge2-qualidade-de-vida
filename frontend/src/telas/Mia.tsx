@@ -2,6 +2,8 @@
 // recibo. A Mia escolhe o gato (Miau-ricio, Recibaldo ou a verificação), confere a resposta
 // (RN14) e manda tudo por SSE. Cada resposta mostra o que o gato devolveu: a receita com as
 // fontes, o veredito ou a nota lida, que a pessoa revisa ali mesmo (RN09).
+import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
@@ -26,8 +28,8 @@ interface Mensagem {
 }
 
 /** O que o gato devolveu, já conferido pela Mia. */
-export function CorpoDaResposta({ resposta, id, aoRevisar }: {
-  resposta: RespostaDaMia; id: number; aoRevisar?: (documentoId: string, acoes: AcaoNaRevisao[]) => Promise<void>;
+export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
+  resposta: RespostaDaMia; id: number; aoRevisar?: (documentoId: string, acoes: AcaoNaRevisao[]) => Promise<void>; pergunta?: string;
 }) {
   const { blocos } = resposta;
   const situacao = situacaoDaResposta(resposta);
@@ -39,7 +41,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar }: {
       {blocos?.veredito
         ? <VereditoDaVerificacao resultado={blocos.veredito} />
         : mostrarReceitasComFontes(blocos)
-          ? <TextoComFontes resposta={blocos!.receitas!} id={id} />
+          ? <><TextoComFontes resposta={blocos!.receitas!} id={id} /><BaixarReceita pergunta={pergunta} resposta={blocos!.receitas} /></>
           : resposta.textos.map((t, i) => <p key={i} className="paragrafo-resposta">{t}</p>)}
       {aviso && <p className="aviso-mia" role="status">⚠️ {aviso}</p>}
       {documento && (
@@ -48,6 +50,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar }: {
         </div>
       )}
       {resposta.erro && <p className="erro" role="alert">{"Desculpe, algo deu errado: " + resposta.erro}</p>}
+      {resposta.terminou && !resposta.erro && resposta.idDaResposta && <AvaliacaoDaResposta idDaResposta={resposta.idDaResposta} />}
     </>
   );
 }
@@ -141,7 +144,7 @@ export function Mia({ visivel }: { visivel: boolean }) {
                 <img src={fotoDoAgente(m.resposta.agente)} alt="" className="avatar" />
                 <div className={`msg assistente${m.resposta.terminou ? "" : " pensando"}`}>
                   {m.resposta.agente && m.resposta.agente !== "mia" && <span className="meta-msg quem-respondeu">{`A Mia chamou ${NOMES_DOS_AGENTES[m.resposta.agente]}`}</span>}
-                  <CorpoDaResposta resposta={m.resposta} id={m.id} aoRevisar={(documentoId, acoes) => revisar(m.id, documentoId, acoes)} />
+                  <CorpoDaResposta resposta={m.resposta} id={m.id} pergunta={m.texto} aoRevisar={(documentoId, acoes) => revisar(m.id, documentoId, acoes)} />
                 </div>
               </div>
             </div>

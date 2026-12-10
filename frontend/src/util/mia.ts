@@ -14,10 +14,12 @@ export interface RespostaDaMia {
   blocos: BlocosDaMia | null;
   erro: string | null;
   terminou: boolean;
+  /** Para a pessoa avaliar a resposta (G3); vem no evento "fim". */
+  idDaResposta: string | null;
 }
 
 export const RESPOSTA_INICIAL: RespostaDaMia = {
-  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false,
+  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false, idDaResposta: null,
 };
 
 export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa): RespostaDaMia {
@@ -27,7 +29,7 @@ export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa)
     case "texto": return { ...resposta, textos: [...resposta.textos, evento.texto] };
     case "blocos": return { ...resposta, blocos: evento.blocos, lendo: false };
     case "erro": return { ...resposta, erro: mensagemDoProblema(evento.problema), lendo: false };
-    case "fim": return { ...resposta, lendo: false, terminou: true };
+    case "fim": return { ...resposta, lendo: false, terminou: true, idDaResposta: evento.idDaResposta };
   }
 }
 

@@ -17,7 +17,7 @@ export type EventoDaConversa =
   | { tipo: "texto"; texto: string }
   | { tipo: "blocos"; blocos: BlocosDaMia }
   | { tipo: "erro"; problema: ProblemaDaApi }
-  | { tipo: "fim" };
+  | { tipo: "fim"; idDaResposta: string | null };
 
 type CaminhoDasMensagens = keyof paths & "/conversas/{conversa_id}/mensagens";
 const CAMINHO: CaminhoDasMensagens = "/conversas/{conversa_id}/mensagens";
@@ -45,7 +45,7 @@ export async function* lerEventos(resposta: Response): AsyncGenerator<EventoDaCo
       else if (nome === "texto") yield { tipo: "texto", texto: valor };
       else if (nome === "blocos") yield { tipo: "blocos", blocos: valor };
       else if (nome === "erro") yield { tipo: "erro", problema: new ProblemaDaApi(valor) };
-      else if (nome === "fim") yield { tipo: "fim" };
+      else if (nome === "fim") yield { tipo: "fim", idDaResposta: valor?.id_da_resposta ?? null };
     }
   }
 }

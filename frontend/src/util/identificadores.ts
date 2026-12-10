@@ -33,6 +33,19 @@ export function identificadorAnonimo(
   }
 }
 
+/** Com o login, o navegador passa a usar o identificador da conta (os gastos e o consentimento seguem). */
+export function adotarIdentificador(
+  valor: string,
+  armazenamento: Armazenamento | null = armazenamentoDoNavegador(),
+): void {
+  if (!UUID_V4.test(valor)) return;
+  try {
+    armazenamento?.setItem(CHAVE_DO_IDENTIFICADOR, valor);
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
 // uma conversa por carregamento da página
 let conversaAtual: string | null = null;
 

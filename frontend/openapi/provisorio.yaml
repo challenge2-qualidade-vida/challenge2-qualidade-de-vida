@@ -17,7 +17,7 @@ security:
 paths:
   /auth/cadastro:
     post:
-      summary: Cria a conta e já abre a sessão
+      summary: Cria a conta não verificada e manda o link de verificação por e-mail
       security: []
       requestBody:
         required: true
@@ -25,7 +25,35 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PedidoDeCadastro" }
       responses:
-        "201": { $ref: "#/components/responses/Sessao" }
+        "201":
+          description: Conta criada; falta confirmar o e-mail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CadastroFeito" }
+        default: { $ref: "#/components/responses/Problema" }
+  /auth/reenviar-verificacao:
+    post:
+      summary: Manda o link de verificação de novo (responde igual com ou sem conta)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string } } }
+      responses:
+        "202": { description: Pedido recebido }
+        default: { $ref: "#/components/responses/Problema" }
+  /auth/google:
+    post:
+      summary: Entra ou cria a conta com o ID token do Google
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [id_token], properties: { id_token: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/Sessao" }
         default: { $ref: "#/components/responses/Problema" }
   /auth/login:
     post:
@@ -181,6 +209,81 @@ paths:
               schema: { $ref: "#/components/schemas/RespostaDaPergunta" }
         default: { $ref: "#/components/responses/Problema" }
 
+  /historico:
+    get:
+      summary: As conversas dos últimos 3 dias da pessoa logada (RN41)
+      responses:
+        "200":
+          description: Da mais nova para a mais antiga
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MensagemDoHistorico" } }
+        default: { $ref: "#/components/responses/Problema" }
+    delete:
+      summary: Apaga o histórico
+      responses:
+        "204": { description: Histórico apagado }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /termo-de-consentimento:
+    get:
+      summary: Texto e versão do termo de consentimento (público, H6)
+      security: []
+      responses:
+        "200":
+          description: O termo atual
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TermoDeConsentimento" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /consentimentos:
+    get:
+      summary: Se a pessoa aceitou a versão atual do termo
+      parameters:
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A situação do consentimento
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SituacaoDoConsentimento" }
+        default: { $ref: "#/components/responses/Problema" }
+    post:
+      summary: Registra o aceite da versão atual do termo
+      parameters:
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AceiteDoTermo" }
+      responses:
+        "204": { description: Aceite registrado }
+        default: { $ref: "#/components/responses/Problema" }
+    delete:
+      summary: Revoga o consentimento
+      parameters:
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Consentimento revogado }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /respostas/{id_da_resposta}/avaliacao:
+    post:
+      summary: A pessoa diz se a resposta foi útil (G3)
+      parameters:
+        - { name: id_da_resposta, in: path, required: true, schema: { type: string } }
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AvaliacaoDaPessoa" }
+      responses:
+        "204": { description: Avaliação registrada }
+        default: { $ref: "#/components/responses/Problema" }
+
 components:
   securitySchemes:
     tokenDeAcesso:
@@ -232,10 +335,33 @@ components:
         expira_em_s: { type: integer, description: "Vida do token de acesso, em segundos (900)" }
         pessoa:
           type: object
-          required: [nome, email]
+          required: [nome, email, identificador]
           properties:
             nome: { type: string }
             email: { type: string }
+            identificador: { type: string, description: "Identificador anônimo da conta, que o navegador adota" }
+
+    CadastroFeito:
+      type: object
+      required: [verificacao_pendente, email]
+      properties:
+        verificacao_pendente: { type: boolean }
+        email: { type: string }
+
+    MensagemDoHistorico:
+      type: object
+      required: [agente, pergunta, resposta, criada_em, expira_em, dados]
+      properties:
+        id: { type: [string, "null"] }
+        agente: { type: string, enum: [miau-ricio, verificacao, mia] }
+        pergunta: { type: string }
+        resposta: { type: string }
+        criada_em: { type: string, format: date-time }
+        expira_em: { type: string, format: date-time }
+        dados:
+          type: object
+          properties:
+            receitas: { oneOf: [{ $ref: "#/components/schemas/RespostaDaPergunta" }, { type: "null" }] }
 
     PerfilDeLeitura:
       type: string
@@ -293,6 +419,7 @@ components:
         veredito: { $ref: "#/components/schemas/Veredito" }
         retornos: { type: integer, minimum: 0, description: Quantas vezes o Validation mandou voltar }
         historico: { type: array, items: { $ref: "#/components/schemas/PassoDoAgente" } }
+        id_da_resposta: { type: [string, "null"], description: "Para a pessoa avaliar a resposta" }
 
     EnvioDeDocumento:
       type: object
@@ -457,6 +584,40 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SugestaoDeReceita" }
           description: "Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso)"
+        id_da_resposta: { type: [string, "null"], description: "Para a pessoa avaliar a resposta" }
+
+    TermoDeConsentimento:
+      type: object
+      required: [versao, texto]
+      properties:
+        versao: { type: string }
+        texto: { type: string, description: Markdown }
+
+    SituacaoDoConsentimento:
+      type: object
+      required: [aceito, versao_atual]
+      properties:
+        aceito: { type: boolean }
+        versao_atual: { type: string }
+        versao_aceita: { type: [string, "null"] }
+
+    AceiteDoTermo:
+      type: object
+      required: [versao]
+      properties:
+        versao: { type: string }
+
+    MotivoDaAvaliacao:
+      type: string
+      enum: [nao_encontrou_receita, resposta_errada, nao_respondeu, outro]
+
+    AvaliacaoDaPessoa:
+      type: object
+      required: [util]
+      properties:
+        util: { type: boolean }
+        motivo: { oneOf: [{ $ref: "#/components/schemas/MotivoDaAvaliacao" }, { type: "null" }] }
+        comentario: { type: [string, "null"], maxLength: 500 }
 
     ConversaAberta:
       type: object
