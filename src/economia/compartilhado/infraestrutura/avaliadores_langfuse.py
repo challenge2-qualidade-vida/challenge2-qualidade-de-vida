@@ -28,6 +28,9 @@ OBSERVACAO_DA_VERIFICACAO = "verificacao.alegacao"
 AMBIENTE_PONTA_A_PONTA = "ponta_a_ponta"
 REGRA_PONTA_A_PONTA_RECEITAS = "miau-ricio: juiz na avaliação ponta a ponta"
 REGRA_PONTA_A_PONTA_VERIFICACAO = "verificação: juiz na avaliação ponta a ponta"
+# demonstração de degradação e recuperação (spec 172): ambiente próprio, todas as respostas
+AMBIENTE_DEMO = "demo"
+REGRA_DEMO = "miau-ricio: juiz na demonstração"
 
 # observação → variáveis do prompt → onde estão na observação raiz
 # (ver economia.api.observabilidade e verificacao.aplicacao.verificar_alegacao)
@@ -373,4 +376,18 @@ def criar_avaliacao_ponta_a_ponta(
     )
     for corpo in (receitas, verificacao):
         ids[corpo["name"]] = _garantir_regra(api, corpo, regras)
+    return ids
+
+
+def criar_avaliacao_demo(
+    api: ApiDoLangfuse,
+    modelo: str,
+    carregar_prompt: Callable[[str, str], str],
+    provedor: str | None = None,
+) -> dict[str, str]:
+    """Juiz da demonstração de degradação (spec 172): fidelidade e relevância em 100% das
+    respostas do ambiente `demo`. As outras regras não mudam. Devolve nome → id."""
+    ids = _garantir_avaliadores(api, AVALIADORES, modelo, carregar_prompt, provedor)
+    regra = corpo_da_regra(list(ids.values()), 1.0, [AMBIENTE_DEMO], nome=REGRA_DEMO)
+    ids[REGRA_DEMO] = _garantir_regra(api, regra, api.regras())
     return ids

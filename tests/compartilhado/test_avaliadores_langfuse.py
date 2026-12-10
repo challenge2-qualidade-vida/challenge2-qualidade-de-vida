@@ -273,3 +273,28 @@ def test_criar_com_o_provedor_configurado_nao_volta_para_o_gemini():
         for a in api.evaluators.itens.values()
     }
     assert configs == {("deepseek", "deepseek-flash")}
+
+
+# --- demonstração de degradação (spec 172) ---------------------------------------------
+
+
+def test_demo_cria_uma_regra_de_100_por_cento_so_no_ambiente_demo():
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        REGRA_DEMO,
+        criar_avaliacao_demo,
+    )
+
+    api = ApiFalsa(conexoes=(GEMINI, DEEPSEEK))
+    criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, ["producao", "local"], carregar)
+
+    ids = criar_avaliacao_demo(ApiDoLangfuse(api), "m", carregar, provedor="deepseek")
+
+    regras = {r.name: r for r in api.evaluation_rules.itens.values()}
+    assert set(regras) == {NOME_DA_REGRA, REGRA_DEMO}
+    assert regras[NOME_DA_REGRA].sampling == 0.2
+    filtros = {f.column: f.value for f in regras[REGRA_DEMO].filter}
+    assert regras[REGRA_DEMO].sampling == 1.0
+    assert filtros["environment"] == ["demo"]
+    assert ids[REGRA_DEMO] == regras[REGRA_DEMO].id
+    # os mesmos evaluators do tráfego real, agora com o provedor configurado
+    assert len(api.evaluators.itens) == 2

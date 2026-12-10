@@ -615,6 +615,10 @@ def comando_avaliar_respostas(args: argparse.Namespace) -> None:
         perguntas = [p for p in perguntas if p.categoria in args.categorias]
     if args.limite:
         perguntas = perguntas[: args.limite]
+    if args.lote_da_demo:
+        from economia.receitas.aplicacao.demonstracao_de_degradacao import montar_lote
+
+        perguntas = montar_lote(perguntas, args.lote_da_demo)
     if args.api_url:
         avaliar_respostas_pela_api(args, configuracao, perguntas)
         return
@@ -712,9 +716,11 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     from langfuse.api.core.api_error import ApiError
 
     from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        AMBIENTE_DEMO,
         AMBIENTE_PONTA_A_PONTA,
         ApiDoLangfuse,
         SemConexaoDoGemini,
+        criar_avaliacao_demo,
         criar_avaliacao_ponta_a_ponta,
         criar_avaliadores,
     )
@@ -727,7 +733,14 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     if langfuse is None:
         raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
     try:
-        if args.ponta_a_ponta:
+        if args.demo:
+            ids = criar_avaliacao_demo(
+                ApiDoLangfuse(langfuse.api),
+                configuracao.langfuse_modelo_juiz,
+                criar_prompts(configuracao, langfuse).carregar,
+                provedor=configuracao.langfuse_provedor_juiz,
+            )
+        elif args.ponta_a_ponta:
             ids = criar_avaliacao_ponta_a_ponta(
                 ApiDoLangfuse(langfuse.api),
                 configuracao.langfuse_modelo_juiz,
@@ -752,11 +765,12 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
         ) from erro
     for nome, id in ids.items():
         print(f"{nome:<40} {id}")
-    if args.ponta_a_ponta:
+    if args.demo or args.ponta_a_ponta:
+        ambiente = AMBIENTE_DEMO if args.demo else AMBIENTE_PONTA_A_PONTA
         print(
             f"Juiz: {configuracao.langfuse_provedor_juiz or 'Gemini'} / "
             f"{configuracao.langfuse_modelo_juiz}, 100% das respostas no ambiente "
-            f"{AMBIENTE_PONTA_A_PONTA}"
+            f"{ambiente}"
         )
         return
     print(
@@ -765,6 +779,34 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
         f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
         f"{', '.join(configuracao.langfuse_ambientes_juiz)}"
     )
+
+
+def comando_relatorio_demo(args: argparse.Namespace) -> None:
+    """Relatório da demonstração de degradação (spec 172): os lotes da pasta lado a lado."""
+    import json
+
+    from economia.receitas.aplicacao.demonstracao_de_degradacao import (
+        ETAPAS,
+        concluir,
+        formatar_relatorio,
+        metricas_do_lote,
+    )
+
+    dados = {
+        etapa: json.loads(arquivo.read_text(encoding="utf-8"))
+        for etapa in ETAPAS
+        if (arquivo := args.pasta / f"{etapa}.json").exists()
+    }
+    if "base" not in dados:
+        raise SystemExit(f"Falta a linha de base: {args.pasta / 'base.json'}")
+    lotes = {etapa: metricas_do_lote(etapa, d) for etapa, d in dados.items()}
+    conclusao = concluir(lotes["base"], lotes.get("degradado"), lotes.get("recuperado"))
+    piores = (dados.get("degradado", {}).get("juiz") or {}).get("piores", [])[:3]
+    relatorio = formatar_relatorio(list(lotes.values()), conclusao, piores)
+    saida = args.saida or args.pasta / "relatorio.md"
+    saida.write_text(relatorio, encoding="utf-8")
+    print(relatorio)
+    print(f"Relatório gravado em {saida}")
 
 
 def comando_comparar_execucoes(args: argparse.Namespace) -> None:
@@ -974,6 +1016,12 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     respostas_parser.add_argument("--limite", type=int, help="avalia só as N primeiras")
     respostas_parser.add_argument(
+        "--lote-da-demo",
+        type=int,
+        help="só as N primeiras perguntas para responder: o lote da demonstração de "
+        "degradação (spec 172)",
+    )
+    respostas_parser.add_argument(
         "--sufixo-run",
         help="acrescenta ao nome do run no Langfuse (ex.: linux-20261118), para não juntar com runs anteriores",
     )
@@ -1026,13 +1074,33 @@ def criar_parser() -> argparse.ArgumentParser:
         "criar-avaliadores",
         help="cria ou atualiza os evaluators do Langfuse (Gemini como juiz)",
     )
-    avaliadores_parser.add_argument(
+    juiz_do_ambiente = avaliadores_parser.add_mutually_exclusive_group()
+    juiz_do_ambiente.add_argument(
         "--ponta-a-ponta",
         action="store_true",
         help="cria o juiz da avaliação pela API: fidelidade, relevância e veredito, com "
         "100%% das respostas no ambiente ponta_a_ponta (spec 140)",
     )
+    juiz_do_ambiente.add_argument(
+        "--demo",
+        action="store_true",
+        help="cria o juiz da demonstração de degradação: fidelidade e relevância, com "
+        "100%% das respostas no ambiente demo (spec 172)",
+    )
     avaliadores_parser.set_defaults(funcao=comando_criar_avaliadores)
+
+    demo_parser = comandos.add_parser(
+        "relatorio-demo",
+        help="relatório da demonstração de degradação: base, degradado e recuperado (spec 172)",
+    )
+    demo_parser.add_argument(
+        "--pasta",
+        type=Path,
+        required=True,
+        help="pasta com base.json, degradado.json e recuperado.json",
+    )
+    demo_parser.add_argument("--saida", type=Path, help="padrão: relatorio.md na pasta")
+    demo_parser.set_defaults(funcao=comando_relatorio_demo)
 
     notas_parser = comandos.add_parser(
         "coletar-notas-do-juiz",

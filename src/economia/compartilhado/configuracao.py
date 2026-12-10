@@ -61,9 +61,10 @@ class Configuracao(BaseSettings):
     langfuse_base_url: str = "https://us.cloud.langfuse.com"
     # ambiente dos registros: separa no Langfuse o uso local, a produção e a avaliação offline
     # ponta_a_ponta: a API de teste da avaliação pela API no servidor (spec 140)
-    langfuse_ambiente: Literal["local", "producao", "avaliacao", "ponta_a_ponta"] = (
-        "local"
-    )
+    # demo: a API da demonstração de degradação e recuperação (spec 172)
+    langfuse_ambiente: Literal[
+        "local", "producao", "avaliacao", "ponta_a_ponta", "demo"
+    ] = "local"
     # fração do tráfego real avaliada pelos evaluators gerenciados, por conta do custo
     langfuse_amostra_juiz: float = Field(default=0.2, ge=0.0, le=1.0)
     # LLM Connection do Langfuse usada pelo juiz (ex.: deepseek). Vazio: a primeira do Gemini

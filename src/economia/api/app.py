@@ -11,12 +11,12 @@ import time
 from functools import lru_cache
 from typing import Annotated, Literal, Protocol
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from economia.api.conversas import roteador as roteador_de_conversas
 from economia.api.documentos import roteador as roteador_de_documentos
+from economia.api.evidencias import RotaComProblemDetails
 from economia.api.evidencias import roteador as roteador_de_evidencias
 from economia.api.observabilidade import ObservadorDePerguntas
 from economia.api.verificacoes import roteador as roteador_de_verificacoes
@@ -253,20 +253,26 @@ app.include_router(roteador_de_documentos)
 app.include_router(roteador_de_conversas)
 
 
-@app.exception_handler(PromptIndisponivel)
-def prompt_indisponivel(_: Request, erro: PromptIndisponivel) -> JSONResponse:
-    """Sem o Langfuse e sem a cópia local do prompt, o Miau-ricio fica indisponível."""
-    logger.error("Prompt indisponível: %s", erro)
-    return JSONResponse(status_code=503, content={"detail": INDISPONIVEL})
-
-
 @app.get("/saude", tags=["saúde"])
 @app.get("/health", tags=["saúde"])
 def saude() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post(
+class RotaDasReceitas(RotaComProblemDetails):
+    """Erros da pergunta ao Miau-ricio em Problem Details, como nas outras rotas (spec 172).
+
+    Sem o Langfuse e sem a cópia local do prompt, o Miau-ricio fica indisponível.
+    """
+
+    indisponiveis = (PromptIndisponivel,)
+    mensagem_de_indisponivel = INDISPONIVEL
+
+
+roteador_de_receitas = APIRouter(route_class=RotaDasReceitas)
+
+
+@roteador_de_receitas.post(
     "/api/v1/receitas/perguntas",
     tags=["receitas"],
     summary="Pergunta ao Miau-ricio",
@@ -317,3 +323,6 @@ def perguntar(
         )
 
     return saida
+
+
+app.include_router(roteador_de_receitas)

@@ -19,7 +19,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
 | F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)). Na branch da #130: k3s com manifests em `k8s/`, imagem do frontend, workflow `Deploy da produção` no runner `deploy` com trava, rollback e script de preparação do servidor ([guia](../processo/servidor-producao.md)) | Preparar o servidor e rodar o primeiro deploy, criar o túnel no painel, as regras da `develop`, indexar o Qdrant da produção, espaço em disco |
-| G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz Gemini em 20%, 2 alertas que abrem issue | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
+| G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz (DeepSeek desde 08/12/2026) em 20% do tráfego real, 2 alertas que abrem issue; na branch da #172, a demonstração de degradação e recuperação (G8) | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
 | H | **Governança e segurança** | 1 | gitleaks, mascaramento, decisões registradas | Varredura de dependências e da imagem, LGPD, runbook |
 
 ## 2. Backlog
@@ -112,6 +112,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | G5 | Saúde do Ollama: modelo carregado, latência e fila, no `/saude` e no painel | P | – | – | ⬜ |
 | G6 | Script que confere no Langfuse se os 2 alertas e o painel documentados existem | P | – | – | ⬜ |
 | G7 | Rever o teto de gasto: com o Ollama, ele vale só para o juiz Gemini? | P | – | Decisão | ⬜ |
+| G8 | Demonstração de degradação e recuperação (spec 172): ambiente `demo` com o juiz em 100% (`criar-avaliadores --demo`), troca do prompt pelo rótulo (`PROMPT_DE_RESPOSTA=resposta_com_fontes@degradado`) sem mover o `production`, `scripts/demo-degradacao.sh` com os lotes base, degradado e recuperado, `relatorio-demo` com os limites de detecção, Problem Details na rota das receitas e o alerta da demonstração | M | – | Prompt `degradado` e alerta no Langfuse (pessoa da equipe); limites de detecção (decisão) | 🟡 branch `feat/172-demo-degradacao`: código e testes passando; falta criar o prompt `degradado` e o alerta no Langfuse, rodar no servidor e registrar os limites (08/12/2026) |
 
 ### H. Governança e segurança
 

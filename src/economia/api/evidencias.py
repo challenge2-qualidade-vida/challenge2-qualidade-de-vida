@@ -68,7 +68,16 @@ def _detalhe_da_validacao(erro: RequestValidationError) -> str:
 
 
 class RotaComProblemDetails(APIRoute):
-    """Converte os erros da rota em Problem Details, sem expor detalhes internos."""
+    """Converte os erros da rota em Problem Details, sem expor detalhes internos.
+
+    Uma subclasse pode listar em `indisponiveis` os erros que viram 503 com
+    `mensagem_de_indisponivel`, inclusive os das dependências da rota.
+    """
+
+    indisponiveis: tuple[type[BaseException], ...] = ()
+    mensagem_de_indisponivel = (
+        "O serviço está indisponível agora. Tente de novo em instantes."
+    )
 
     def get_route_handler(
         self,
@@ -92,6 +101,14 @@ class RotaComProblemDetails(APIRoute):
                     titulo=HTTPStatus(erro.status_code).phrase,
                     detalhe=str(erro.detail),
                     headers=erro.headers,
+                )
+            except self.indisponiveis as erro:
+                logger.error("Serviço indisponível em %s: %s", request.url.path, erro)
+                return criar_problema(
+                    request,
+                    status=503,
+                    titulo=HTTPStatus(503).phrase,
+                    detalhe=self.mensagem_de_indisponivel,
                 )
             except Exception:
                 logger.exception("Falha inesperada em %s", request.url.path)
