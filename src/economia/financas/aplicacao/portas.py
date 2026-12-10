@@ -9,11 +9,13 @@ from economia.financas.dominio.valores import MesDeReferencia
 class RepositorioDeGastos(Protocol):
     """Contrato para persistência e consulta de gastos."""
 
-    def registrar(self, gasto: Gasto) -> None:
+    def registrar(self, gasto: Gasto) -> bool:
         """Registra um gasto por documento.
 
         A implementação deve garantir idempotência por documento_id:
         registrar novamente o mesmo documento não pode duplicar o gasto.
+        Retorna True quando o gasto foi registrado agora e False quando o
+        documento já estava registrado.
         """
         ...
 

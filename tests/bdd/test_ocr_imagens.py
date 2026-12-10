@@ -153,6 +153,7 @@ class Gastos:
 
     def registrar(self, gasto):
         self.registros.append(gasto)
+        return True
 
 
 @pytest.fixture

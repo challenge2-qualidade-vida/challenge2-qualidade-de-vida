@@ -44,10 +44,21 @@ def criar_linha(
     }
 
 
+class _ResultadoRegistro:
+    """Resultado de um INSERT ... RETURNING: devolve o id ou nada (conflito)."""
+
+    def __init__(self, inserido: bool) -> None:
+        self._inserido = inserido
+
+    def scalar_one_or_none(self):
+        return "documento-1" if self._inserido else None
+
+
 class EngineFalso:
-    def __init__(self, resultado=None):
+    def __init__(self, resultado=None, registro_inserido=True):
         self.comandos = []
         self.resultado = resultado
+        self.registro_inserido = registro_inserido
 
     def begin(self):
         engine = self
@@ -61,7 +72,9 @@ class EngineFalso:
 
             def execute(self, comando):
                 engine.comandos.append(comando)
-                return engine.resultado
+                if engine.resultado is not None:
+                    return engine.resultado
+                return _ResultadoRegistro(engine.registro_inserido)
 
         return Conexao()
 
@@ -90,6 +103,28 @@ def test_registrar_insere_um_gasto_por_documento():
     sql = str(engine.comandos[0].compile(dialect=_postgres()))
     assert "INSERT INTO gasto" in sql
     assert "ON CONFLICT (documento_id) DO NOTHING" in sql
+
+
+def test_registrar_retorna_true_quando_insere():
+    repositorio = RepositorioDeGastosPostgres(EngineFalso())
+
+    assert repositorio.registrar(criar_gasto()) is True
+
+
+def test_registrar_retorna_false_quando_documento_ja_existe():
+    repositorio = RepositorioDeGastosPostgres(EngineFalso(registro_inserido=False))
+
+    assert repositorio.registrar(criar_gasto()) is False
+
+
+def test_registrar_devolve_documento_id_no_returning():
+    engine = EngineFalso()
+    repositorio = RepositorioDeGastosPostgres(engine)
+
+    repositorio.registrar(criar_gasto())
+
+    sql = str(engine.comandos[0].compile(dialect=_postgres()))
+    assert "RETURNING gasto.documento_id" in sql
 
 
 def test_registrar_preserva_os_dados_do_gasto():

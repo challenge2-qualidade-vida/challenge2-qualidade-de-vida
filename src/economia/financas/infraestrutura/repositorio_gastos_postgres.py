@@ -50,8 +50,13 @@ class RepositorioDeGastosPostgres:
 
         return cls(create_engine(url, pool_pre_ping=True))
 
-    def registrar(self, registro: Gasto) -> None:
-        """Insere o gasto; documentos já registrados são ignorados."""
+    def registrar(self, registro: Gasto) -> bool:
+        """Insere o gasto; documentos já registrados são ignorados.
+
+        Retorna True quando o gasto foi inserido agora e False quando o
+        documento já estava registrado (`ON CONFLICT DO NOTHING` + `RETURNING`:
+        o conflito não devolve linha nenhuma).
+        """
 
         pessoa = uuid.UUID(registro.identificador_anonimo)
 
@@ -63,10 +68,12 @@ class RepositorioDeGastosPostgres:
             valor_centavos=registro.valor.centavos,
             mes_presumido=registro.mes_presumido,
         )
-        comando = comando.on_conflict_do_nothing(index_elements=["documento_id"])
+        comando = comando.on_conflict_do_nothing(
+            index_elements=["documento_id"]
+        ).returning(gasto.c.documento_id)
 
         with self._engine.begin() as conexao:
-            conexao.execute(comando)
+            return conexao.execute(comando).scalar_one_or_none() is not None
 
     def buscar_por_documento(self, documento_id: str) -> Gasto | None:
         """Recupera o gasto associado a um documento."""

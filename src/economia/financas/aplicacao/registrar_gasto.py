@@ -10,10 +10,14 @@ class RegistrarGasto:
     def __init__(self, repositorio: RepositorioDeGastos) -> None:
         self._repositorio = repositorio
 
-    def executar(self, gasto: Gasto) -> None:
-        """Registra o gasto por meio do repositório."""
+    def executar(self, gasto: Gasto) -> bool:
+        """Registra o gasto por meio do repositório.
+
+        Retorna True quando o gasto foi registrado agora e False quando o
+        documento já estava registrado.
+        """
 
         if not isinstance(gasto, Gasto):
             raise TypeError("O registro precisa receber um objeto Gasto")
 
-        self._repositorio.registrar(gasto)
+        return self._repositorio.registrar(gasto)

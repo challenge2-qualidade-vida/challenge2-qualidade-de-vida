@@ -20,6 +20,7 @@ class GastosFake:
 
     def registrar(self, gasto):
         self.registros.append(gasto)
+        return True
 
     def buscar_por_documento(self, documento_id):
         return next(

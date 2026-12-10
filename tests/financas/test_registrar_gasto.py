@@ -14,7 +14,10 @@ class RepositorioEmMemoria:
         self.gastos = {}
 
     def registrar(self, gasto):
-        self.gastos.setdefault(gasto.documento_id, gasto)
+        if gasto.documento_id in self.gastos:
+            return False
+        self.gastos[gasto.documento_id] = gasto
+        return True
 
     def buscar_por_documento(self, documento_id):
         return self.gastos.get(documento_id)
@@ -35,7 +38,7 @@ def test_registrar_gasto_persiste_documento():
     caso_de_uso = RegistrarGasto(repositorio)
     gasto = criar_gasto()
 
-    caso_de_uso.executar(gasto)
+    assert caso_de_uso.executar(gasto) is True
 
     assert repositorio.buscar_por_documento("documento-1") == gasto
 
@@ -45,8 +48,8 @@ def test_registrar_gasto_nao_duplica_documento():
     caso_de_uso = RegistrarGasto(repositorio)
     gasto = criar_gasto()
 
-    caso_de_uso.executar(gasto)
-    caso_de_uso.executar(gasto)
+    assert caso_de_uso.executar(gasto) is True
+    assert caso_de_uso.executar(gasto) is False
 
     assert len(repositorio.gastos) == 1
 
