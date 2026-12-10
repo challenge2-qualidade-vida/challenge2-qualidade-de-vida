@@ -1,8 +1,8 @@
 """Passos dos cenários da spec 93 (specs/93-ocr-imagens/cenarios.feature).
 
-O OCR, o Miau-ricio e o banco são dublês: os cenários exercitam o caso de uso do Recibaldo
-(`LerNotaFiscal`), as verificações de leitura e a revisão. Os cenários marcados como
-`@pendente` (Cifrão e evento `ExtracaoRevisada`) ainda não têm implementação.
+O OCR, o Miau-ricio e o repositório financeiro são dublês: os cenários exercitam o caso
+de uso do Recibaldo (`LerNotaFiscal`), as verificações de leitura, a revisão e a publicação
+do evento `ExtracaoRevisada`.
 """
 
 from pathlib import Path
@@ -114,8 +114,8 @@ def test_farmacia_sem_alimento():
     pass
 
 
-@_cenario("Nota concluída soma no gasto do mês")
-def test_gasto_do_mes():
+@_cenario("Nota concluída registra um gasto individual")
+def test_nota_concluida_registra_gasto_individual():
     pass
 
 
@@ -149,12 +149,17 @@ class Receitas:
 
 class Gastos:
     def __init__(self) -> None:
-        self.somas: dict[tuple, int] = {}
+        self.registros = []
 
-    def somar(self, identificador, ano_mes, categoria, valor_centavos):
-        chave = (identificador, ano_mes, categoria)
-        self.somas[chave] = self.somas.get(chave, 0) + valor_centavos
-        return self.somas[chave]
+    def registrar(self, gasto):
+        for indice, existente in enumerate(self.registros):
+            if existente.documento_id == gasto.documento_id:
+                if existente == gasto:
+                    return False
+                self.registros[indice] = gasto
+                return True
+        self.registros.append(gasto)
+        return True
 
 
 @pytest.fixture
@@ -169,11 +174,11 @@ def contexto():
 
 
 def _ler(contexto, pergunta="Quanto gastei?"):
-    from economia.compartilhado.infraestrutura.assinante_gastos import (
-        criar_assinante_de_gastos,
-    )
     from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
         PublicadorDeEventosEmMemoria,
+    )
+    from economia.financas.infraestrutura.assinante_extracao_revisada import (
+        criar_assinante_de_gastos,
     )
 
     caso = LerNotaFiscal(
@@ -181,7 +186,6 @@ def _ler(contexto, pergunta="Quanto gastei?"):
         contexto["fallback"],
         None,
         contexto["receitas"],
-        None,
         contexto["limiar"],
         contexto["limiar_pagina"],
     )
@@ -576,12 +580,21 @@ def sem_itens_para_receita(contexto):
     )
 
 
+@then("deve ser registrado um gasto individual para o documento")
+def gasto_individual_registrado(contexto):
+    assert len(contexto["gastos"].registros) == 1
+    gasto = contexto["gastos"].registros[0]
+    assert gasto.documento_id == "bdd-documento"
+    assert gasto.identificador_anonimo == PESSOA
+
+
 @then(
     parsers.parse(
-        "o gasto de {categoria} de {mes} dessa pessoa deve aumentar R$ {valor}"
+        'o gasto deve ter categoria "{categoria}", mês "{mes}" e valor de {centavos:d} centavos'
     )
 )
-def gasto_aumenta(contexto, categoria, mes, valor):
-    assert contexto["gastos"].somas[(PESSOA, mes, categoria)] == int(
-        valor.replace(",", "")
-    )
+def dados_do_gasto(contexto, categoria, mes, centavos):
+    gasto = contexto["gastos"].registros[0]
+    assert gasto.categoria.value == categoria
+    assert gasto.mes.valor == mes
+    assert gasto.valor.centavos == centavos

@@ -16,11 +16,11 @@ from rq import Queue
 from economia.api.evidencias import RotaComProblemDetails
 from economia.compartilhado.configuracao import obter_configuracao
 from economia.compartilhado.eventos import ExtracaoRevisada
-from economia.compartilhado.infraestrutura.assinante_gastos import (
-    criar_assinante_de_gastos,
-)
 from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
     PublicadorDeEventosEmMemoria,
+)
+from economia.financas.infraestrutura.assinante_extracao_revisada import (
+    criar_assinante_de_gastos,
 )
 from economia.leitura_documentos.aplicacao.casos_de_uso_documentos import (
     EncaminharDocumento,
@@ -44,20 +44,20 @@ logger = logging.getLogger(__name__)
 
 @cache
 def _publicador_de_eventos() -> PublicadorDeEventosEmMemoria:
-    """Cria o publicador da API e registra o assinante provisório de gastos."""
+    """Cria o publicador da API com o assinante financeiro."""
 
     configuracao = obter_configuracao()
 
-    from economia.leitura_documentos.infraestrutura.repositorio_gastos_postgres import (
+    from economia.financas.infraestrutura.repositorio_gastos_postgres import (
         RepositorioDeGastosPostgres,
     )
 
     try:
         repositorio = RepositorioDeGastosPostgres.criar(configuracao.database_url)
     except Exception as erro:
-        logger.exception("Falha ao criar o repositório de gastos da API")
+        logger.exception("Falha ao criar o repositório financeiro da API")
         raise RuntimeError(
-            "Não foi possível inicializar o assinante de gastos."
+            "Não foi possível inicializar o assinante financeiro."
         ) from erro
 
     publicador = PublicadorDeEventosEmMemoria()
@@ -453,7 +453,14 @@ def revisar_documento(
     ],
     receitas: Annotated[object, Depends(obter_receitas)],
 ) -> dict[str, object]:
-    """Aplica a revisão ou tenta novamente a publicação do evento pendente."""
+    """Aplica a revisão ou tenta novamente a publicação do evento pendente.
+
+    Um documento concluído com evento pendente só repete a publicação (a revisão
+    já foi aplicada). Um documento concluído sem evento pendente — por exemplo,
+    concluído antes da publicação de eventos existir, ou sem total para gerar
+    evento — aceita a revisão normalmente: antes, esse caso devolvia 409 antes
+    mesmo de aplicar a revisão, e uma segunda correção legítima era impossível.
+    """
 
     from economia.leitura_documentos.aplicacao.ler_nota_fiscal import (
         AcaoDeRevisaoInvalida,
@@ -476,32 +483,20 @@ def revisar_documento(
             status_code=409, detail="Este documento não tem uma nota lida para revisar."
         )
 
-    retry_publicacao = estado["status"] == "concluido" and not estado.get(
-        "evento_publicado", False
+    # Só repete a publicação quando há de fato um evento pendente persistido.
+    retry_publicacao = (
+        estado["status"] == "concluido"
+        and not estado.get("evento_publicado", False)
+        and isinstance(estado.get("evento_pendente"), dict)
     )
 
     if retry_publicacao:
-        evento_pendente = estado.get("evento_pendente")
-        if not isinstance(evento_pendente, dict):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "Não há evento pendente persistido para repetir a publicação. "
-                    "É necessário reprocessar o documento."
-                ),
-            )
-        evento = _evento_de_dict(evento_pendente)
-        resultados = _publicador_de_eventos().publicar(evento)
+        evento = _evento_de_dict(estado["evento_pendente"])
+        _publicador_de_eventos().publicar(evento)
         atualizacao_final: dict[str, object] = {
             "evento_publicado": True,
             "evento_pendente": None,
         }
-        gasto = next(
-            (item for item in resultados if isinstance(item, dict)),
-            None,
-        )
-        if gasto is not None:
-            atualizacao_final["gasto_do_mes"] = gasto
         repositorio.atualizar(documento_id, atualizacao_final)
         return {**dict(estado), **atualizacao_final}
 
@@ -519,7 +514,6 @@ def revisar_documento(
         fallback=None,
         estruturador=None,
         receitas=receitas,  # type: ignore[arg-type]
-        gastos=None,
         limiar_confianca=configuracao.limiar_confianca_leitura,
         limiar_pagina=configuracao.limiar_confianca_pagina,
     )
@@ -547,17 +541,11 @@ def revisar_documento(
     repositorio.atualizar(documento_id, atualizacoes)
 
     if resultado.status == "concluido" and resultado.evento is not None:
-        resultados = _publicador_de_eventos().publicar(resultado.evento)
+        _publicador_de_eventos().publicar(resultado.evento)
         atualizacao_final = {
             "evento_publicado": True,
             "evento_pendente": None,
         }
-        gasto = next(
-            (item for item in resultados if isinstance(item, dict)),
-            None,
-        )
-        if gasto is not None:
-            atualizacao_final["gasto_do_mes"] = gasto
         repositorio.atualizar(documento_id, atualizacao_final)
         atualizacoes.update(atualizacao_final)
 

@@ -77,7 +77,7 @@ class Gastos:
 
 
 def _caso(leitor, fallback=None, estruturador=None, receitas=None, gastos=None):
-    return LerNotaFiscal(leitor, fallback, estruturador, receitas, gastos)
+    return LerNotaFiscal(leitor, fallback, estruturador, receitas)
 
 
 def test_foto_ilegivel_pede_outra_foto():
@@ -213,7 +213,7 @@ def test_llm_fora_do_ar_mantem_a_leitura_por_regras():
     assert len(resultado.nota.itens) == 6
 
 
-def test_evento_com_mes_presumido_independe_do_repositorio_de_gastos():
+def test_evento_com_mes_presumido_independe_do_registro_financeiro():
     sem_data = FARMACIA_SEM_ALIMENTO.replace("07/02/2019 15:33:34", "")
     gastos = Gastos()
 
@@ -297,6 +297,32 @@ def test_revisao_confirma_corrige_e_remove():
     assert nota.itens[0].valor_total_centavos == 70
     assert nota.itens[0].situacao is SituacaoDoItem.CONFIRMADO
     assert nota.motivos == []
+    # o total é recalculado a partir dos itens: 70, e não 91 (66 + 25) do OCR
+    assert nota.total_centavos == 70
+
+
+def test_revisao_corrigir_valor_recalcula_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 0, "acao": "corrigir", "valor_total_centavos": 100}],
+    )
+    assert nota.total_centavos == 125  # 100 + 25
+
+
+def test_revisao_remover_item_recalcula_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 1, "acao": "remover"}],
+    )
+    assert nota.total_centavos == 66
+
+
+def test_revisao_confirmar_sem_mudar_valor_mantem_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 0, "acao": "confirmar"}, {"indice": 1, "acao": "confirmar"}],
+    )
+    assert nota.total_centavos == 91
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ Fluxo (spec 93, POC 8.5 e 8.6):
 3. as verificações de leitura marcam o que a pessoa precisa confirmar (RN09);
 4. a categoria da nota e os alimentos decidem a resposta: receita do Miau-ricio, pedido de
    confirmação dos alimentos ou aviso de que não dá para fazer receita (RN32 a RN34);
-5. com a nota sem pendências, o valor pago soma no gasto do mês (RN33).
+5. com a nota sem pendências, publica o evento ExtracaoRevisada para o contexto financeiro.
 """
 
 import logging
@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Protocol
 
 from economia.compartilhado.eventos import ExtracaoRevisada
 from economia.leitura_documentos.aplicacao.portas_leitura import (
@@ -49,15 +48,6 @@ logger = logging.getLogger(__name__)
 TENTATIVAS_DE_RECEITA = 8
 
 
-class RepositorioDeGastos(Protocol):
-    """Gasto do mês por pessoa (identificador anônimo), mês e categoria (RN33)."""
-
-    def somar(
-        self, identificador: str, ano_mes: str, categoria: str, valor_centavos: int
-    ) -> int:
-        """Soma o valor e devolve o gasto acumulado daquele mês e categoria."""
-
-
 @dataclass
 class ResultadoDaLeitura:
     status: str  # concluido | revisao_pendente | foto_ilegivel
@@ -75,7 +65,6 @@ class LerNotaFiscal:
     fallback: LeitorDeFallback | None
     estruturador: EstruturadorDeItens | None
     receitas: ResponderDeReceitas | None
-    gastos: RepositorioDeGastos | None
     limiar_confianca: float = 0.90
     limiar_pagina: float = 0.75
 
@@ -222,29 +211,6 @@ class LerNotaFiscal:
             f"{nomes}. Prefiro não inventar uma receita."
         )
 
-    def _registrar_gasto(
-        self, nota: NotaLida, identificador: str | None
-    ) -> dict | None:
-        if self.gastos is None or not identificador or nota.total_centavos is None:
-            return None
-        dia = nota.data_emissao or date.today()
-        ano_mes = f"{dia.year:04d}-{dia.month:02d}"
-        try:
-            acumulado = self.gastos.somar(
-                identificador, ano_mes, nota.categoria.value, nota.total_centavos
-            )
-        except Exception:
-            logger.exception("Falha ao registrar o gasto do mês")
-            return None
-        return {
-            "mes": ano_mes,
-            "categoria": nota.categoria.value,
-            "valor_da_nota_centavos": nota.total_centavos,
-            "acumulado_centavos": acumulado,
-            # sem a data de emissão lida, o mês é o do envio da foto
-            "mes_presumido": nota.data_emissao is None,
-        }
-
 
 def _marcar_divergencias(nota: NotaLida, outra: NotaLida) -> None:
     """Mesmo item com valores diferentes nas duas leituras: a pessoa confirma."""
@@ -340,6 +306,13 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     Quando a pessoa corrige o valor, a origem passa a ser `informado_pela_pessoa` (RN03).
     Confirmações sem alteração do valor preservam a origem original.
     Depois da revisão, os motivos do documento saem quando todos os itens foram resolvidos.
+    O total da nota é recalculado a partir dos itens: antes, corrigir ou remover um
+    item não mudava `total_centavos`, e o evento `ExtracaoRevisada` (montado a partir
+    dele) registrava o valor original do OCR. `soma_dos_itens_centavos` já soma os
+    valores líquidos dos itens (desconto do item descontado); o desconto do documento
+    (`desconto_documento_centavos`) não é subtraído aqui porque nenhum teste ou cenário
+    mostra o total como soma menos esse desconto — em todos os casos cobertos o total
+    é a soma dos itens. Se algum item não tem valor, a soma é None e o total é mantido.
     """
     alimentos_aprovados = False
     remover: set[int] = set()
@@ -378,6 +351,10 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
             alimentos_aprovados = True
 
     nota.itens = [i for n, i in enumerate(nota.itens) if n not in remover]
+
+    soma = nota.soma_dos_itens_centavos
+    if soma is not None:
+        nota.total_centavos = soma
 
     if all(i.situacao is SituacaoDoItem.CONFIRMADO for i in nota.itens):
         nota.motivos = []

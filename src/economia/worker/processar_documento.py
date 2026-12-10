@@ -8,11 +8,11 @@ from redis import Redis
 
 from economia.compartilhado.configuracao import obter_configuracao
 from economia.compartilhado.eventos import ExtracaoRevisada
-from economia.compartilhado.infraestrutura.assinante_gastos import (
-    criar_assinante_de_gastos,
-)
 from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
     PublicadorDeEventosEmMemoria,
+)
+from economia.financas.infraestrutura.assinante_extracao_revisada import (
+    criar_assinante_de_gastos,
 )
 from economia.leitura_documentos.aplicacao.portas_documentos import (
     ArquivoParaProcessamento,
@@ -42,16 +42,15 @@ def _publicar_extracao_revisada(
 
 @cache
 def _publicador_de_eventos() -> PublicadorDeEventosEmMemoria:
-    """Monta o publicador e registra o assinante financeiro uma vez por processo."""
+    """Monta o publicador com o assinante financeiro uma vez por processo."""
 
     configuracao = obter_configuracao()
-    repositorio = _repositorio_de_gastos(configuracao)
 
-    if repositorio is None:
-        raise RuntimeError(
-            "Não foi possível registrar o assinante financeiro: "
-            "PostgreSQL indisponível."
-        )
+    from economia.financas.infraestrutura.repositorio_gastos_postgres import (
+        RepositorioDeGastosPostgres,
+    )
+
+    repositorio = RepositorioDeGastosPostgres.criar(configuracao.database_url)
 
     publicador = PublicadorDeEventosEmMemoria()
     publicador.assinar(criar_assinante_de_gastos(repositorio))
@@ -138,23 +137,9 @@ def _caso_ler_nota():
         fallback=LeitorRapidOCR(),
         estruturador=estruturador,
         receitas=ResponderMiauRicio(criar_fabrica_da_api(configuracao)),
-        gastos=_repositorio_de_gastos(configuracao),
         limiar_confianca=configuracao.limiar_confianca_leitura,
         limiar_pagina=configuracao.limiar_confianca_pagina,
     )
-
-
-def _repositorio_de_gastos(configuracao):
-    """Gasto do mês no PostgreSQL; sem banco, a nota é lida e o gasto fica de fora."""
-    try:
-        from economia.leitura_documentos.infraestrutura.repositorio_gastos_postgres import (
-            RepositorioDeGastosPostgres,
-        )
-
-        return RepositorioDeGastosPostgres.criar(configuracao.database_url)
-    except Exception:
-        logger.exception("PostgreSQL indisponível: o gasto do mês não será registrado")
-        return None
 
 
 def _obter_repositorio() -> RepositorioEstadoDocumento:
@@ -204,7 +189,7 @@ def executar_tarefa_documento(
         and estado_anterior.get("status") == "concluido"
         and isinstance(evento_pendente, dict)
     ):
-        resultados = _publicar_extracao_revisada(
+        _publicar_extracao_revisada(
             evento_pendente,
             _publicador_de_eventos(),
         )
@@ -212,12 +197,6 @@ def executar_tarefa_documento(
             "evento_publicado": True,
             "evento_pendente": None,
         }
-        gasto = next(
-            (resultado for resultado in resultados if isinstance(resultado, dict)),
-            None,
-        )
-        if gasto is not None:
-            atualizacao_final["gasto_do_mes"] = gasto
         repositorio.atualizar(documento_id, atualizacao_final)
         return documento_id
 
@@ -269,7 +248,7 @@ def executar_tarefa_documento(
         raise
 
     if atualizacoes.get("status") == "concluido" and isinstance(evento_dict, dict):
-        resultados = _publicar_extracao_revisada(
+        _publicar_extracao_revisada(
             evento_dict,
             _publicador_de_eventos(),
         )
@@ -278,12 +257,6 @@ def executar_tarefa_documento(
             "evento_publicado": True,
             "evento_pendente": None,
         }
-        gasto = next(
-            (resultado for resultado in resultados if isinstance(resultado, dict)),
-            None,
-        )
-        if gasto is not None:
-            atualizacao_final["gasto_do_mes"] = gasto
 
         repositorio.atualizar(documento_id, atualizacao_final)
 
