@@ -739,7 +739,7 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
                 ApiDoLangfuse(langfuse.api),
                 configuracao.langfuse_modelo_juiz,
                 configuracao.langfuse_amostra_juiz,
-                configuracao.langfuse_ambientes_juiz,
+                configuracao.langfuse_amostra_juiz_local,
                 criar_prompts(configuracao, langfuse).carregar,
                 provedor=configuracao.langfuse_provedor_juiz,
             )
@@ -762,8 +762,36 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     print(
         f"Juiz: {configuracao.langfuse_provedor_juiz or 'Gemini'} / "
         f"{configuracao.langfuse_modelo_juiz}, amostra de "
-        f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
-        f"{', '.join(configuracao.langfuse_ambientes_juiz)}"
+        f"{configuracao.langfuse_amostra_juiz:.0%} na produção e "
+        f"{configuracao.langfuse_amostra_juiz_local:.0%} no desenvolvimento (local)"
+    )
+
+
+def comando_curadoria(args: argparse.Namespace) -> None:
+    """Pedidos de receita e candidatos ao conjunto de regressão, a partir das avaliações da
+    pessoa (G4). Os dois arquivos passam por revisão humana antes de qualquer uso."""
+    import json
+
+    from economia.conversa.aplicacao.avaliar_resposta import curar
+    from economia.conversa.infraestrutura.repositorios_postgres import (
+        RepositorioDeAvaliacoesPostgres,
+    )
+
+    repositorio = RepositorioDeAvaliacoesPostgres.criar(
+        obter_configuracao().database_url
+    )
+    resultado = curar(repositorio.listar(args.desde))
+    args.saida.mkdir(parents=True, exist_ok=True)
+    for nome, dados in (
+        ("pedidos-de-receita.json", resultado.pedidos_de_receita),
+        ("candidatos-regressao.json", resultado.candidatos_regressao),
+    ):
+        (args.saida / nome).write_text(
+            json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    print(
+        f"{len(resultado.pedidos_de_receita)} pedidos de receita e "
+        f"{len(resultado.candidatos_regressao)} candidatos à regressão em {args.saida}"
     )
 
 
@@ -1033,6 +1061,18 @@ def criar_parser() -> argparse.ArgumentParser:
         "100%% das respostas no ambiente ponta_a_ponta (spec 140)",
     )
     avaliadores_parser.set_defaults(funcao=comando_criar_avaliadores)
+
+    curadoria_parser = comandos.add_parser(
+        "curadoria",
+        help="pedidos de receita e candidatos à regressão a partir das avaliações da pessoa",
+    )
+    curadoria_parser.add_argument(
+        "--desde", required=True, help="data inicial das avaliações (AAAA-MM-DD)"
+    )
+    curadoria_parser.add_argument(
+        "--saida", type=Path, required=True, help="pasta dos dois arquivos JSON"
+    )
+    curadoria_parser.set_defaults(funcao=comando_curadoria)
 
     notas_parser = comandos.add_parser(
         "coletar-notas-do-juiz",

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from redis import Redis
 from rq import Queue
 
+from economia.api.consentimento import exigir_consentimento
 from economia.api.evidencias import RotaComProblemDetails
 from economia.compartilhado.configuracao import obter_configuracao
 from economia.compartilhado.eventos import ExtracaoRevisada
@@ -240,6 +241,7 @@ def _salvar_temporario(
     status_code=202,
     tags=["documentos"],
     summary="Envia um documento para processamento assíncrono",
+    dependencies=[Depends(exigir_consentimento)],
 )
 async def enviar_documento(
     pergunta: Annotated[str | None, Form()] = None,
@@ -443,6 +445,7 @@ def _evento_de_dict(dados: dict[str, object]) -> ExtracaoRevisada:
     "/api/v1/documentos/{documento_id}/revisao",
     tags=["documentos"],
     summary="Confirma, corrige ou remove itens lidos e refaz a resposta",
+    dependencies=[Depends(exigir_consentimento)],
 )
 def revisar_documento(
     documento_id: str,

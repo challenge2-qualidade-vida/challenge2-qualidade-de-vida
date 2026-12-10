@@ -65,6 +65,11 @@ class RegistroDaPergunta:
     def __init__(self, observacao: Any = None):
         self._observacao = observacao
 
+    @property
+    def trace_id(self) -> str | None:
+        """O trace da pergunta no Langfuse: é o `id_da_resposta` que a pessoa avalia."""
+        return getattr(self._observacao, "trace_id", None)
+
     def _pontuar(self, scores: dict[str, float]) -> None:
         for nome, valor in scores.items():
             self._observacao.score_trace(

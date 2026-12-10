@@ -16,18 +16,26 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Uploa
 from fastapi.responses import StreamingResponse
 from redis import Redis
 
+from economia.api.auth import id_da_conta_logada
+from economia.api.avaliacoes import emitir, obter_registro_de_respostas
+from economia.api.consentimento import exigir_consentimento
 from economia.api.documentos import (
     obter_caso_encaminhar_documento,
     obter_repositorio_documentos,
     preparar_documento,
 )
 from economia.api.evidencias import RotaComProblemDetails
+from economia.api.historico import guardar as guardar_no_historico
+from economia.api.historico import obter_historico
 from economia.compartilhado.configuracao import obter_configuracao
+from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
+from economia.conversa.aplicacao.contas import HistoricoDeConversas
 from economia.conversa.aplicacao.conversar_com_mia import (
     PERGUNTA_PADRAO_DO_RECIBO,
     ConversaInexistente,
     ConversarComMia,
 )
+from economia.conversa.dominio.avaliacao_da_pessoa import AgenteAvaliado
 from economia.conversa.infraestrutura.grafo_da_mia import GrafoDaMia
 from economia.conversa.infraestrutura.memoria_redis import MemoriaDaConversaRedis
 
@@ -114,6 +122,7 @@ def _evento(nome: str, dados: Any) -> str:
     status_code=201,
     tags=["conversa"],
     summary="Abre uma conversa com a Mia (memória de 24 horas)",
+    dependencies=[Depends(exigir_consentimento)],
 )
 def criar_conversa(
     conversa: Annotated[ConversarComMia, Depends(obter_conversa)],
@@ -130,10 +139,14 @@ def criar_conversa(
     tags=["conversa"],
     summary="Manda texto e, se quiser, a foto de um recibo; a Mia responde em SSE",
     response_class=StreamingResponse,
+    dependencies=[Depends(exigir_consentimento)],
 )
 async def enviar_mensagem(
     conversa_id: str,
     conversa: Annotated[ConversarComMia, Depends(obter_conversa)],
+    respostas: Annotated[RegistroDeRespostas, Depends(obter_registro_de_respostas)],
+    historico: Annotated[HistoricoDeConversas, Depends(obter_historico)],
+    conta_id: Annotated[str | None, Depends(id_da_conta_logada)],
     texto: Annotated[str | None, Form()] = None,
     arquivo: Annotated[UploadFile | None, File()] = None,
     identificador_anonimo: Annotated[
@@ -174,11 +187,33 @@ async def enviar_mensagem(
     from economia.api.documentos import _identificador
 
     def eventos() -> Iterator[str]:
+        textos: list[str] = []
+        blocos: Any = None
         try:
             for evento in conversa.responder(
                 conversa_id, texto, anexo, _identificador(identificador_anonimo)
             ):
-                yield _evento(evento.nome, evento.dados)
+                dados = evento.dados
+                if evento.nome == "texto":
+                    textos.append(str(dados))
+                elif evento.nome == "blocos":
+                    blocos = dados
+                elif evento.nome == "fim" and texto:
+                    # a resposta da Mia pode ser avaliada pela pessoa (G3) e fica no
+                    # histórico de 3 dias da pessoa logada (RN41)
+                    dados = {
+                        **(dados or {}),
+                        "id_da_resposta": emitir(respostas, AgenteAvaliado.MIA, texto),
+                    }
+                    guardar_no_historico(
+                        historico,
+                        conta_id,
+                        AgenteAvaliado.MIA.value,
+                        texto,
+                        "\n".join(textos),
+                        {"blocos": blocos},
+                    )
+                yield _evento(evento.nome, dados)
         except Exception:  # agente fora do ar no meio da resposta
             logger.exception("Falha na resposta da Mia")
             yield _evento(
