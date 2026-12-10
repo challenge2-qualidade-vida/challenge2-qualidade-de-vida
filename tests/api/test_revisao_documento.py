@@ -43,6 +43,12 @@ class Gastos:
         self.registros = []
 
     def registrar(self, gasto):
+        for indice, existente in enumerate(self.registros):
+            if existente.documento_id == gasto.documento_id:
+                if existente == gasto:
+                    return False
+                self.registros[indice] = gasto
+                return True
         self.registros.append(gasto)
         return True
 
@@ -141,6 +147,43 @@ def test_revisao_de_documento_ja_concluido_sem_evento_pendente_aplica_revisao(ap
     assert resposta.json()["status"] == "concluido"
     assert len(gastos.registros) == 1
     assert gastos.registros[0].valor.centavos == 76878
+    assert repositorio.estado["evento_publicado"] is True
+
+
+def test_segunda_revisao_atualiza_gasto_sem_duplicar(api):
+    cliente, repositorio, _, gastos = api
+    repositorio.estado = _estado()
+
+    primeira = cliente.post(
+        "/api/v1/documentos/d1/revisao",
+        json={"itens": [{"indice": 1, "acao": "confirmar"}]},
+    )
+    assert primeira.status_code == 200
+    assert len(gastos.registros) == 1
+    assert gastos.registros[0].valor.centavos == 76878
+    assert repositorio.estado["evento_publicado"] is True
+
+    # Segunda revisão: corrige o valor do primeiro item (76639 -> 70000).
+    # O total recalculado é 70000 + 239 = 70239. O item alimento precisa ser
+    # confirmado de novo, senão o fluxo volta a pedir a confirmação dos
+    # alimentos e não gera o evento com o total corrigido.
+    segunda = cliente.post(
+        "/api/v1/documentos/d1/revisao",
+        json={
+            "itens": [
+                {
+                    "indice": 0,
+                    "acao": "corrigir",
+                    "valor_total_centavos": 70000,
+                },
+                {"indice": 1, "acao": "confirmar"},
+            ]
+        },
+    )
+    assert segunda.status_code == 200
+    assert segunda.json()["status"] == "concluido"
+    assert len(gastos.registros) == 1
+    assert gastos.registros[0].valor.centavos == 70239
     assert repositorio.estado["evento_publicado"] is True
 
 

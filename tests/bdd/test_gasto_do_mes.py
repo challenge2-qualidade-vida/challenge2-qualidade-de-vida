@@ -113,7 +113,7 @@ class RepositorioEmMemoria:
         self.gastos: dict[str, Gasto] = {}
 
     def registrar(self, gasto: Gasto) -> bool:
-        if gasto.documento_id in self.gastos:
+        if self.gastos.get(gasto.documento_id) == gasto:
             return False
         self.gastos[gasto.documento_id] = gasto
         return True

@@ -45,7 +45,8 @@ def criar_linha(
 
 
 class _ResultadoRegistro:
-    """Resultado de um INSERT ... RETURNING: devolve o id ou nada (conflito)."""
+    """Resultado de um INSERT ... RETURNING: devolve o id quando houve
+    inserção ou atualização, ou nada quando o gasto já era idêntico."""
 
     def __init__(self, inserido: bool) -> None:
         self._inserido = inserido
@@ -102,7 +103,7 @@ def test_registrar_insere_um_gasto_por_documento():
     assert len(engine.comandos) == 1
     sql = str(engine.comandos[0].compile(dialect=_postgres()))
     assert "INSERT INTO gasto" in sql
-    assert "ON CONFLICT (documento_id) DO NOTHING" in sql
+    assert "ON CONFLICT (documento_id) DO UPDATE SET" in sql
 
 
 def test_registrar_retorna_true_quando_insere():
@@ -114,6 +115,29 @@ def test_registrar_retorna_true_quando_insere():
 def test_registrar_retorna_false_quando_documento_ja_existe():
     repositorio = RepositorioDeGastosPostgres(EngineFalso(registro_inserido=False))
 
+    assert repositorio.registrar(criar_gasto()) is False
+
+
+def test_registrar_atualiza_gasto_quando_valor_muda():
+    engine = EngineFalso()
+    repositorio = RepositorioDeGastosPostgres(engine)
+
+    assert repositorio.registrar(criar_gasto()) is True
+
+    sql = str(engine.comandos[0].compile(dialect=_postgres()))
+    assert "ON CONFLICT (documento_id) DO UPDATE SET" in sql
+    assert "valor_centavos = excluded.valor_centavos" in sql
+    assert "categoria = excluded.categoria" in sql
+    assert "ano_mes = excluded.ano_mes" in sql
+    assert "mes_presumido = excluded.mes_presumido" in sql
+    assert "IS DISTINCT FROM" in sql
+
+
+def test_registrar_atualiza_somente_quando_algum_campo_muda():
+    engine = EngineFalso(registro_inserido=False)
+    repositorio = RepositorioDeGastosPostgres(engine)
+
+    # O RETURNING não devolve linha quando o gasto já era idêntico.
     assert repositorio.registrar(criar_gasto()) is False
 
 

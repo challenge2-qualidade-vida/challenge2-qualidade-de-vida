@@ -19,6 +19,12 @@ class GastosFake:
         self.registros = []
 
     def registrar(self, gasto):
+        for indice, existente in enumerate(self.registros):
+            if existente.documento_id == gasto.documento_id:
+                if existente == gasto:
+                    return False
+                self.registros[indice] = gasto
+                return True
         self.registros.append(gasto)
         return True
 

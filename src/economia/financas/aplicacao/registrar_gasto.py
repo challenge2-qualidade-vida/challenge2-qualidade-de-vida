@@ -13,8 +13,9 @@ class RegistrarGasto:
     def executar(self, gasto: Gasto) -> bool:
         """Registra o gasto por meio do repositório.
 
-        Retorna True quando o gasto foi registrado agora e False quando o
-        documento já estava registrado.
+        Retorna True quando o gasto foi registrado agora ou atualizado porque
+        algum campo mudou (segunda revisão do mesmo documento), e False só
+        quando o documento já estava registrado com os mesmos valores.
         """
 
         if not isinstance(gasto, Gasto):

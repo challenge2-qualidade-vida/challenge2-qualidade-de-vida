@@ -14,7 +14,8 @@ class RepositorioEmMemoria:
         self.gastos = {}
 
     def registrar(self, gasto):
-        if gasto.documento_id in self.gastos:
+        existente = self.gastos.get(gasto.documento_id)
+        if existente == gasto:
             return False
         self.gastos[gasto.documento_id] = gasto
         return True
@@ -52,6 +53,36 @@ def test_registrar_gasto_nao_duplica_documento():
     assert caso_de_uso.executar(gasto) is False
 
     assert len(repositorio.gastos) == 1
+
+
+def test_registrar_gasto_atualiza_valor_quando_documento_e_revisado():
+    repositorio = RepositorioEmMemoria()
+    caso_de_uso = RegistrarGasto(repositorio)
+
+    assert caso_de_uso.executar(criar_gasto()) is True
+
+    gasto_corrigido = Gasto(
+        documento_id="documento-1",
+        identificador_anonimo="123e4567-e89b-42d3-a456-426614174000",
+        mes=MesDeReferencia("2026-12"),
+        categoria=CategoriaDeGasto.MERCADO,
+        valor=Dinheiro(3000),
+    )
+
+    assert caso_de_uso.executar(gasto_corrigido) is True
+    assert len(repositorio.gastos) == 1
+    assert repositorio.buscar_por_documento("documento-1").valor == Dinheiro(3000)
+
+
+def test_registrar_gasto_identico_nao_atualiza_nem_duplica():
+    repositorio = RepositorioEmMemoria()
+    caso_de_uso = RegistrarGasto(repositorio)
+    gasto = criar_gasto()
+
+    assert caso_de_uso.executar(gasto) is True
+    assert caso_de_uso.executar(gasto) is False
+    assert len(repositorio.gastos) == 1
+    assert repositorio.buscar_por_documento("documento-1") == gasto
 
 
 def test_registrar_gastos_de_documentos_diferentes():

@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Table,
     create_engine,
+    or_,
     select,
 )
 from sqlalchemy.dialects.postgresql import UUID, insert
@@ -51,11 +52,17 @@ class RepositorioDeGastosPostgres:
         return cls(create_engine(url, pool_pre_ping=True))
 
     def registrar(self, registro: Gasto) -> bool:
-        """Insere o gasto; documentos já registrados são ignorados.
+        """Insere o gasto ou atualiza o gasto já registrado do documento.
 
-        Retorna True quando o gasto foi inserido agora e False quando o
-        documento já estava registrado (`ON CONFLICT DO NOTHING` + `RETURNING`:
-        o conflito não devolve linha nenhuma).
+        Uma segunda revisão de um documento já concluído e publicado gera um
+        evento novo com o total corrigido; sem o upsert, o gasto antigo
+        ficaria com o valor velho, porque o conflito por `documento_id` era
+        ignorado. Retorna True quando o gasto foi inserido agora ou quando
+        algum campo mudou e foi atualizado, e False só quando o documento já
+        estava registrado com os mesmos valores. A decisão é atômica, numa
+        única instrução: o `WHERE ... IS DISTINCT FROM` do `ON CONFLICT DO
+        UPDATE` só devolve linha no `RETURNING` quando houve inserção ou
+        mudança real. `registrado_em` não é alterado na atualização.
         """
 
         pessoa = uuid.UUID(registro.identificador_anonimo)
@@ -68,8 +75,25 @@ class RepositorioDeGastosPostgres:
             valor_centavos=registro.valor.centavos,
             mes_presumido=registro.mes_presumido,
         )
-        comando = comando.on_conflict_do_nothing(
-            index_elements=["documento_id"]
+        excluido = comando.excluded
+        comando = comando.on_conflict_do_update(
+            index_elements=["documento_id"],
+            set_={
+                gasto.c.identificador_anonimo: excluido.identificador_anonimo,
+                gasto.c.ano_mes: excluido.ano_mes,
+                gasto.c.categoria: excluido.categoria,
+                gasto.c.valor_centavos: excluido.valor_centavos,
+                gasto.c.mes_presumido: excluido.mes_presumido,
+            },
+            where=or_(
+                gasto.c.identificador_anonimo.is_distinct_from(
+                    excluido.identificador_anonimo
+                ),
+                gasto.c.ano_mes.is_distinct_from(excluido.ano_mes),
+                gasto.c.categoria.is_distinct_from(excluido.categoria),
+                gasto.c.valor_centavos.is_distinct_from(excluido.valor_centavos),
+                gasto.c.mes_presumido.is_distinct_from(excluido.mes_presumido),
+            ),
         ).returning(gasto.c.documento_id)
 
         with self._engine.begin() as conexao:
