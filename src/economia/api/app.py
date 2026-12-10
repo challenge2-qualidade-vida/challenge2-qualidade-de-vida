@@ -324,10 +324,14 @@ def erro_http(request: Request, erro: ErroHttp) -> JSONResponse:
 
 
 @app.exception_handler(PromptIndisponivel)
-def prompt_indisponivel(_: Request, erro: PromptIndisponivel) -> JSONResponse:
+def prompt_indisponivel(request: Request, erro: PromptIndisponivel) -> JSONResponse:
     """Sem o Langfuse e sem a cópia local do prompt, o Miau-ricio fica indisponível."""
-    logger.error("Prompt indisponível: %s", erro)
-    return JSONResponse(status_code=503, content={"detail": INDISPONIVEL})
+    logger.error(
+        "Prompt indisponível: %s", erro, extra={"evento": "prompt_indisponivel"}
+    )
+    return criar_problema(
+        request, status=503, titulo="Service Unavailable", detalhe=INDISPONIVEL
+    )
 
 
 @app.get("/saude", tags=["saúde"])

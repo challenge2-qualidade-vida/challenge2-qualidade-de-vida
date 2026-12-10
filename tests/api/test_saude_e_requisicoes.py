@@ -175,3 +175,27 @@ def test_falha_de_rede_nao_expoe_o_endereco():
 
     assert resultado.ok is False
     assert resultado.detalhe == "falha: ConnectionError"
+
+
+def test_prompt_indisponivel_sai_em_problem_details():
+    from fastapi.testclient import TestClient
+
+    from economia.api.app import INDISPONIVEL, app, obter_caso_de_uso
+    from economia.compartilhado.infraestrutura.prompts_langfuse import (
+        PromptIndisponivel,
+    )
+
+    def sem_prompt():
+        raise PromptIndisponivel("sem o Langfuse e sem cópia local")
+
+    app.dependency_overrides[obter_caso_de_uso] = sem_prompt
+    try:
+        resposta = TestClient(app).post(
+            "/api/v1/receitas/perguntas", json={"pergunta": "Como conservar alface?"}
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resposta.status_code == 503
+    assert resposta.headers["content-type"].startswith("application/problem+json")
+    assert resposta.json()["detail"] == INDISPONIVEL
