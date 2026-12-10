@@ -49,7 +49,7 @@ Na página **Runners**, ele aparece como **Idle**, com os rótulos `self-hosted`
 
 ## 3. Ligar a avaliação
 
-1. **Pré-requisitos no servidor:** o Qdrant de pé com as coleções `base_conhecimento_e5` e `evidencias_verificacao_e5`, e o Ollama com o `qwen2.5:7b` (o modelo padrão da configuração).
+1. **Pré-requisitos no servidor:** o Qdrant de pé com as coleções `base_conhecimento_e5` e `evidencias_verificacao_e5`, e o Ollama com o `gemma3:12b` (o modelo padrão da configuração desde 08/12/2026).
 2. **Variável do repositório:** em **Settings > Secrets and variables > Actions > Variables**, crie `AVALIACAO_NO_SERVIDOR` com o valor `true`. Sem ela, o check **Avaliação com aprovação** só avisa e passa, para não deixar os PRs esperando um runner que não existe.
 3. **Check obrigatório:** depois que ele rodar uma vez num PR, marque **Avaliação com aprovação** na proteção da `main` (e da `develop`, quando ela existir), como em [configuracao-github.md](configuracao-github.md).
 
@@ -85,3 +85,24 @@ scripts/avaliar-para-aprovacao.sh data/avaliacao/aprovacao/linha-de-base linha-d
 ```
 
 Uma linha de base ou um limite novo muda o que o CI aceita: no PR, a pessoa revisora confere a diferença das métricas (`poetry run python -m economia.receitas.cli comparar-execucoes <antes> <depois>`).
+
+## 6. Avaliação de ponta a ponta pela API (manual)
+
+O workflow **Ponta a ponta** ([spec 140](../../specs/140-avaliacao-ponta-a-ponta/spec.md)) usa o mesmo runner para testar a aplicação pelo caminho do frontend, com um LLM escolhido, sem mexer na produção:
+
+1. confere os dados (`conferir-dados` das receitas e da verificação);
+2. sobe uma API de teste em `127.0.0.1:8010`, com o LLM do input e o ambiente `ponta_a_ponta` do Langfuse (a produção continua no k3s, na porta dela);
+3. manda as 67 perguntas v3 para `POST /api/v1/receitas/perguntas` e os 15 casos para `POST /api/v1/verificacoes`;
+4. espera as notas do juiz (até 15 min) e publica o relatório no resumo da execução e como artefato.
+
+**Antes de disparar:**
+
+- Baixe o modelo no Ollama do servidor: `ollama pull gemma3:12b` (cerca de 8 GB; confira o espaço em disco).
+- Crie uma vez as regras do juiz do ambiente `ponta_a_ponta`: `poetry run python -m economia.receitas.cli criar-avaliadores --ponta-a-ponta`. Sem elas, o relatório sai sem as notas.
+- Rode fora do horário de uso: a API de teste divide a GPU com a produção.
+
+**Disparar:** em **Actions > Ponta a ponta > Run workflow**, escolha o LLM (`gemma3:12b` por padrão), se o juiz entra e, para um piloto, um limite de perguntas. O GitHub só mostra o botão quando o workflow está na branch padrão (`main`).
+
+**Comparar dois modelos:** baixe o artefato de cada execução e rode `poetry run python scripts/relatorio_ponta_a_ponta.py <pasta-gemma> <pasta-qwen>`. O relatório põe as duas execuções lado a lado.
+
+O mesmo script roda fora do workflow, numa máquina com o Ollama e o Qdrant: `LIMITE=3 JUIZ=false scripts/avaliar-ponta-a-ponta.sh /tmp/pap qwen2.5:7b 8010`.

@@ -64,6 +64,11 @@ class TrechoDaBusca(BaseModel):
     titulo: str
     tipo: Literal["receita", "conhecimento"]
     origem: str = Field(description="Documento-fonte do trecho")
+    documento_id: str | None = Field(
+        default=None,
+        description="Identificador do documento na base (usado pela avaliação, spec 140)",
+    )
+    secao: str | None = Field(default=None, description="Seção do documento, se houver")
     score: float = Field(description="Similaridade de cosseno com a pergunta (0 a 1)")
     acima_do_limiar: bool
     fonte: int | None = Field(
@@ -187,6 +192,8 @@ def para_a_api(
                 titulo=r.trecho.titulo,
                 tipo=r.trecho.tipo.value,
                 origem=r.trecho.fonte.titulo,
+                documento_id=r.trecho.documento_id,
+                secao=r.trecho.secao,
                 score=round(r.score, 4),
                 acima_do_limiar=limiar is None or r.score >= limiar,
                 fonte=numero_da_fonte.get(r.trecho.id),
@@ -304,6 +311,11 @@ def perguntar(
 
         segundos = time.perf_counter() - inicio
         saida = para_a_api(resposta, segundos, getattr(caso, "limiar", None))
-        registro.concluir(entrada.pergunta, saida, segundos)
+        registro.concluir(
+            entrada.pergunta,
+            saida,
+            segundos,
+            [r.trecho.conteudo for r in resposta.recuperados],
+        )
 
     return saida
