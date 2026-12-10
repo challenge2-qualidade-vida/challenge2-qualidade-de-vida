@@ -453,7 +453,14 @@ def revisar_documento(
     ],
     receitas: Annotated[object, Depends(obter_receitas)],
 ) -> dict[str, object]:
-    """Aplica a revisão ou tenta novamente a publicação do evento pendente."""
+    """Aplica a revisão ou tenta novamente a publicação do evento pendente.
+
+    Um documento concluído com evento pendente só repete a publicação (a revisão
+    já foi aplicada). Um documento concluído sem evento pendente — por exemplo,
+    concluído antes da publicação de eventos existir, ou sem total para gerar
+    evento — aceita a revisão normalmente: antes, esse caso devolvia 409 antes
+    mesmo de aplicar a revisão, e uma segunda correção legítima era impossível.
+    """
 
     from economia.leitura_documentos.aplicacao.ler_nota_fiscal import (
         AcaoDeRevisaoInvalida,
@@ -476,21 +483,15 @@ def revisar_documento(
             status_code=409, detail="Este documento não tem uma nota lida para revisar."
         )
 
-    retry_publicacao = estado["status"] == "concluido" and not estado.get(
-        "evento_publicado", False
+    # Só repete a publicação quando há de fato um evento pendente persistido.
+    retry_publicacao = (
+        estado["status"] == "concluido"
+        and not estado.get("evento_publicado", False)
+        and isinstance(estado.get("evento_pendente"), dict)
     )
 
     if retry_publicacao:
-        evento_pendente = estado.get("evento_pendente")
-        if not isinstance(evento_pendente, dict):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "Não há evento pendente persistido para repetir a publicação. "
-                    "É necessário reprocessar o documento."
-                ),
-            )
-        evento = _evento_de_dict(evento_pendente)
+        evento = _evento_de_dict(estado["evento_pendente"])
         _publicador_de_eventos().publicar(evento)
         atualizacao_final: dict[str, object] = {
             "evento_publicado": True,

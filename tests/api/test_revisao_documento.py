@@ -1,5 +1,6 @@
 """Revisão da leitura da nota pela API (spec 93): POST /api/v1/documentos/{id}/revisao."""
 
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from economia.api import documentos
 from economia.api.app import app
 from economia.api.documentos import obter_receitas, obter_repositorio_documentos
+from economia.compartilhado.eventos import ExtracaoRevisada
 from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
     PublicadorDeEventosEmMemoria,
 )
@@ -42,6 +44,7 @@ class Gastos:
 
     def registrar(self, gasto):
         self.registros.append(gasto)
+        return True
 
 
 def _estado(status="revisao_pendente", com_nota=True):
@@ -123,7 +126,7 @@ def test_confirmar_alimento_de_farmacia_libera_receita_e_registra_gasto(api):
     assert repositorio.estado["status"] == "concluido"
 
 
-def test_revisao_de_documento_ja_concluido_sem_evento_pendente(api):
+def test_revisao_de_documento_ja_concluido_sem_evento_pendente_aplica_revisao(api):
     cliente, repositorio, _, gastos = api
     repositorio.estado = _estado(status="concluido")
 
@@ -132,8 +135,43 @@ def test_revisao_de_documento_ja_concluido_sem_evento_pendente(api):
         json={"itens": [{"indice": 1, "acao": "confirmar"}]},
     )
 
-    assert resposta.status_code == 409
-    assert gastos.registros == []
+    # documento concluído sem evento pendente aceita a revisão: antes, esse caso
+    # devolvia 409 antes mesmo de aplicar a revisão
+    assert resposta.status_code == 200
+    assert resposta.json()["status"] == "concluido"
+    assert len(gastos.registros) == 1
+    assert gastos.registros[0].valor.centavos == 76878
+    assert repositorio.estado["evento_publicado"] is True
+
+
+def test_revisao_de_documento_ja_concluido_com_evento_pendente_repete_publicacao(api):
+    cliente, repositorio, _, gastos = api
+    repositorio.estado = _estado(status="concluido")
+    repositorio.estado["evento_pendente"] = asdict(
+        ExtracaoRevisada(
+            documento_id="d1",
+            identificador=PESSOA,
+            categoria="farmacia",
+            mes="2026-12",
+            mes_presumido=False,
+            total_centavos=76878,
+            revisada_pela_pessoa=True,
+            alimentos=("chocolate",),
+        )
+    )
+    repositorio.estado["evento_publicado"] = False
+
+    resposta = cliente.post(
+        "/api/v1/documentos/d1/revisao",
+        json={"itens": [{"indice": 1, "acao": "confirmar"}]},
+    )
+
+    # com evento pendente, a rota repete só a publicação (não reaplica a revisão)
+    assert resposta.status_code == 200
+    assert len(gastos.registros) == 1
+    assert gastos.registros[0].valor.centavos == 76878
+    assert repositorio.estado["evento_publicado"] is True
+    assert repositorio.estado["evento_pendente"] is None
 
 
 def test_revisao_de_documento_inexistente_ou_sem_nota(api):
