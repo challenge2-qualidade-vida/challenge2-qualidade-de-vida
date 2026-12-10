@@ -8,7 +8,7 @@ aleatórios (renovação e verificação do e-mail) ficam guardados só como has
 
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -105,24 +105,49 @@ class RepositorioDoHistorico(Protocol):
 # --- erros -------------------------------------------------------------------------------
 
 
-class ContaJaExiste(ValueError):
+class RecusaDaConta(Exception):
+    """Recusa com `motivo`, um código estável para o log e o painel (grafana-loki.md).
+
+    A mensagem é a que a pessoa vê; o motivo pode ser mais preciso que ela (por exemplo,
+    `conta_inexistente` e `senha_errada` têm a mesma mensagem, para não revelar quais e-mails
+    existem, mas motivos diferentes no log).
+    """
+
+    motivo_padrao = "recusado"
+
+    def __init__(self, mensagem: str, motivo: str | None = None):
+        super().__init__(mensagem)
+        self.motivo = motivo or self.motivo_padrao
+
+
+class ContaJaExiste(RecusaDaConta, ValueError):
     """Já existe uma conta com o e-mail."""
 
+    motivo_padrao = "conta_ja_existe"
 
-class CredenciaisInvalidas(PermissionError):
+
+class CredenciaisInvalidas(RecusaDaConta, PermissionError):
     """E-mail ou senha errados (a mensagem não diz qual)."""
 
+    motivo_padrao = "senha_errada"
 
-class EmailNaoVerificado(PermissionError):
+
+class EmailNaoVerificado(RecusaDaConta, PermissionError):
     """A conta existe, mas o e-mail ainda não foi confirmado."""
 
+    motivo_padrao = "email_nao_verificado"
 
-class TokenDoGoogleInvalido(PermissionError):
+
+class TokenDoGoogleInvalido(RecusaDaConta, PermissionError):
     """O ID token do Google não passou na conferência."""
 
+    motivo_padrao = "google_token_invalido"
 
-class SessaoInvalida(PermissionError):
+
+class SessaoInvalida(RecusaDaConta, PermissionError):
     """O token de renovação não existe, venceu ou já foi usado."""
+
+    motivo_padrao = "sessao_invalida"
 
 
 @dataclass(frozen=True)
@@ -131,6 +156,8 @@ class Sessao:
     token_acesso: str
     expira_em_s: int
     token_renovacao: str
+    # a conta foi criada agora (primeiro login pelo Google)
+    conta_nova: bool = False
 
 
 # --- casos de uso ------------------------------------------------------------------------
@@ -205,7 +232,14 @@ class ContasDaPessoa:
         # sem conta, confere contra um hash qualquer: o tempo de resposta não revela o e-mail
         confere = self._cifrador.conferir(senha or "", guardado or self._hash_de_engano)
         if conta is None or guardado is None or not confere:
-            raise CredenciaisInvalidas("E-mail ou senha incorretos.")
+            motivo = (
+                "conta_inexistente"
+                if conta is None
+                else "conta_sem_senha"  # criada pelo Google, sem senha
+                if guardado is None
+                else "senha_errada"
+            )
+            raise CredenciaisInvalidas("E-mail ou senha incorretos.", motivo)
         if not conta.email_verificado:
             raise EmailNaoVerificado(
                 "Confirme o seu e-mail pelo link que enviamos antes de entrar."
@@ -214,11 +248,17 @@ class ContasDaPessoa:
 
     def entrar_com_google(self, id_token: str, identificador: str | None) -> Sessao:
         if self._google is None:
-            raise TokenDoGoogleInvalido("O login pelo Google não está configurado.")
+            raise TokenDoGoogleInvalido(
+                "O login pelo Google não está configurado.", "google_nao_configurado"
+            )
         dados = self._google.verificar(id_token)
         if not dados.email_verificado:
-            raise TokenDoGoogleInvalido("O e-mail da conta Google não foi verificado.")
+            raise TokenDoGoogleInvalido(
+                "O e-mail da conta Google não foi verificado.",
+                "google_email_nao_verificado",
+            )
         conta = self._contas.por_google(dados.sub)
+        nova = False
         if conta is None:
             email = normalizar_email(dados.email)
             conta = self._contas.por_email(email)
@@ -232,13 +272,14 @@ class ContasDaPessoa:
                     google_sub=dados.sub,
                 )
                 self._contas.criar(conta)
+                nova = True
             else:
                 # o Google confirmou o e-mail: vincula e marca a conta como verificada
                 self._contas.vincular_google(conta.id, dados.sub)
                 if not conta.email_verificado:
                     self._contas.marcar_email_verificado(conta.id)
                 conta = self._contas.por_id(conta.id) or conta
-        return self._abrir(conta)
+        return replace(self._abrir(conta), conta_nova=nova)
 
     def renovar(self, token_renovacao: str) -> Sessao:
         conta_id = self._tokens.consumir(RENOVACAO, token_renovacao or "")

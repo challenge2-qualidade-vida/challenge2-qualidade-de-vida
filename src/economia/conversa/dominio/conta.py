@@ -18,14 +18,18 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class DadosDaContaInvalidos(ValueError):
-    """Nome, e-mail ou senha fora das regras do cadastro."""
+    """Nome, e-mail ou senha fora das regras do cadastro. `motivo` vai para o log."""
+
+    def __init__(self, mensagem: str, motivo: str = "dados_invalidos"):
+        super().__init__(mensagem)
+        self.motivo = motivo
 
 
 def normalizar_email(email: str) -> str:
     """E-mail sem espaços e em minúsculas, para não haver duas contas com o mesmo e-mail."""
     normalizado = (email or "").strip().lower()
     if not _EMAIL.match(normalizado) or len(normalizado) > 254:
-        raise DadosDaContaInvalidos("Informe um e-mail válido.")
+        raise DadosDaContaInvalidos("Informe um e-mail válido.", "email_invalido")
     return normalizado
 
 
@@ -33,7 +37,8 @@ def conferir_nome(nome: str) -> str:
     nome = " ".join((nome or "").split())
     if not nome or len(nome) > TAMANHO_MAXIMO_DO_NOME:
         raise DadosDaContaInvalidos(
-            f"Informe um nome com até {TAMANHO_MAXIMO_DO_NOME} caracteres."
+            f"Informe um nome com até {TAMANHO_MAXIMO_DO_NOME} caracteres.",
+            "nome_invalido",
         )
     return nome
 
@@ -45,7 +50,8 @@ def conferir_senha(senha: str) -> str:
     ):
         raise DadosDaContaInvalidos(
             f"A senha precisa ter entre {TAMANHO_MINIMO_DA_SENHA} e "
-            f"{TAMANHO_MAXIMO_DA_SENHA} caracteres."
+            f"{TAMANHO_MAXIMO_DA_SENHA} caracteres.",
+            "senha_invalida",
         )
     return senha
 

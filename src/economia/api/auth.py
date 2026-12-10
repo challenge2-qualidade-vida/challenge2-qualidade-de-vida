@@ -127,6 +127,23 @@ def exigir_conta(
     return conta_id
 
 
+def _login_recusado(metodo: str, motivo: str) -> None:
+    """O motivo vai só para o log; a pessoa vê a mensagem da recusa (sem revelar e-mails)."""
+    logger.info(
+        "Login recusado: %s",
+        motivo,
+        extra={"evento": "login_recusado", "metodo": metodo, "motivo": motivo},
+    )
+
+
+def _cadastro_recusado(motivo: str) -> None:
+    logger.info(
+        "Cadastro recusado: %s",
+        motivo,
+        extra={"evento": "cadastro_recusado", "motivo": motivo},
+    )
+
+
 # --- modelos -----------------------------------------------------------------------------
 
 
@@ -216,10 +233,13 @@ def cadastrar(
             pedido.nome, pedido.email, pedido.senha, identificador_anonimo
         )
     except DadosDaContaInvalidos as erro:
+        _cadastro_recusado(erro.motivo)
         raise HTTPException(status_code=422, detail=str(erro)) from erro
     except ContaJaExiste as erro:
+        _cadastro_recusado(erro.motivo)
         raise HTTPException(status_code=409, detail=str(erro)) from erro
     except EmailIndisponivel as erro:
+        _cadastro_recusado("email_indisponivel")
         raise HTTPException(
             status_code=503,
             detail="Não foi possível mandar o e-mail de verificação agora.",
@@ -267,9 +287,10 @@ def entrar(pedido: PedidoDeLogin, contas: Contas, resposta: Response) -> SessaoA
     try:
         sessao = contas.entrar(pedido.email, pedido.senha)
     except CredenciaisInvalidas as erro:
-        logger.info("Login recusado", extra={"evento": "login_recusado"})
+        _login_recusado("senha", erro.motivo)
         raise HTTPException(status_code=401, detail=str(erro)) from erro
     except EmailNaoVerificado as erro:
+        _login_recusado("senha", erro.motivo)
         raise HTTPException(status_code=403, detail=str(erro)) from erro
     logger.info("Login", extra={"evento": "login", "metodo": "senha"})
     return _responder_sessao(sessao, resposta)
@@ -289,10 +310,15 @@ def entrar_com_google(
     try:
         sessao = contas.entrar_com_google(pedido.id_token, identificador_anonimo)
     except (TokenDoGoogleInvalido, DadosDaContaInvalidos) as erro:
-        logger.info("Login pelo Google recusado", extra={"evento": "login_recusado"})
+        _login_recusado("google", erro.motivo)
         raise HTTPException(status_code=401, detail=str(erro)) from erro
     except ChavesDoGoogleIndisponiveis as erro:
+        _login_recusado("google", "google_indisponivel")
         raise HTTPException(status_code=503, detail=str(erro)) from erro
+    if sessao.conta_nova:
+        logger.info(
+            "Conta criada", extra={"evento": "conta_criada", "metodo": "google"}
+        )
     logger.info("Login", extra={"evento": "login", "metodo": "google"})
     return _responder_sessao(sessao, resposta)
 
@@ -311,6 +337,7 @@ def renovar(
         sessao = contas.renovar(cookie or "")
     except SessaoInvalida as erro:
         raise HTTPException(status_code=401, detail=str(erro)) from erro
+    logger.info("Sessão renovada", extra={"evento": "sessao_renovada"})
     return _responder_sessao(sessao, resposta)
 
 
@@ -322,6 +349,7 @@ def sair(
     cookie: Annotated[str | None, Cookie(alias=COOKIE_DE_RENOVACAO)] = None,
 ) -> Response:
     contas.sair(cookie)
+    logger.info("Sessão encerrada", extra={"evento": "sessao_encerrada"})
     resposta = Response(status_code=204)
     resposta.delete_cookie(COOKIE_DE_RENOVACAO, path=CAMINHO_DO_COOKIE)
     return resposta

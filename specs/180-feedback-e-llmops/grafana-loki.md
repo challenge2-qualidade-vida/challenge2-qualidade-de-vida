@@ -263,15 +263,16 @@ A coluna "Hoje" diz o que já sai no log da branch `feat/180-feedback-e-llmops` 
 
 | Evento | Nível | Campos | Para | Hoje |
 | --- | --- | --- | --- | --- |
-| `conta_criada` | INFO | `metodo` (`senha` ou `google`) | P6 | ✅ só `senha`; falta registrar a conta criada pelo Google |
-| `email_de_verificacao_enviado` | INFO | `duracao_ms` (tempo da conversa com o SMTP) | P6, A9 | ⬜ |
-| `email_de_verificacao_falhou` | ERROR | `tipo_do_erro` (ex.: `SMTPAuthenticationError`, `SMTPServerDisconnected`, `TimeoutError`), `codigo_smtp` (ex.: 535 para senha de app recusada), `duracao_ms` | P6, A9, A10 | ⬜ (hoje a falha só vira 503 no cadastro e um `exception` sem evento no reenvio) |
+| `conta_criada` | INFO | `metodo` (`senha` ou `google`) | P6 | ✅ |
+| `email_de_verificacao_enviado` | INFO | `duracao_ms` (tempo da conversa com o SMTP) | P6, A9 | ✅ |
+| `email_de_verificacao_falhou` | ERROR | `tipo_do_erro` (ex.: `SMTPAuthenticationError`, `SMTPServerDisconnected`, `TimeoutError`), `codigo_smtp` (ex.: 535 para senha de app recusada), `duracao_ms` | P6, A9, A10 | ✅ (a falha vira 503 no cadastro) |
 | `email_verificado` / `link_de_verificacao_invalido` | INFO | – | P6 | ✅ |
 | `login` | INFO | `metodo` (`senha` ou `google`) | P6 | ✅ |
-| `login_recusado` | INFO | `metodo`, `motivo` (`senha_errada`, `email_nao_verificado`, `google_assinatura`, `google_publico`, `google_vencido`, `google_chave_desconhecida`, `google_email_nao_verificado`, `google_nao_configurado`) | P6, A11, A12 | 🟡 o evento existe; faltam o `metodo` e o `motivo` |
-| `chaves_do_google_atualizadas` | INFO | quantidade de chaves, `duracao_ms` | P6 | ⬜ |
-| `chaves_do_google_indisponiveis` | ERROR | `tipo_do_erro`, `duracao_ms` | P6, A10 | ⬜ (hoje a falha de rede ao buscar as chaves vira erro 500 no login pelo Google; precisa virar 503 com este evento) |
-| `sessao_renovada` / `sessao_encerrada` | INFO | – | P6 | ⬜ |
+| `login_recusado` | INFO | `metodo` (`senha` ou `google`), `motivo`: `conta_inexistente`, `senha_errada`, `conta_sem_senha` (conta criada pelo Google tentando senha), `email_nao_verificado`, `google_mal_formado`, `google_algoritmo`, `google_chave_desconhecida`, `google_assinatura`, `google_emissor`, `google_publico`, `google_vencido`, `google_email_nao_verificado`, `google_nao_configurado`, `google_indisponivel`. A pessoa vê a mesma mensagem para `conta_inexistente` e `senha_errada`; só o log separa | P6, A11, A12 | ✅ |
+| `cadastro_recusado` | INFO | `motivo`: `email_invalido`, `nome_invalido`, `senha_invalida`, `conta_ja_existe`, `email_indisponivel` | P6 | ✅ |
+| `chaves_do_google_atualizadas` | INFO | quantidade de chaves, `duracao_ms` | P6 | ✅ |
+| `chaves_do_google_indisponiveis` | ERROR | `tipo_do_erro`, `duracao_ms` | P6, A10 | ✅ (o login pelo Google responde 503) |
+| `sessao_renovada` / `sessao_encerrada` | INFO | – | P6 | ✅ |
 
 **O que nunca vai para esses logs:** o e-mail da pessoa, o nome, a senha, o ID token do Google, o `sub` do Google, o token de verificação e o link com ele. O evento `email_de_verificacao_local` (que escreve o link no log) só existe no ambiente `local` sem SMTP; na produção, sem SMTP, o cadastro responde 503. Para contar pessoas distintas, vale o `pessoa_hash` da seção 4.
 
@@ -321,7 +322,7 @@ As regras ficam em `k8s/observabilidade/grafana/alertas/`, provisionadas. Todo a
 | **A9. E-mail de verificação falhando** | 3 ou mais `email_de_verificacao_falhou` em 15 min, ou mais de 20% de falhas sobre os envios em 1 hora com pelo menos 5 envios | crítico |
 | **A10. Credencial do Google recusada** | Qualquer `email_de_verificacao_falhou` com `codigo_smtp` 535 (senha de app revogada ou trocada), ou 2 ou mais `chaves_do_google_indisponiveis` em 15 min | crítico |
 | **A11. Login pelo Google quebrado** | Mais de 50% de `login_recusado` com `metodo` `google` sobre as tentativas pelo Google em 1 hora, com pelo menos 5 tentativas (client ID trocado, origem não autorizada no Google Cloud ou app em modo Teste) | aviso |
-| **A12. Tentativas de senha em sequência** | Mais de 20 `login_recusado` com `motivo` `senha_errada` em 10 min (o limite de requisições já barra cada IP; o alerta mostra o ataque espalhado) | aviso |
+| **A12. Tentativas de senha em sequência** | Mais de 20 `login_recusado` com `motivo` `senha_errada` ou `conta_inexistente` em 10 min (o limite de requisições já barra cada IP; o alerta mostra o ataque espalhado) | aviso |
 
 Exemplo da A10 (senha de app recusada pelo Gmail) em LogQL:
 

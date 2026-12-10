@@ -200,7 +200,9 @@ class VerificadorDoGoogleJwks:
                 },
             )
         if kid not in self._chaves:
-            raise TokenDoGoogleInvalido("Chave do Google desconhecida.")
+            raise TokenDoGoogleInvalido(
+                "Chave do Google desconhecida.", "google_chave_desconhecida"
+            )
         return self._chaves[kid]
 
     def verificar(self, id_token: str) -> DadosDoGoogle:
@@ -214,9 +216,13 @@ class VerificadorDoGoogleJwks:
             dados = json.loads(_de_b64(corpo_b64))
             assinatura = _de_b64(assinatura_b64)
         except (ValueError, TypeError, AttributeError) as erro:
-            raise TokenDoGoogleInvalido("Token do Google mal formado.") from erro
+            raise TokenDoGoogleInvalido(
+                "Token do Google mal formado.", "google_mal_formado"
+            ) from erro
         if cabecalho.get("alg") != "RS256":
-            raise TokenDoGoogleInvalido("Algoritmo do token do Google não aceito.")
+            raise TokenDoGoogleInvalido(
+                "Algoritmo do token do Google não aceito.", "google_algoritmo"
+            )
         try:
             self._chave(cabecalho.get("kid", "")).verify(
                 assinatura,
@@ -225,13 +231,19 @@ class VerificadorDoGoogleJwks:
                 hashes.SHA256(),
             )
         except InvalidSignature as erro:
-            raise TokenDoGoogleInvalido("Assinatura do Google inválida.") from erro
+            raise TokenDoGoogleInvalido(
+                "Assinatura do Google inválida.", "google_assinatura"
+            ) from erro
         if dados.get("iss") not in EMISSORES_DO_GOOGLE:
-            raise TokenDoGoogleInvalido("Emissor do token não é o Google.")
+            raise TokenDoGoogleInvalido(
+                "Emissor do token não é o Google.", "google_emissor"
+            )
         if dados.get("aud") != self._client_id:
-            raise TokenDoGoogleInvalido("O token do Google é de outro aplicativo.")
+            raise TokenDoGoogleInvalido(
+                "O token do Google é de outro aplicativo.", "google_publico"
+            )
         if not isinstance(dados.get("exp"), int) or dados["exp"] <= self._relogio():
-            raise TokenDoGoogleInvalido("O token do Google venceu.")
+            raise TokenDoGoogleInvalido("O token do Google venceu.", "google_vencido")
         verificado = dados.get("email_verified") in (True, "true")
         return DadosDoGoogle(
             sub=str(dados.get("sub", "")),

@@ -142,3 +142,68 @@ def test_sem_as_chaves_do_google_a_rota_responde_503(estado, monkeypatch):
     )
 
     assert "indisponível" in _problema(resposta, 503)["detail"]
+
+
+def _motivos(caplog, evento):
+    return [
+        (getattr(r, "metodo", None), r.motivo)
+        for r in caplog.records
+        if getattr(r, "evento", None) == evento
+    ]
+
+
+def test_motivo_de_cada_recusa_vai_para_o_log(estado, caplog):
+    import logging
+
+    from tests.bdd.test_feedback_e_llmops import _token_do_google
+
+    cliente = estado["cliente"]
+    entrar = {"email": "ana@exemplo.test", "senha": "senha-forte-1"}
+    with caplog.at_level(logging.INFO, logger="economia.api.auth"):
+        cliente.post("/api/v1/auth/login", json=entrar)
+        cliente.post("/api/v1/auth/cadastro", json=CADASTRO)
+        cliente.post("/api/v1/auth/login", json=entrar)
+        cliente.post("/api/v1/auth/cadastro", json=CADASTRO)
+        cliente.post("/api/v1/auth/cadastro", json={**CADASTRO, "senha": "curta"})
+        _, link = estado["emails"].enviados[0]
+        cliente.get(link.replace("http://testserver", ""), follow_redirects=False)
+        cliente.post("/api/v1/auth/login", json={**entrar, "senha": "outra-senha-9"})
+        cliente.post(
+            "/api/v1/auth/google",
+            json={
+                "id_token": _token_do_google(
+                    estado["chave_do_google"], "bia@exemplo.test", aud="outro"
+                )
+            },
+        )
+        cliente.post(
+            "/api/v1/auth/google",
+            json={
+                "id_token": _token_do_google(
+                    estado["chave_do_google"], "bia@exemplo.test"
+                )
+            },
+        )
+        cliente.post(
+            "/api/v1/auth/login",
+            json={"email": "bia@exemplo.test", "senha": "senha-forte-1"},
+        )
+
+    assert _motivos(caplog, "login_recusado") == [
+        ("senha", "conta_inexistente"),
+        ("senha", "email_nao_verificado"),
+        ("senha", "senha_errada"),
+        ("google", "google_publico"),
+        ("senha", "conta_sem_senha"),
+    ]
+    assert _motivos(caplog, "cadastro_recusado") == [
+        (None, "conta_ja_existe"),
+        (None, "senha_invalida"),
+    ]
+    assert ("google",) == tuple(
+        r.metodo
+        for r in caplog.records
+        if getattr(r, "evento", None) == "conta_criada" and r.metodo == "google"
+    )
+    # o motivo é só para o log: a pessoa vê a mesma mensagem para conta inexistente e senha errada
+    assert "ana@exemplo.test" not in "".join(r.getMessage() for r in caplog.records)
