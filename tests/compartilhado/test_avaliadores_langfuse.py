@@ -5,6 +5,7 @@ import pytest
 from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
     AVALIADORES,
     NOME_DA_REGRA,
+    REGRA_LOCAL,
     ApiDoLangfuse,
     SemConexaoDoGemini,
     corpo_da_regra,
@@ -121,16 +122,16 @@ def test_criar_de_novo_atualiza_em_vez_de_duplicar():
     api = ApiFalsa()
 
     primeira = criar_avaliadores(
-        ApiDoLangfuse(api), "gemini-2.5-flash", 0.2, ["local"], carregar
+        ApiDoLangfuse(api), "gemini-2.5-flash", 0.2, 1.0, carregar
     )
     segunda = criar_avaliadores(
-        ApiDoLangfuse(api), "gemini-2.5-pro", 0.2, ["local"], carregar
+        ApiDoLangfuse(api), "gemini-2.5-pro", 0.2, 1.0, carregar
     )
 
     assert primeira == segunda
     assert NOME_DA_REGRA in segunda
     assert len(api.evaluators.itens) == 2
-    assert len(api.evaluation_rules.itens) == 1
+    assert len(api.evaluation_rules.itens) == 2
     modelos = {a.model_config_.model for a in api.evaluators.itens.values()}
     assert modelos == {"gemini-2.5-pro"}
     prompts = {a.prompt for a in api.evaluators.itens.values()}
@@ -140,31 +141,31 @@ def test_criar_de_novo_atualiza_em_vez_de_duplicar():
 def test_sem_gemini_nada_e_criado():
     api = ApiFalsa(conexoes=())
     with pytest.raises(SemConexaoDoGemini):
-        criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, ["local"], carregar)
+        criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, 1.0, carregar)
     assert api.evaluators.itens == {}
 
 
 def test_evaluator_sem_mudanca_nao_e_atualizado():
     """Atualizar faz o Langfuse validar o modelo de novo, o que pode levar 95 s."""
     api = ApiFalsa()
-    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, ["local"], carregar)
+    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, 1.0, carregar)
     escritas = api.evaluators.escritas
 
-    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, ["local"], carregar)
+    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, 1.0, carregar)
 
     assert api.evaluators.escritas == escritas
 
 
 def test_evaluator_pausado_e_atualizado_mesmo_sem_mudanca():
     api = ApiFalsa()
-    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, ["local"], carregar)
+    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, 1.0, carregar)
     relevancia = next(
         a for a in api.evaluators.itens.values() if a.name == "relevancia"
     )
     relevancia.status = "paused"
     escritas = api.evaluators.escritas
 
-    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, ["local"], carregar)
+    criar_avaliadores(ApiDoLangfuse(api), "gemini-3.8-flash", 0.2, 1.0, carregar)
 
     assert api.evaluators.escritas == escritas + 1
     assert relevancia.status == "paused"  # o objeto antigo; o novo está ativo
@@ -200,13 +201,14 @@ def test_ponta_a_ponta_cria_tres_avaliadores_e_duas_regras_so_no_ambiente_propri
     )
 
     api = ApiFalsa()
-    criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, ["producao", "local"], carregar)
+    criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, 1.0, carregar)
 
     ids = criar_avaliacao_ponta_a_ponta(ApiDoLangfuse(api), "m", carregar)
 
     regras = {r.name: r for r in api.evaluation_rules.itens.values()}
     assert set(regras) == {
         NOME_DA_REGRA,
+        REGRA_LOCAL,
         REGRA_PONTA_A_PONTA_RECEITAS,
         REGRA_PONTA_A_PONTA_VERIFICACAO,
     }
@@ -273,3 +275,20 @@ def test_criar_com_o_provedor_configurado_nao_volta_para_o_gemini():
         for a in api.evaluators.itens.values()
     }
     assert configs == {("deepseek", "deepseek-flash")}
+
+
+# --- uma regra por ambiente --------------------------------------------------------------
+
+
+def test_producao_e_desenvolvimento_tem_regras_separadas():
+    api = ApiFalsa()
+
+    criar_avaliadores(ApiDoLangfuse(api), "m", 0.2, 1.0, carregar)
+
+    regras = {r.name: r for r in api.evaluation_rules.itens.values()}
+    ambientes = {
+        nome: next(f.value for f in regra.filter if f.column == "environment")
+        for nome, regra in regras.items()
+    }
+    assert ambientes == {NOME_DA_REGRA: ["producao"], REGRA_LOCAL: ["local"]}
+    assert (regras[NOME_DA_REGRA].sampling, regras[REGRA_LOCAL].sampling) == (0.2, 1.0)

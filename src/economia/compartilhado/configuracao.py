@@ -70,8 +70,9 @@ class Configuracao(BaseSettings):
     langfuse_provedor_juiz: str | None = None
     # modelo do juiz nessa conexão (ex.: deepseek-flash, gemini-3.6-flash)
     langfuse_modelo_juiz: str = "gemini-3.6-flash"
-    # ambientes cujas perguntas o juiz avalia
-    langfuse_ambientes_juiz: list[str] = ["producao", "local"]
+    # fração das perguntas do desenvolvimento (ambiente local) avaliada pelo juiz, numa regra
+    # própria, separada da produção
+    langfuse_amostra_juiz_local: float = Field(default=1.0, ge=0.0, le=1.0)
 
     # Redis e processamento assíncrono de documentos
     redis_url: str = "redis://localhost:6379/0"
@@ -97,6 +98,33 @@ class Configuracao(BaseSettings):
     limiar_confianca_pagina: float = Field(default=0.75, ge=0.0, le=1.0)
     # prompt do Recibaldo que monta os itens quando as regras não fecham a soma com o total
     prompt_estruturacao_itens: str = "estruturar_itens"
+
+    # Logs em JSON no stdout (G10), ligados na produção. `versao` é o commit do deploy
+    logs_em_json: bool = False
+    nivel_de_log: str = "INFO"
+    versao: str = "desconhecida"
+    # Limite de requisições por minuto (H5), por identificador anônimo e por IP, com
+    # contadores no Redis. As rotas com LLM (POST de perguntas, verificações, conversas e
+    # documentos) têm o limite menor
+    limite_de_requisicoes_ativo: bool = True
+    limite_por_minuto_com_llm: int = Field(default=10, ge=1)
+    limite_por_minuto: int = Field(default=60, ge=1)
+    # Sem o aceite da versão atual do termo de consentimento, os agentes respondem 403 (H6).
+    # Desligado só nos testes e na API de teste da avaliação de ponta a ponta
+    consentimento_obrigatorio: bool = True
+
+    # Contas (fase 2b): o segredo do JWT é obrigatório fora do ambiente local (no local, sem
+    # ele, cada processo sorteia um e as sessões caem ao reiniciar). `url_do_frontend` monta o
+    # link do e-mail de verificação e decide se o cookie de renovação é Secure (https)
+    jwt_segredo: str | None = None
+    url_do_frontend: str = "http://localhost:5173"
+    google_client_id: str | None = None
+    # SMTP do e-mail de verificação. No ambiente local sem SMTP, o link sai no log da API
+    smtp_host: str | None = None
+    smtp_porta: int = 587
+    smtp_usuario: str = ""
+    smtp_senha: str = ""
+    email_remetente: str = "EconoMIA <nao-responda@economia.local>"
 
     # PostgreSQL (gasto do mês, RN33). Migrações em migracoes/ com o Flyway. A senha vem só
     # da variável DATABASE_URL (no compose, montada a partir de POSTGRES_PASSWORD)

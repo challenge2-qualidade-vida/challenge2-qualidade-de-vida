@@ -16,15 +16,44 @@ def sem_langfuse_real(request, monkeypatch, tmp_path):
     from economia.compartilhado.infraestrutura import prompts_langfuse
 
     monkeypatch.setattr(prompts_langfuse, "PASTA_DO_CACHE", tmp_path / "cache")
+    # o limite de requisições e o consentimento têm testes próprios, que os ligam
+    monkeypatch.setenv("LIMITE_DE_REQUISICOES_ATIVO", "false")
+    monkeypatch.setenv("CONSENTIMENTO_OBRIGATORIO", "false")
     if request.node.get_closest_marker("langfuse") is None:
         monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
         monkeypatch.setenv("LANGFUSE_SECRET_KEY", "")
-    caches = (obter_configuracao, obter_langfuse, _fabrica_do_caso_de_uso)
+    from economia.api import avaliacoes
+
+    # as respostas emitidas para a avaliação da pessoa ficam num Redis em memória
+    redis_em_memoria = RedisEmMemoria()
+    monkeypatch.setattr(avaliacoes, "_cliente_redis", lambda: redis_em_memoria)
+    caches = (
+        obter_configuracao,
+        obter_langfuse,
+        _fabrica_do_caso_de_uso,
+        avaliacoes.obter_avaliar_resposta,
+    )
     for cache in caches:
         cache.cache_clear()
     yield
     for cache in caches:
         cache.cache_clear()
+
+
+class RedisEmMemoria:
+    """Dublê do Redis com o que a API usa: get, set (com validade ignorada) e ping."""
+
+    def __init__(self):
+        self.dados: dict[str, str] = {}
+
+    def get(self, chave):
+        return self.dados.get(chave)
+
+    def set(self, chave, valor, ex=None):
+        self.dados[chave] = valor
+
+    def ping(self):
+        return True
 
 
 class PromptsFalsos:

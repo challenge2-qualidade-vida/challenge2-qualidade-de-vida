@@ -5,8 +5,9 @@ seguem os nomes dos modelos do SDK (snake_case); o SDK converte para o formato d
 
 Dois evaluators, fidelidade e relevância, com os prompts `juiz/fidelidade` e `juiz/relevancia`
 do prompt management do Langfuse (rótulo `production`), e
-uma regra de avaliação que os aplica à observação raiz de cada pergunta (`miau-ricio.pergunta`),
-numa amostra do tráfego real (20%, por conta do custo).
+duas regras de avaliação que os aplicam à observação raiz de cada pergunta (`miau-ricio.pergunta`):
+uma para a produção, numa amostra do tráfego real (20%, por conta do custo), e outra para o
+desenvolvimento (ambiente `local`), com amostra própria, para as notas não se misturarem.
 
 O modelo juiz é o Gemini, pela LLM Connection do projeto. A chave do Gemini é cadastrada por
 uma pessoa da equipe na interface do Langfuse e nunca passa pelo repositório.
@@ -21,6 +22,10 @@ from typing import Any
 # adaptadores do Langfuse que servem o Gemini
 ADAPTADORES_DO_GEMINI = ("google-ai-studio", "google-vertex-ai")
 NOME_DA_REGRA = "miau-ricio: juiz no tráfego real"
+# o desenvolvimento tem a sua regra, para as notas do local não se misturarem com as da produção
+REGRA_LOCAL = "miau-ricio: juiz no desenvolvimento"
+AMBIENTE_PRODUCAO = "producao"
+AMBIENTE_LOCAL = "local"
 OBSERVACAO_AVALIADA = "miau-ricio.pergunta"
 
 OBSERVACAO_DA_VERIFICACAO = "verificacao.alegacao"
@@ -329,17 +334,24 @@ def criar_avaliadores(
     api: ApiDoLangfuse,
     modelo: str,
     amostra: float,
-    ambientes: Sequence[str],
+    amostra_local: float,
     carregar_prompt: Callable[[str, str], str],
     provedor: str | None = None,
 ) -> dict[str, str]:
-    """Cria ou atualiza os evaluators e a regra. Devolve nome → id, com a regra no fim.
+    """Cria ou atualiza os evaluators e as duas regras: a da produção (`amostra`) e a do
+    desenvolvimento (`amostra_local`). Devolve nome → id, com as regras no fim.
 
     `carregar_prompt(agente, nome)` lê o prompt do juiz (`PromptsDoLangfuse.carregar`).
     """
     ids = _garantir_avaliadores(api, AVALIADORES, modelo, carregar_prompt, provedor)
-    regra = corpo_da_regra(list(ids.values()), amostra, ambientes)
-    ids[NOME_DA_REGRA] = _garantir_regra(api, regra, api.regras())
+    avaliadores = list(ids.values())
+    regras = api.regras()
+    for nome, valor, ambiente in (
+        (NOME_DA_REGRA, amostra, AMBIENTE_PRODUCAO),
+        (REGRA_LOCAL, amostra_local, AMBIENTE_LOCAL),
+    ):
+        corpo = corpo_da_regra(avaliadores, valor, [ambiente], nome=nome)
+        ids[nome] = _garantir_regra(api, corpo, regras)
     return ids
 
 
