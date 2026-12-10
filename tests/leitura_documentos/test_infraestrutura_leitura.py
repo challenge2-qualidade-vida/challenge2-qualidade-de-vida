@@ -1,4 +1,4 @@
-"""Infraestrutura da leitura de notas: OCR, gasto no PostgreSQL e o worker (spec 93).
+"""Infraestrutura da leitura de notas: OCR e worker (spec 93).
 
 Os modelos de OCR e o banco são trocados por dublês: os testes não baixam pesos nem
 precisam de PostgreSQL.
@@ -13,9 +13,6 @@ from PIL import Image
 from economia.leitura_documentos.aplicacao.ler_nota_fiscal import ResultadoDaLeitura
 from economia.leitura_documentos.dominio.nota_fiscal import MecanismoDeLeitura, NotaLida
 from economia.leitura_documentos.infraestrutura import ocr
-from economia.leitura_documentos.infraestrutura.repositorio_gastos_postgres import (
-    RepositorioDeGastosPostgres,
-)
 from economia.worker import processar_documento as worker
 
 # --- OCR -----------------------------------------------------------------------------
@@ -109,69 +106,24 @@ def test_rapidocr_le_a_pagina_desvirada(monkeypatch):
     assert ocr.LeitorRapidOCR().ler_pagina(None).linhas == ()
 
 
-# --- gasto do mês no PostgreSQL ------------------------------------------------------
-
-
-class EngineFalso:
-    def __init__(self) -> None:
-        self.comandos = []
-
-    def begin(self):
-        engine = self
-
-        class Conexao:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                return False
-
-            def execute(self, comando):
-                engine.comandos.append(comando)
-                return SimpleNamespace(scalar_one=lambda: 7212)
-
-        return Conexao()
-
-
-def test_gasto_soma_com_upsert():
-    engine = EngineFalso()
-    repositorio = RepositorioDeGastosPostgres(engine)
-    acumulado = repositorio.somar(
-        "3f2b8c1e-7a4d-4e9b-9c2a-5d6e7f8a9b0c", "2026-11", "mercado", 3606
-    )
-    assert acumulado == 7212
-    sql = str(engine.comandos[0].compile(dialect=_postgres()))
-    assert "ON CONFLICT" in sql
-    assert "gasto_do_mes.valor_centavos +" in sql
-
-
-def test_gasto_recusa_identificador_fora_do_padrao():
-    import pytest
-
-    with pytest.raises(ValueError):
-        RepositorioDeGastosPostgres(EngineFalso()).somar("x", "2026-11", "mercado", 1)
-
-
-def test_repositorio_criado_pela_url():
-    repositorio = RepositorioDeGastosPostgres.criar(
-        "postgresql+psycopg://u@localhost/db"
-    )
-    assert repositorio._engine.url.database == "db"
-
-
-def _postgres():
-    from sqlalchemy.dialects import postgresql
-
-    return postgresql.dialect()
-
-
 # --- worker -------------------------------------------------------------------------
 
 
 def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
     class Caso:
-        def executar(self, caminho, pergunta, identificador):
-            self.chamada = (caminho, pergunta, identificador)
+        def executar(
+            self,
+            caminho,
+            pergunta,
+            identificador,
+            documento_id=None,
+        ):
+            self.chamada = (
+                caminho,
+                pergunta,
+                identificador,
+                documento_id,
+            )
             return ResultadoDaLeitura(
                 "concluido",
                 NotaLida(itens=[]),
@@ -183,6 +135,7 @@ def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
 
     caso = Caso()
     monkeypatch.setattr(worker, "_caso_ler_nota", lambda: caso)
+
     arquivo = {
         "documento_id": "d1",
         "pergunta": "quanto gastei?",
@@ -190,8 +143,15 @@ def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
         "tipo": "imagem",
         "identificador": "pessoa",
     }
+
     estado = worker.processar_imagem(arquivo)
-    assert caso.chamada[1:] == ("quanto gastei?", "pessoa")
+
+    assert caso.chamada == (
+        arquivo["caminho_arquivo"],
+        "quanto gastei?",
+        "pessoa",
+        "d1",
+    )
     assert estado["status"] == "concluido"
     assert estado["resposta"] == "Li uma nota"
     assert estado["nota"]["itens"] == []
@@ -223,9 +183,30 @@ def test_responder_miau_ricio_com_e_sem_resultado(monkeypatch):
     assert responder.responder("x") == "Receita\n\nFontes:\n- Guia alimentar (2014)"
 
 
-def test_sem_postgres_o_gasto_fica_de_fora(monkeypatch):
+def test_factory_publicador_propaga_falha_ao_criar_repositorio(monkeypatch):
+    import pytest
+
+    from economia.financas.infraestrutura.repositorio_gastos_postgres import (
+        RepositorioDeGastosPostgres,
+    )
+
     def quebrar(url):
         raise RuntimeError("sem banco")
 
-    monkeypatch.setattr(RepositorioDeGastosPostgres, "criar", staticmethod(quebrar))
-    assert worker._repositorio_de_gastos(SimpleNamespace(database_url="x")) is None
+    worker._publicador_de_eventos.cache_clear()
+    monkeypatch.setattr(
+        worker,
+        "obter_configuracao",
+        lambda: SimpleNamespace(database_url="postgresql+psycopg://u@localhost/db"),
+    )
+    monkeypatch.setattr(
+        RepositorioDeGastosPostgres,
+        "criar",
+        staticmethod(quebrar),
+    )
+
+    try:
+        with pytest.raises(RuntimeError, match="sem banco"):
+            worker._publicador_de_eventos()
+    finally:
+        worker._publicador_de_eventos.cache_clear()

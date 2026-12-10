@@ -1,11 +1,19 @@
 """Worker RQ responsável pelo ciclo de vida dos documentos enviados."""
 
 import logging
+from dataclasses import asdict
 from functools import cache
 
 from redis import Redis
 
 from economia.compartilhado.configuracao import obter_configuracao
+from economia.compartilhado.eventos import ExtracaoRevisada
+from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
+    PublicadorDeEventosEmMemoria,
+)
+from economia.financas.infraestrutura.assinante_extracao_revisada import (
+    criar_assinante_de_gastos,
+)
 from economia.leitura_documentos.aplicacao.portas_documentos import (
     ArquivoParaProcessamento,
     RepositorioEstadoDocumento,
@@ -17,6 +25,37 @@ from economia.leitura_documentos.infraestrutura.repositorio_estado_documento_red
 logger = logging.getLogger(__name__)
 
 MENSAGEM_ERRO_GENERICA = "Não foi possível processar o documento enviado."
+
+
+def _publicar_extracao_revisada(
+    evento_dict: dict[str, object],
+    publicador: PublicadorDeEventosEmMemoria,
+) -> tuple[object | None, ...]:
+    """Reconstrói e publica o evento de extração revisada."""
+
+    dados = dict(evento_dict)
+    dados["alimentos"] = tuple(dados["alimentos"])
+
+    evento = ExtracaoRevisada(**dados)
+    return publicador.publicar(evento)
+
+
+@cache
+def _publicador_de_eventos() -> PublicadorDeEventosEmMemoria:
+    """Monta o publicador com o assinante financeiro uma vez por processo."""
+
+    configuracao = obter_configuracao()
+
+    from economia.financas.infraestrutura.repositorio_gastos_postgres import (
+        RepositorioDeGastosPostgres,
+    )
+
+    repositorio = RepositorioDeGastosPostgres.criar(configuracao.database_url)
+
+    publicador = PublicadorDeEventosEmMemoria()
+    publicador.assinar(criar_assinante_de_gastos(repositorio))
+
+    return publicador
 
 
 class ProcessadorDocumentoIndisponivel(Exception):
@@ -40,6 +79,7 @@ def processar_imagem(arquivo: ArquivoParaProcessamento) -> dict[str, object]:
         arquivo["caminho_arquivo"],
         arquivo["pergunta"],
         arquivo.get("identificador"),
+        documento_id=arquivo["documento_id"],
     )
     return {
         "status": resultado.status,
@@ -50,6 +90,7 @@ def processar_imagem(arquivo: ArquivoParaProcessamento) -> dict[str, object]:
         "gasto_do_mes": resultado.gasto_do_mes,
         "itens": [],
         "mensagem_erro": None,
+        "evento": asdict(resultado.evento) if resultado.evento else None,
     }
 
 
@@ -64,7 +105,7 @@ class ResponderMiauRicio:
 
         resposta = self._fabricar().responder(pergunta)
         if not resposta.encontrou:
-            return None  # RN11: a base não tem a informação
+            return None
         if not resposta.trechos:
             return resposta.texto
         fontes = "\n".join(f"- {formatar_fonte(t)}" for t in resposta.trechos)
@@ -96,23 +137,9 @@ def _caso_ler_nota():
         fallback=LeitorRapidOCR(),
         estruturador=estruturador,
         receitas=ResponderMiauRicio(criar_fabrica_da_api(configuracao)),
-        gastos=_repositorio_de_gastos(configuracao),
         limiar_confianca=configuracao.limiar_confianca_leitura,
         limiar_pagina=configuracao.limiar_confianca_pagina,
     )
-
-
-def _repositorio_de_gastos(configuracao):
-    """Gasto do mês no PostgreSQL; sem banco, a nota é lida e o gasto fica de fora."""
-    try:
-        from economia.leitura_documentos.infraestrutura.repositorio_gastos_postgres import (
-            RepositorioDeGastosPostgres,
-        )
-
-        return RepositorioDeGastosPostgres.criar(configuracao.database_url)
-    except Exception:
-        logger.exception("PostgreSQL indisponível: o gasto do mês não será registrado")
-        return None
 
 
 def _obter_repositorio() -> RepositorioEstadoDocumento:
@@ -145,9 +172,33 @@ def executar_tarefa_documento(
     arquivo: ArquivoParaProcessamento,
     repositorio: RepositorioEstadoDocumento,
 ) -> str:
-    """Executa o ciclo de processamento usando um repositório recebido."""
+    """Executa o processamento e publica evento persistido após salvar o estado."""
 
     documento_id = arquivo["documento_id"]
+    estado_anterior = repositorio.obter(documento_id)
+
+    if estado_anterior and estado_anterior.get("evento_publicado", False):
+        return documento_id
+
+    evento_pendente = (
+        estado_anterior.get("evento_pendente") if estado_anterior is not None else None
+    )
+
+    if (
+        estado_anterior
+        and estado_anterior.get("status") == "concluido"
+        and isinstance(evento_pendente, dict)
+    ):
+        _publicar_extracao_revisada(
+            evento_pendente,
+            _publicador_de_eventos(),
+        )
+        atualizacao_final: dict[str, object] = {
+            "evento_publicado": True,
+            "evento_pendente": None,
+        }
+        repositorio.atualizar(documento_id, atualizacao_final)
+        return documento_id
 
     try:
         repositorio.atualizar(
@@ -157,7 +208,6 @@ def executar_tarefa_documento(
 
         resposta = _executar_extracao(arquivo)
 
-        # imagem: o processador já devolve o estado final (nota, resposta, gasto)
         atualizacoes = (
             resposta
             if isinstance(resposta, dict)
@@ -168,9 +218,12 @@ def executar_tarefa_documento(
                 "mensagem_erro": None,
             }
         )
-        repositorio.atualizar(documento_id, atualizacoes)
 
-        return documento_id
+        evento_dict = atualizacoes.pop("evento", None)
+        if evento_dict is not None:
+            atualizacoes["evento_pendente"] = evento_dict
+
+        repositorio.atualizar(documento_id, atualizacoes)
 
     except Exception:
         logger.exception(
@@ -193,6 +246,21 @@ def executar_tarefa_documento(
             )
 
         raise
+
+    if atualizacoes.get("status") == "concluido" and isinstance(evento_dict, dict):
+        _publicar_extracao_revisada(
+            evento_dict,
+            _publicador_de_eventos(),
+        )
+
+        atualizacao_final = {
+            "evento_publicado": True,
+            "evento_pendente": None,
+        }
+
+        repositorio.atualizar(documento_id, atualizacao_final)
+
+    return documento_id
 
 
 def processar_documento(

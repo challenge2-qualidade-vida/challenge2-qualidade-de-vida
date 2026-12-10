@@ -1,6 +1,7 @@
 """Testes do worker responsável pelo processamento de documentos."""
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -16,16 +17,18 @@ class RepositorioFake:
 
     def __init__(self) -> None:
         self.atualizacoes: list[tuple[str, dict[str, object]]] = []
+        self.estados: dict[str, dict[str, object]] = {}
 
     def salvar(
         self,
         estado: EstadoDocumento,
         ttl_segundos: int | None = None,
     ) -> None:
-        pass
+        self.estados[estado["documento_id"]] = dict(estado)
 
     def obter(self, documento_id: str) -> EstadoDocumento | None:
-        return None
+        estado = self.estados.get(documento_id)
+        return cast(EstadoDocumento | None, estado)
 
     def atualizar(
         self,
@@ -34,9 +37,11 @@ class RepositorioFake:
         ttl_segundos: int | None = None,
     ) -> None:
         self.atualizacoes.append((documento_id, atualizacoes))
+        estado = self.estados.setdefault(documento_id, {})
+        estado.update(atualizacoes)
 
     def excluir(self, documento_id: str) -> None:
-        pass
+        self.estados.pop(documento_id, None)
 
 
 @pytest.fixture
@@ -257,3 +262,236 @@ def test_remove_arquivo_se_redis_indisponivel(
         worker.processar_documento(arquivo_temporario)
 
     assert not caminho.exists()
+
+
+def test_publica_evento_ao_concluir_documento(
+    arquivo_temporario: ArquivoParaProcessamento,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deve publicar o evento e marcar o estado após a conclusão."""
+
+    repositorio = RepositorioFake()
+
+    class PublicadorFake:
+        def __init__(self) -> None:
+            self.eventos = []
+
+        def publicar(self, evento):
+            self.eventos.append(evento)
+            return ()
+
+    publicador = PublicadorFake()
+
+    monkeypatch.setattr(
+        worker,
+        "_executar_extracao",
+        lambda arquivo: {
+            "status": "concluido",
+            "resposta": "Documento revisado",
+            "itens": [],
+            "mensagem_erro": None,
+            "evento": {
+                "documento_id": "doc-123",
+                "identificador": "123456",
+                "categoria": "mercado",
+                "mes": "2026-12",
+                "mes_presumido": False,
+                "total_centavos": 15000,
+                "revisada_pela_pessoa": False,
+                "alimentos": ["arroz", "feijão"],
+            },
+        },
+    )
+    monkeypatch.setattr(
+        worker,
+        "_publicador_de_eventos",
+        lambda: publicador,
+    )
+
+    worker.executar_tarefa_documento(
+        arquivo_temporario,
+        repositorio,
+    )
+
+    assert len(publicador.eventos) == 1
+    assert publicador.eventos[0].documento_id == "doc-123"
+    assert repositorio.estados["doc-123"]["evento_publicado"] is True
+
+
+def test_nao_publica_evento_ja_publicado(
+    arquivo_temporario: ArquivoParaProcessamento,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Não deve publicar novamente um evento já registrado."""
+
+    repositorio = RepositorioFake()
+    repositorio.estados["doc-123"] = {
+        "documento_id": "doc-123",
+        "evento_publicado": True,
+    }
+
+    class PublicadorFake:
+        def __init__(self) -> None:
+            self.eventos = []
+
+        def publicar(self, evento):
+            self.eventos.append(evento)
+            return ()
+
+    publicador = PublicadorFake()
+
+    monkeypatch.setattr(
+        worker,
+        "_executar_extracao",
+        lambda arquivo: {
+            "status": "concluido",
+            "resposta": "Documento revisado",
+            "itens": [],
+            "mensagem_erro": None,
+            "evento": {
+                "documento_id": "doc-123",
+                "identificador": "123456",
+                "categoria": "mercado",
+                "mes": "2026-12",
+                "mes_presumido": False,
+                "total_centavos": 15000,
+                "revisada_pela_pessoa": False,
+                "alimentos": ["arroz"],
+            },
+        },
+    )
+    monkeypatch.setattr(
+        worker,
+        "_publicador_de_eventos",
+        lambda: publicador,
+    )
+
+    worker.executar_tarefa_documento(
+        arquivo_temporario,
+        repositorio,
+    )
+
+    assert publicador.eventos == []
+    assert repositorio.estados["doc-123"]["evento_publicado"] is True
+
+
+def test_falha_na_publicacao_nao_marca_evento_como_publicado(
+    arquivo_temporario: ArquivoParaProcessamento,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deve propagar a falha e manter a flag sem confirmação."""
+
+    repositorio = RepositorioFake()
+
+    class PublicadorFake:
+        def publicar(self, evento):
+            raise RuntimeError("Falha no assinante")
+
+    monkeypatch.setattr(
+        worker,
+        "_executar_extracao",
+        lambda arquivo: {
+            "status": "concluido",
+            "resposta": "Documento revisado",
+            "itens": [],
+            "mensagem_erro": None,
+            "evento": {
+                "documento_id": "doc-123",
+                "identificador": "123456",
+                "categoria": "mercado",
+                "mes": "2026-12",
+                "mes_presumido": False,
+                "total_centavos": 15000,
+                "revisada_pela_pessoa": False,
+                "alimentos": ["arroz"],
+            },
+        },
+    )
+    monkeypatch.setattr(
+        worker,
+        "_publicador_de_eventos",
+        lambda: PublicadorFake(),
+    )
+
+    with pytest.raises(RuntimeError, match="Falha no assinante"):
+        worker.executar_tarefa_documento(
+            arquivo_temporario,
+            repositorio,
+        )
+
+    assert repositorio.estados["doc-123"]["status"] == "concluido"
+    assert repositorio.estados["doc-123"].get("evento_publicado", False) is False
+
+
+def test_retry_publica_evento_apos_falha_anterior(
+    arquivo_temporario: ArquivoParaProcessamento,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deve permitir nova publicação após uma tentativa que falhou."""
+
+    repositorio = RepositorioFake()
+    tentativas = {"extracao": 0}
+
+    class PublicadorFake:
+        def __init__(self) -> None:
+            self.tentativas = 0
+            self.eventos = []
+
+        def publicar(self, evento):
+            self.tentativas += 1
+
+            if self.tentativas == 1:
+                raise RuntimeError("Falha temporária no assinante")
+
+            self.eventos.append(evento)
+            return ()
+
+    publicador = PublicadorFake()
+
+    def extracao_fake(arquivo):
+        tentativas["extracao"] += 1
+        return {
+            "status": "concluido",
+            "resposta": "Documento revisado",
+            "itens": [],
+            "mensagem_erro": None,
+            "evento": {
+                "documento_id": "doc-123",
+                "identificador": "123456",
+                "categoria": "mercado",
+                "mes": "2026-12",
+                "mes_presumido": False,
+                "total_centavos": 15000,
+                "revisada_pela_pessoa": True,
+                "alimentos": ["arroz"],
+            },
+        }
+
+    monkeypatch.setattr(
+        worker,
+        "_executar_extracao",
+        extracao_fake,
+    )
+    monkeypatch.setattr(
+        worker,
+        "_publicador_de_eventos",
+        lambda: publicador,
+    )
+
+    with pytest.raises(RuntimeError, match="Falha temporária"):
+        worker.executar_tarefa_documento(
+            arquivo_temporario,
+            repositorio,
+        )
+
+    assert repositorio.estados["doc-123"].get("evento_publicado", False) is False
+
+    worker.executar_tarefa_documento(
+        arquivo_temporario,
+        repositorio,
+    )
+
+    assert tentativas["extracao"] == 1
+    assert publicador.tentativas == 2
+    assert len(publicador.eventos) == 1
+    assert repositorio.estados["doc-123"]["evento_publicado"] is True

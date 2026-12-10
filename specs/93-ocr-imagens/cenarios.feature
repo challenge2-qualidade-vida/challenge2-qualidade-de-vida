@@ -86,8 +86,6 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Então o item a confirmar não deve ser entregue
     E os itens confirmados devem ser entregues
 
-  # Pendente: o evento ExtracaoRevisada ainda não é publicado (só o estado muda)
-  @pendente
   Cenário: Revisão concluída gera o evento de extração revisada
     Dado um documento com a situação "revisao_pendente"
     Quando a pessoa confirmar ou corrigir todos os itens a confirmar
@@ -117,8 +115,9 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Quando a pessoa perguntar "Quero uma receita"
     Então a resposta deve dizer que não encontrou itens que possam ser usados numa receita
 
-  Cenário: Nota concluída soma no gasto do mês
+  Cenário: Nota concluída registra um gasto individual
     Dado uma nota de mercado de R$ 36,06 emitida em 26/11/2026 e sem pendências
     Quando a leitura terminar para a pessoa com identificador anônimo
-    Então o gasto de mercado de 2026-11 dessa pessoa deve aumentar R$ 36,06
+    Então deve ser registrado um gasto individual para o documento
+    E o gasto deve ter categoria "mercado", mês "2026-11" e valor de 3606 centavos
 
