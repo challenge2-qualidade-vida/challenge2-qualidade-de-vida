@@ -306,6 +306,13 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     Quando a pessoa corrige o valor, a origem passa a ser `informado_pela_pessoa` (RN03).
     Confirmações sem alteração do valor preservam a origem original.
     Depois da revisão, os motivos do documento saem quando todos os itens foram resolvidos.
+    O total da nota é recalculado a partir dos itens: antes, corrigir ou remover um
+    item não mudava `total_centavos`, e o evento `ExtracaoRevisada` (montado a partir
+    dele) registrava o valor original do OCR. `soma_dos_itens_centavos` já soma os
+    valores líquidos dos itens (desconto do item descontado); o desconto do documento
+    (`desconto_documento_centavos`) não é subtraído aqui porque nenhum teste ou cenário
+    mostra o total como soma menos esse desconto — em todos os casos cobertos o total
+    é a soma dos itens. Se algum item não tem valor, a soma é None e o total é mantido.
     """
     alimentos_aprovados = False
     remover: set[int] = set()
@@ -344,6 +351,10 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
             alimentos_aprovados = True
 
     nota.itens = [i for n, i in enumerate(nota.itens) if n not in remover]
+
+    soma = nota.soma_dos_itens_centavos
+    if soma is not None:
+        nota.total_centavos = soma
 
     if all(i.situacao is SituacaoDoItem.CONFIRMADO for i in nota.itens):
         nota.motivos = []

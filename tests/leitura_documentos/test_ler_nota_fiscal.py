@@ -297,6 +297,32 @@ def test_revisao_confirma_corrige_e_remove():
     assert nota.itens[0].valor_total_centavos == 70
     assert nota.itens[0].situacao is SituacaoDoItem.CONFIRMADO
     assert nota.motivos == []
+    # o total é recalculado a partir dos itens: 70, e não 91 (66 + 25) do OCR
+    assert nota.total_centavos == 70
+
+
+def test_revisao_corrigir_valor_recalcula_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 0, "acao": "corrigir", "valor_total_centavos": 100}],
+    )
+    assert nota.total_centavos == 125  # 100 + 25
+
+
+def test_revisao_remover_item_recalcula_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 1, "acao": "remover"}],
+    )
+    assert nota.total_centavos == 66
+
+
+def test_revisao_confirmar_sem_mudar_valor_mantem_total():
+    nota, _ = aplicar_revisao(
+        _nota_para_revisar(),
+        [{"indice": 0, "acao": "confirmar"}, {"indice": 1, "acao": "confirmar"}],
+    )
+    assert nota.total_centavos == 91
 
 
 @pytest.mark.parametrize(
