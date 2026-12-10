@@ -169,17 +169,38 @@ def contexto():
 
 
 def _ler(contexto, pergunta="Quanto gastei?"):
+    from economia.compartilhado.infraestrutura.assinante_gastos import (
+        criar_assinante_de_gastos,
+    )
+    from economia.compartilhado.infraestrutura.publicador_eventos_memoria import (
+        PublicadorDeEventosEmMemoria,
+    )
+
     caso = LerNotaFiscal(
         Leitor(contexto["leitura"]),
         contexto["fallback"],
         None,
         contexto["receitas"],
-        contexto["gastos"],
+        None,
         contexto["limiar"],
         contexto["limiar_pagina"],
     )
-    contexto["resultado"] = caso.executar(FOTO, pergunta, PESSOA)
-    contexto["nota"] = contexto["resultado"].nota
+
+    resultado = caso.executar(
+        FOTO,
+        pergunta,
+        PESSOA,
+        documento_id="bdd-documento",
+    )
+
+    publicador = PublicadorDeEventosEmMemoria()
+    publicador.assinar(criar_assinante_de_gastos(contexto["gastos"]))
+
+    if resultado.evento is not None:
+        publicador.publicar(resultado.evento)
+
+    contexto["resultado"] = resultado
+    contexto["nota"] = resultado.nota
 
 
 def _com_confianca(texto: str, confianca: float, baixa: str | None = None) -> Leitura:

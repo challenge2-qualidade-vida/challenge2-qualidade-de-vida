@@ -86,8 +86,6 @@ Funcionalidade: OCR de imagens de comprovantes com confirmação das leituras du
     Então o item a confirmar não deve ser entregue
     E os itens confirmados devem ser entregues
 
-  # Pendente: o evento ExtracaoRevisada ainda não é publicado (só o estado muda)
-  @pendente
   Cenário: Revisão concluída gera o evento de extração revisada
     Dado um documento com a situação "revisao_pendente"
     Quando a pessoa confirmar ou corrigir todos os itens a confirmar

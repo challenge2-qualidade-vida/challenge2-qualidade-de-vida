@@ -170,8 +170,19 @@ def _postgres():
 
 def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
     class Caso:
-        def executar(self, caminho, pergunta, identificador):
-            self.chamada = (caminho, pergunta, identificador)
+        def executar(
+            self,
+            caminho,
+            pergunta,
+            identificador,
+            documento_id=None,
+        ):
+            self.chamada = (
+                caminho,
+                pergunta,
+                identificador,
+                documento_id,
+            )
             return ResultadoDaLeitura(
                 "concluido",
                 NotaLida(itens=[]),
@@ -183,6 +194,7 @@ def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
 
     caso = Caso()
     monkeypatch.setattr(worker, "_caso_ler_nota", lambda: caso)
+
     arquivo = {
         "documento_id": "d1",
         "pergunta": "quanto gastei?",
@@ -190,8 +202,15 @@ def test_processar_imagem_devolve_o_estado_final(monkeypatch, tmp_path):
         "tipo": "imagem",
         "identificador": "pessoa",
     }
+
     estado = worker.processar_imagem(arquivo)
-    assert caso.chamada[1:] == ("quanto gastei?", "pessoa")
+
+    assert caso.chamada == (
+        arquivo["caminho_arquivo"],
+        "quanto gastei?",
+        "pessoa",
+        "d1",
+    )
     assert estado["status"] == "concluido"
     assert estado["resposta"] == "Li uma nota"
     assert estado["nota"]["itens"] == []
