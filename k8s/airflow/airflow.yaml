@@ -1,0 +1,167 @@
+# Airflow 3 em um pod só, com um contêiner por componente:
+# - api-server: interface web, API REST (por onde a captura da #178 dispara a DAG) e a
+#   Execution API, por onde as tarefas leem e gravam o próprio estado;
+# - scheduler: decide o que roda e roda as tarefas (LocalExecutor);
+# - dag-processor: lê os arquivos de /opt/airflow/dags e guarda os grafos no banco.
+# Os três dividem o pod para as tarefas acharem a Execution API em localhost:8080 e para a
+# interface ler os logs das tarefas na pasta compartilhada. Uma réplica só (LocalExecutor).
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow
+spec:
+  selector:
+    app: airflow
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: airflow
+  # dois schedulers com LocalExecutor no mesmo banco disputariam as tarefas: derruba o velho antes
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: airflow
+    spec:
+      # sem o perfil AppArmor do containerd: no kernel do servidor ele bloqueia sinais entre os
+      # processos do próprio contêiner (ver k8s/dados/postgres.yaml), e o LocalExecutor usa sinais
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+        fsGroup: 0
+      initContainers:
+        # cria ou atualiza as tabelas do Airflow no banco antes de os componentes subirem
+        - name: migrar-banco
+          image: economia-airflow
+          imagePullPolicy: Never
+          args: ["db", "migrate"]
+          envFrom:
+            - configMapRef:
+                name: airflow-configuracao
+            - secretRef:
+                name: airflow-segredos
+          env:
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              value: postgresql+psycopg2://airflow:$(AIRFLOW_DB_SENHA)@postgres:5432/airflow
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      containers:
+        - name: api-server
+          image: economia-airflow
+          imagePullPolicy: Never
+          args: ["api-server", "--port", "8080"]
+          envFrom:
+            - configMapRef:
+                name: airflow-configuracao
+            - secretRef:
+                name: airflow-segredos
+          env:
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              value: postgresql+psycopg2://airflow:$(AIRFLOW_DB_SENHA)@postgres:5432/airflow
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: logs
+              mountPath: /opt/airflow/logs
+            - name: senhas
+              mountPath: /opt/airflow/senhas
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /api/v2/monitor/health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/v2/monitor/health
+              port: 8080
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/v2/monitor/health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+        - name: scheduler
+          image: economia-airflow
+          imagePullPolicy: Never
+          args: ["scheduler"]
+          envFrom:
+            - configMapRef:
+                name: airflow-configuracao
+            - secretRef:
+                name: airflow-segredos
+          env:
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              value: postgresql+psycopg2://airflow:$(AIRFLOW_DB_SENHA)@postgres:5432/airflow
+          volumeMounts:
+            - name: logs
+              mountPath: /opt/airflow/logs
+            - name: senhas
+              mountPath: /opt/airflow/senhas
+              readOnly: true
+          # a memória das tarefas conta aqui: elas rodam como processos filhos do scheduler
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+        - name: dag-processor
+          image: economia-airflow
+          imagePullPolicy: Never
+          args: ["dag-processor"]
+          envFrom:
+            - configMapRef:
+                name: airflow-configuracao
+            - secretRef:
+                name: airflow-segredos
+          env:
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              value: postgresql+psycopg2://airflow:$(AIRFLOW_DB_SENHA)@postgres:5432/airflow
+          volumeMounts:
+            - name: logs
+              mountPath: /opt/airflow/logs
+            - name: senhas
+              mountPath: /opt/airflow/senhas
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        # logs das tarefas, compartilhados entre o scheduler (que escreve) e o api-server (que
+        # mostra na interface). Somem quando o pod é recriado; o histórico das execuções fica no banco.
+        - name: logs
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: senhas
+          secret:
+            secretName: airflow-senhas
+            items:
+              - key: senhas.json
+                path: senhas.json

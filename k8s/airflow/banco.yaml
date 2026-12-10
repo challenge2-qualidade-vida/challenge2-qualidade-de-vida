@@ -1,0 +1,56 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: airflow-banco
+  labels:
+    # o script aplica só este Job primeiro (kubectl apply -l) e espera o banco ficar pronto
+    app.kubernetes.io/component: banco
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+      containers:
+        - name: psql
+          image: postgres:17-alpine
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGUSER
+              value: economia
+            - name: PGDATABASE
+              value: economia
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: economia-segredos
+                  key: POSTGRES_PASSWORD
+            - name: SENHA_AIRFLOW
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-segredos
+                  key: AIRFLOW_DB_SENHA
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until pg_isready -q; do echo "Esperando o PostgreSQL"; sleep 2; done
+              if psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'airflow'" | grep -q 1; then
+                psql -v ON_ERROR_STOP=1 -v senha="$SENHA_AIRFLOW" -c "ALTER ROLE airflow PASSWORD :'senha'"
+              else
+                psql -v ON_ERROR_STOP=1 -v senha="$SENHA_AIRFLOW" -c "CREATE ROLE airflow LOGIN PASSWORD :'senha'"
+              fi
+              if ! psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'airflow'" | grep -q 1; then
+                psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE airflow OWNER airflow"
+              fi
+              psql -v ON_ERROR_STOP=1 -c "REVOKE ALL ON DATABASE airflow FROM PUBLIC"
+              echo "Banco airflow pronto."
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

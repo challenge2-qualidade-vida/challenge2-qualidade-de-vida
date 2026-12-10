@@ -2,7 +2,7 @@
 
 Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps do Google (CI/CD de pipeline automatizado), adaptado para LLMOps, e lista o que falta como um backlog. A coluna **Feito** é atualizada a cada entrega de LLMOps (skill [atualizar-maturidade-llmops](../../.claude/skills/atualizar-maturidade-llmops/SKILL.md)).
 
-**Atualizado em:** 08/12/2026
+**Atualizado em:** 10/12/2026
 
 ## Como o nível 2 foi adaptado
 
@@ -16,7 +16,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | A | **CI do código** | 2 | Na `main`: workflow `CI` com ruff, import-linter, pytest com cobertura mínima de 89%, frontend, docker build e Trivy (PRs #104 e #106), contratos do Langfuse, Dependabot e o `Convenções`, com os checks obrigatórios na proteção da `main` | O notebook no runner self-hosted (A6) |
 | B | **Avaliação automática com aprovação** | 1 → 2 quando a avaliação for ligada no runner | Na `main` (PR #116): workflow `Avaliação`, módulo de aprovação, limites, linha de base e runner self-hosted online no servidor | Ligar a variável `AVALIACAO_NO_SERVIDOR`, a primeira execução no runner e o check **Avaliação com aprovação** obrigatório |
 | C | **Dados e índice versionados** (o equivalente ao feature store) | 0–1 | `fontes.json` e licenças no git; PDFs da base e `data/raw/` no DVC (C5, em branch); manifesto da pesquisa de evidências, `indexacao_*.json`; DVC com remoto no DagsHub para o conjunto anonimizado do benchmark de OCR, com manifesto de hashes ligado a cada resultado (C6 e C7, em branch) | Hash dos documentos, manifesto do índice, coleção versionada com alias, ligação entre índice, base e avaliação |
-| D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
+| D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69; Airflow 3 no k3s com a DAG mínima `extracao_de_receitas` (D5, em branch) | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
 | F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)). Na branch da #130: k3s com manifests em `k8s/`, imagem do frontend, workflow `Deploy da produção` no runner `deploy` com trava, rollback e script de preparação do servidor ([guia](../processo/servidor-producao.md)) | Preparar o servidor e rodar o primeiro deploy, criar o túnel no painel, as regras da `develop`, indexar o Qdrant da produção, espaço em disco |
 | G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz Gemini em 20%, 2 alertas que abrem issue | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
@@ -75,6 +75,7 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | D2 | Workflow `Pipeline` manual e agendado no runner self-hosted. Abre um PR com os resultados, em vez de dar push direto | M | D1, B3 | – | ⬜ |
 | D3 | Gatilho de dados: um PR que mexe em `data/base-conhecimento/` dispara o D1 com reindexação na coleção nova (sem promover) | P | D2, C3 | – | ⬜ |
 | D4 | Reindexação e avaliação como tarefas no worker RQ (com o Redis no compose) | G | F2 | – | 🟡 Redis e worker RQ no compose, com a fila `documentos` (PRs #103 e #101); faltam as tarefas de reindexação e avaliação (29/11/2026) |
+| D5 | Airflow 3 no k3s (`k8s/airflow/`, imagem `economia-airflow`, `scripts/servidor/airflow.sh`) com a DAG `extracao_de_receitas`, disparada pela captura das lacunas no Langfuse (#178), para o retreino do Miau-ricio: busca na web, revisão humana, reindexação, avaliação e canário ([spec 179](../../specs/179-dag-extracao-receitas/spec.md), [guia](../processo/airflow.md)) | G | C3, B2 | Airflow 3 no k3s (decisão de 10/12/2026); provedor da busca na web (decisão) | 🟡 branch `feat/179-dag-extracao-receitas`: Airflow e DAG mínima (`ler_pedido` → `resumir_pedido`), testados no Airflow 3.4.0 local com `dags test`, `tests/dags` e pela API (token, disparo com `conf`, 409 no id repetido, XCom); falta aplicar no servidor e as etapas da spec (10/12/2026) |
 
 ### E. Registro e promoção do "modelo"
 
