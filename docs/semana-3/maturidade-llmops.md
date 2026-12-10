@@ -2,7 +2,7 @@
 
 Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps do Google (CI/CD de pipeline automatizado), adaptado para LLMOps, e lista o que falta como um backlog. A coluna **Feito** é atualizada a cada entrega de LLMOps (skill [atualizar-maturidade-llmops](../../.claude/skills/atualizar-maturidade-llmops/SKILL.md)).
 
-**Atualizado em:** 08/12/2026
+**Atualizado em:** 10/12/2026
 
 ## Como o nível 2 foi adaptado
 
@@ -19,8 +19,8 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | D | **Pipeline orquestrado** | 0–1 | Comandos da CLI (`receitas.cli`, `verificacao.cli`) e o script de fila em bash da #69 | Um comando de pipeline reproduzível, um workflow que o dispara, tarefas no worker |
 | E | **Registro e promoção do "modelo"** | 1 | Prompts com rótulos no Langfuse, cópia local, versão do prompt em cada geração e resultado | O pacote de configuração versionado e uma promoção do prompt com aprovação |
 | F | **CD** | 0 | Dockerfile, compose (api, worker RQ, Redis, postgres e qdrant; Ollama da máquina hospedeira) e `/saude`. Arquitetura decidida e documentada em 29/11/2026: produção no servidor da equipe, Cloudflare Tunnel, só local e produção, `main` e `develop` ([visão geral, seção 6](../arquitetura/visao-geral.md#6-infraestrutura-e-operação)). Na branch da #130: k3s com manifests em `k8s/`, imagem do frontend, workflow `Deploy da produção` no runner `deploy` com trava, rollback e script de preparação do servidor ([guia](../processo/servidor-producao.md)) | Preparar o servidor e rodar o primeiro deploy, criar o túnel no painel, as regras da `develop`, indexar o Qdrant da produção, espaço em disco |
-| G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz Gemini em 20%, 2 alertas que abrem issue | Deriva, alerta que dispara a reavaliação, retorno das pessoas, curadoria de casos ruins, saúde do Ollama |
-| H | **Governança e segurança** | 1 | gitleaks, mascaramento, decisões registradas | Varredura de dependências e da imagem, LGPD, runbook |
+| G | **Monitoramento que dispara ação** | 1–2 | Rastreamento, mascaramento (RN30), scores, juiz (DeepSeek desde 08/12/2026) em 20%, 2 alertas que abrem issue; em branch: avaliação da pessoa, saúde das dependências, regras do juiz por ambiente e logs em JSON | Deriva, alerta que dispara a reavaliação, curadoria pelos traces do juiz, Grafana + Loki |
+| H | **Governança e segurança** | 1 | gitleaks, mascaramento, decisões registradas; em branch: limite de requisições e termo de consentimento | Exclusão de dados (LGPD, art. 18), runbook |
 
 ## 2. Backlog
 
@@ -107,11 +107,13 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 |---|---|---|---|---|---|
 | G1 | Monitor de deriva agendado: consulta a API do Langfuse (taxa de `encontrou`, fidelidade, erro, p95 por dia) contra a semana anterior e abre uma issue quando passa dos limites | M | – | Os limites (decisão) | ⬜ |
 | G2 | O alerta do Langfuse dispara, além da issue, o B4 (reavaliação) no runner | P | B4 | – | ⬜ |
-| G3 | Retorno da pessoa (👍/👎) no frontend → score `feedback` no Langfuse | M | – | Spec (é funcionalidade) | ⬜ |
-| G4 | Curadoria: comando que transforma traces com fidelidade baixa ou 👎 em itens candidatos do dataset de regressão, para revisão humana | M | G3 | – | ⬜ |
-| G5 | Saúde do Ollama: modelo carregado, latência e fila, no `/saude` e no painel | P | – | – | ⬜ |
+| G3 | Retorno da pessoa (👍/👎) no frontend → score `feedback` no Langfuse | M | – | Spec (é funcionalidade) | 🔄 branch `feat/180-feedback-e-llmops`: avaliação da pessoa com motivo e comentário, score `avaliacao_da_pessoa` no Langfuse e tabela no PostgreSQL (V3), nas telas do Miau-ricio, da verificação e da Mia; spec `180-feedback-e-llmops` (10/12/2026) |
+| G4 | Curadoria: comando que transforma traces com fidelidade baixa ou 👎 em itens candidatos do dataset de regressão, para revisão humana | M | G3 | – | 🟡 branch `feat/180-feedback-e-llmops`: `receitas.cli curadoria` separa os pedidos de receita dos candidatos à regressão a partir das avaliações da pessoa; falta incluir os traces com fidelidade baixa (10/12/2026) |
+| G5 | Saúde do Ollama: modelo carregado, latência e fila, no `/saude` e no painel | P | – | – | 🟡 branch `feat/180-feedback-e-llmops`: `GET /saude/dependencias` (Ollama com o modelo carregado, Qdrant, Redis com a fila e PostgreSQL); o `/saude` do deploy não mudou; falta o painel (G10) (10/12/2026) |
 | G6 | Script que confere no Langfuse se os 2 alertas e o painel documentados existem | P | – | – | ⬜ |
 | G7 | Rever o teto de gasto: com o Ollama, ele vale só para o juiz Gemini? | P | – | Decisão | ⬜ |
+| G9 | Juiz do desenvolvimento separado da produção: uma regra do Langfuse por ambiente (`producao` com 20%, `local` com `LANGFUSE_AMOSTRA_JUIZ_LOCAL`), e o filtro `environment = producao` no alerta de fidelidade e nos painéis | P | – | Rodar `criar-avaliadores` e mudar o alerta no Langfuse (pessoa da equipe) | 🟡 branch `feat/180-feedback-e-llmops`: as duas regras no código, com testes; falta aplicar no Langfuse e filtrar o alerta (10/12/2026) |
+| G10 | Logs da produção: JSON com o id da requisição e o `trace_id`, e Grafana + Loki no k3s com painéis e alertas ([grafana-loki.md](../../specs/180-feedback-e-llmops/grafana-loki.md)) | G | – | Aumento do armazenamento do servidor (decisão de 10/12/2026) | 🟡 branch `feat/180-feedback-e-llmops`: logs em JSON na API e no worker (`LOGS_EM_JSON`, ligado no k8s) e `X-Id-Da-Requisicao`; Grafana + Loki depois do aumento do disco (10/12/2026) |
 
 ### H. Governança e segurança
 
@@ -121,6 +123,8 @@ Compara o que o repositório tem com o nível 2 do modelo de maturidade de MLOps
 | H2 | RN30 para nomes próprios e restrições de saúde antes do perfil (RN27) | M | – | Spec e revisão do modelo de domínio | ⬜ |
 | H3 | Runbook de incidentes: Ollama fora, Qdrant fora, Langfuse fora, prompt ruim | P | – | – | ⬜ |
 | H4 | Incluir o contexto `pesquisa_evidencias` no modelo de domínio | P | – | Proposta à equipe | ⬜ |
+| H5 | Limite de requisições por pessoa e por IP (10 por minuto nas rotas com LLM, 60 nas demais), com contadores no Redis e 429 em Problem Details | P | – | – | 🔄 branch `feat/180-feedback-e-llmops`: middleware da API, com testes (10/12/2026) |
+| H6 | Termo de consentimento com versão e revogação antes do primeiro uso, e a página "Como usamos seus dados" (LGPD, revisão proposta da RN25) | M | – | Revisão do texto por alguém com conhecimento de LGPD | 🟡 branch `feat/180-feedback-e-llmops`: API, migração V4, 403 sem o aceite e telas; falta a revisão do texto (10/12/2026) |
 
 ## 3. Ordem recomendada
 
