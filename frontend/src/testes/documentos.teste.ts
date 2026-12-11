@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { conferirEnvioFalso, consultaFalsa, documentoFalso, envioFalso, revisaoFalsa } from "./exemplos/documentos";
 import { ResultadoDoEnvio } from "../telas/Documento";
 import {
-  MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar, avisoDaEtapa,
+  ACEITA, AVISO_DO_PDF, MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, PDF_DISPONIVEL, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar, avisoDaEtapa,
   centavosDoTexto, etapasAlcancadas, itensDaNota, mimeDoArquivo, nomeDoMes, problemaDoEnvio, quantidade, terminou,
   textoDoGasto, textoDoMotivo,
   type AcaoNaRevisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -153,6 +153,8 @@ describe("Estado do processamento", () => {
   it("na etapa encaminhado, não diz que a extração foi concluída", () => {
     const resultado: ResultadoDoDocumento = { documento_id: "doc-1", tipo: "imagem", pergunta: "Quanto gastei?", status: "encaminhado", resposta: null, nota: null };
     expect(avisoDaEtapa(resultado)).toMatch(/encaminhado para leitura/);
+    // Durante a leitura, o aviso já diz que pode levar até um minuto (#96).
+    expect(avisoDaEtapa({ ...resultado, status: "processando" })).toMatch(/até um minuto/);
     const lugar = mostrar(resultado);
     expect(lugar.querySelector('[data-etapa="encaminhado"]')?.getAttribute("data-alcancada")).toBe("true");
     expect(lugar.querySelector('[data-etapa="lido"]')?.getAttribute("data-alcancada")).toBe("false");
@@ -255,6 +257,22 @@ describe("Revisar um item lido errado", () => {
     await clicarEsperando(lugar.querySelector("#enviar-revisao"));
     expect(aoRevisar).toHaveBeenCalledWith([{ indice: 1, acao: "corrigir", descricao: "CENOURA KG" }]);
   });
+  it("edita um item lido com confiança alta, que não estava para conferir", async () => {
+    const aoRevisar = vi.fn(async () => {});
+    const lugar = mostrar(mercado, { aoRevisar });
+    const confirmado = lugar.querySelector('tr[data-revisar="false"][data-indice="0"]')!;
+    expect(lugar.querySelector('[data-revisao-de="0"]')).toBeNull();
+    clicar(confirmado.querySelector('[data-acao="editar"]'));
+    // o item confirmado abre só os campos da correção, sem "Está certo" e "Remover"
+    expect(lugar.querySelector('[data-revisao-de="0"] [data-acao="confirmar"]')).toBeNull();
+    digitar(lugar.querySelector<HTMLInputElement>('input[name="valor-0"]')!, "6,10");
+    await clicarEsperando(lugar.querySelector("#enviar-revisao"));
+    expect(aoRevisar).toHaveBeenCalledWith([{ indice: 0, acao: "corrigir", descricao: "TOMATE ITALIA XG", valor_total_centavos: 610 }]);
+  });
+  it("sem a revisão (ex.: só leitura), o item confirmado não mostra Editar", () => {
+    const lugar = mostrar(mercado);
+    expect(lugar.querySelector('[data-acao="editar"]')).toBeNull();
+  });
   it("mostra o erro da API quando a revisão falha", async () => {
     const lugar = mostrar(mercado, { aoRevisar: async () => { throw new Error("Este documento não tem uma nota lida para revisar."); } });
     clicar(lugar.querySelector('[data-revisao-de="1"] [data-acao="confirmar"]'));
@@ -343,19 +361,25 @@ describe("Erros conferidos antes do envio", () => {
   const nota = { name: "nota.jpg", size: 2 * MB, type: "image/jpeg" };
   it.each([
     ["a pergunta vazia", "  ", nota, "Escreva uma pergunta sobre o documento."],
-    ["nenhum arquivo escolhido", "Quanto gastei?", null, "Escolha uma imagem ou um PDF."],
-    ["um arquivo planilha.xlsx", "Quanto gastei?", { name: "planilha.xlsx", size: 1000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, "Envie uma imagem (JPEG ou PNG) ou um PDF."],
+    ["nenhum arquivo escolhido", "Quanto gastei?", null, "Escolha a foto da nota."],
+    ["um arquivo planilha.xlsx", "Quanto gastei?", { name: "planilha.xlsx", size: 1000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, "Envie uma imagem (JPEG ou PNG)."],
+    ["um PDF, que o worker ainda não lê (#94)", "Quanto gastei?", { name: "nota.pdf", size: 1000, type: "application/pdf" }, AVISO_DO_PDF],
     ["um arquivo vazio", "Quanto gastei?", { ...nota, size: 0 }, "O arquivo está vazio."],
     ["uma imagem de 11 MB", "Quanto gastei?", { ...nota, size: 11 * MB }, "O arquivo pode ter até 10 MB."],
   ])("%s", (_situacao, pergunta, doc, aviso) => {
     expect(problemaDoEnvio(pergunta, doc)).toBe(aviso);
   });
-  it("aceita imagem ou PDF de até 10 MB, mesmo sem o tipo informado pelo navegador", () => {
+  it("aceita imagem de até 10 MB, mesmo sem o tipo informado pelo navegador", () => {
     expect(problemaDoEnvio("Quanto gastei?", nota)).toBeNull();
-    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PDF", size: 10 * MB, type: "" })).toBeNull();
+    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PNG", size: 10 * MB, type: "" })).toBeNull();
+  });
+  it("recusa o PDF pela extensão, mesmo sem o tipo do navegador, enquanto a #94 não entra", () => {
+    expect(PDF_DISPONIVEL).toBe(false);
+    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PDF", size: MB, type: "" })).toBe(AVISO_DO_PDF);
+    expect(ACEITA).not.toMatch(/pdf/);
   });
   it("recusa WebP, que a API não aceita", () => {
-    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.webp", size: MB, type: "image/webp" })).toBe("Envie uma imagem (JPEG ou PNG) ou um PDF.");
+    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.webp", size: MB, type: "image/webp" })).toBe("Envie uma imagem (JPEG ou PNG).");
   });
   it("sem o tipo do navegador, envia o MIME da extensão, que a API confere", () => {
     expect(mimeDoArquivo({ name: "nota.JPG", size: MB, type: "" })).toBe("image/jpeg");

@@ -716,3 +716,52 @@ def catalogo_de_fontes() -> dict[str, Fonte]:
         "recipenlg": FONTE_DO_RECIPENLG,
         **{d.documento_id: d.fonte for d in DOCUMENTOS_DE_ORIENTACAO},
     }
+
+
+PASTA_DAS_RECEITAS_DA_WEB = Path("data/base-conhecimento/receitas-web")
+
+
+def carregar_receitas_da_web(pasta: Path = PASTA_DAS_RECEITAS_DA_WEB) -> list[Receita]:
+    """As receitas da web aprovadas no PR de revisão (spec 179).
+
+    Só entram as que têm a licença conferida por uma pessoa (RN10): um arquivo que ainda diz
+    "a conferir" fica de fora, mesmo que tenha chegado à base.
+    """
+    from economia.receitas.aplicacao.esteira_de_receitas import receitas_que_entram
+    from economia.receitas.dominio.receita_da_web import ReceitaDaWeb
+
+    if not Path(pasta).is_dir():
+        return []
+    da_web = [
+        ReceitaDaWeb.de_dict(json.loads(arquivo.read_text(encoding="utf-8")))
+        for arquivo in sorted(Path(pasta).glob("*.json"))
+    ]
+    return [
+        Receita(
+            documento_id=receita.documento_id,
+            titulo=receita.titulo,
+            ingredientes=tuple(Ingrediente(texto) for texto in receita.ingredientes),
+            modo_de_preparo=receita.modo_de_preparo,
+            fonte=Fonte(
+                titulo=receita.titulo,
+                instituicao=receita.site,
+                url=receita.url,
+                licenca=receita.licenca,
+            ),
+        )
+        for receita in receitas_que_entram(da_web)
+    ]
+
+
+def hash_da_base(arquivos: list[Path]) -> str:
+    """SHA-256 do conteúdo e do nome de cada arquivo da base, em ordem: a mesma base dá o
+    mesmo hash em qualquer máquina, e o nome da coleção sai dele (spec 179, C1 e C3)."""
+    import hashlib
+
+    total = hashlib.sha256()
+    for arquivo in sorted(Path(a) for a in arquivos):
+        total.update(arquivo.as_posix().encode())
+        with arquivo.open("rb") as conteudo:
+            for bloco in iter(lambda: conteudo.read(1024 * 1024), b""):
+                total.update(bloco)
+    return total.hexdigest()

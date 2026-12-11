@@ -22,8 +22,26 @@ export const TAMANHO_MAXIMO_DO_ARQUIVO = 10 * 1024 * 1024;
 const MIME_POR_EXTENSAO: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
 const TIPO_POR_MIME: Record<string, "imagem" | "pdf"> = { "image/jpeg": "imagem", "image/png": "imagem", "application/pdf": "pdf" };
 
+/**
+ * O worker ainda não lê PDF (#94): até lá, a tela recusa o PDF com um aviso claro, em vez de deixar a
+ * leitura falhar no fim. Volte para true quando a #94 entrar.
+ */
+export const PDF_DISPONIVEL = false;
+export const AVISO_DO_PDF = "A leitura de PDF ainda não chegou. Envie uma foto da nota (JPEG ou PNG).";
+const FORMATOS = PDF_DISPONIVEL ? "uma imagem (JPEG ou PNG) ou um PDF" : "uma imagem (JPEG ou PNG)";
+
 /** Valor do atributo `accept` do campo de arquivo. */
-export const ACEITA = [...Object.keys(TIPO_POR_MIME), ...Object.keys(MIME_POR_EXTENSAO).map((e) => `.${e}`)].join(",");
+export const ACEITA = [...Object.keys(TIPO_POR_MIME), ...Object.keys(MIME_POR_EXTENSAO).map((e) => `.${e}`)]
+  .filter((formato) => PDF_DISPONIVEL || !formato.includes("pdf"))
+  .join(",");
+
+/** Aviso de formato comum à tela Recibo e ao anexo da Mia, ou null se o formato serve. */
+export function problemaDoFormato(arquivo: ArquivoEscolhido, verbo: "Envie" | "Anexe"): string | null {
+  const tipo = tipoDoArquivo(arquivo);
+  if (!tipo) return `${verbo} ${FORMATOS}.`;
+  if (tipo === "pdf" && !PDF_DISPONIVEL) return AVISO_DO_PDF;
+  return null;
+}
 
 /** Só o que a tela precisa do arquivo: dá para testar sem um File de verdade. */
 export interface ArquivoEscolhido { name: string; size: number; type: string }
@@ -45,8 +63,9 @@ export function tipoDoArquivo(arquivo: ArquivoEscolhido): "imagem" | "pdf" | nul
 /** Devolve o aviso para a tela, ou null se o envio pode ir para a API. */
 export function problemaDoEnvio(pergunta: string, arquivo: ArquivoEscolhido | null): string | null {
   if (!pergunta.trim()) return "Escreva uma pergunta sobre o documento.";
-  if (!arquivo) return "Escolha uma imagem ou um PDF.";
-  if (!tipoDoArquivo(arquivo)) return "Envie uma imagem (JPEG ou PNG) ou um PDF.";
+  if (!arquivo) return PDF_DISPONIVEL ? "Escolha uma imagem ou um PDF." : "Escolha a foto da nota.";
+  const formato = problemaDoFormato(arquivo, "Envie");
+  if (formato) return formato;
   if (arquivo.size === 0) return "O arquivo está vazio.";
   if (arquivo.size > TAMANHO_MAXIMO_DO_ARQUIVO) return "O arquivo pode ter até 10 MB.";
   return null;
@@ -60,9 +79,9 @@ export function tamanhoDoArquivo(bytes: number): string {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DO_DOCUMENTO = [
-  { emoji: "📸", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
-  { emoji: "❓", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
-  { emoji: "🐱", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
+  { figura: "passos/camera", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
+  { figura: "passos/pergunta", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
+  { figura: "recibaldo", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
 ];
 
 /** Etapas mostradas na tela, na ordem da #92. A última vale para qualquer fim de leitura. */
@@ -104,7 +123,9 @@ export function avisoDaEtapa(resultado: ResultadoDoDocumento): string | null {
     case "revisao_pendente": return MENSAGEM_DE_REVISAO;
     case "foto_ilegivel": return resultado.resposta || MENSAGEM_DE_FALHA;
     case "falhou": return resultado.mensagem_erro || MENSAGEM_DE_FALHA;
-    case "processando": return "O Recibaldo está lendo o documento. A resposta aparece quando a leitura terminar.";
+    // A leitura de uma foto difícil leva cerca de um minuto (o worker tenta dois OCRs): o aviso diz isso
+    // antes, para a pessoa não achar que travou (#96).
+    case "processando": return "O Recibaldo está lendo o documento. Pode levar até um minuto, e a resposta aparece quando a leitura terminar.";
     case "encaminhado": return "O documento foi encaminhado para leitura. A resposta aparece quando a leitura terminar.";
     default: return "O documento foi recebido, mas a leitura ainda não começou.";
   }

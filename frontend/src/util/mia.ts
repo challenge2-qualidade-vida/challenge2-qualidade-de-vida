@@ -2,7 +2,7 @@
 // Funções puras, testadas sem navegador.
 import type { AgenteDaMia, BlocosDaMia, EventoDaConversa, IntencaoDaMia } from "../api/sse";
 import { mensagemDoProblema } from "../api/problemas";
-import { tipoDoArquivo, TAMANHO_MAXIMO_DO_ARQUIVO, type ArquivoEscolhido } from "./documentos";
+import { problemaDoFormato, TAMANHO_MAXIMO_DO_ARQUIVO, type ArquivoEscolhido } from "./documentos";
 
 export interface RespostaDaMia {
   agente: AgenteDaMia | null;
@@ -14,10 +14,12 @@ export interface RespostaDaMia {
   blocos: BlocosDaMia | null;
   erro: string | null;
   terminou: boolean;
+  /** Para a pessoa avaliar a resposta (G3); vem no evento "fim". */
+  idDaResposta: string | null;
 }
 
 export const RESPOSTA_INICIAL: RespostaDaMia = {
-  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false,
+  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false, idDaResposta: null,
 };
 
 export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa): RespostaDaMia {
@@ -27,7 +29,7 @@ export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa)
     case "texto": return { ...resposta, textos: [...resposta.textos, evento.texto] };
     case "blocos": return { ...resposta, blocos: evento.blocos, lendo: false };
     case "erro": return { ...resposta, erro: mensagemDoProblema(evento.problema), lendo: false };
-    case "fim": return { ...resposta, lendo: false, terminou: true };
+    case "fim": return { ...resposta, lendo: false, terminou: true, idDaResposta: evento.idDaResposta };
   }
 }
 
@@ -56,15 +58,36 @@ export const mostrarReceitasComFontes = (blocos: BlocosDaMia | null) => Boolean(
 /** Aviso para o anexo, antes de enviar. A API valida de novo. */
 export function problemaDoAnexo(arquivo: ArquivoEscolhido | null): string | null {
   if (!arquivo) return null;
-  if (!tipoDoArquivo(arquivo)) return "Anexe uma imagem (JPEG ou PNG) ou um PDF.";
+  const formato = problemaDoFormato(arquivo, "Anexe");
+  if (formato) return formato;
   if (arquivo.size === 0) return "O arquivo está vazio.";
   if (arquivo.size > TAMANHO_MAXIMO_DO_ARQUIVO) return "O arquivo pode ter até 10 MB.";
   return null;
 }
 
+/** O que um arraste carrega: os tipos (durante o arraste) e os arquivos (ao soltar). */
+export interface ArrasteDeArquivos { types: ArrayLike<string> | readonly string[]; files?: ArrayLike<File> | null }
+
+/** Durante o arraste o navegador só mostra os tipos: "Files" quando vem um arquivo do aparelho. */
+export const arrastaArquivo = (arraste: ArrasteDeArquivos | null): boolean =>
+  !!arraste && Array.from(arraste.types).includes("Files");
+
+/** O arquivo solto na conversa: com mais de um, vale o primeiro (spec 180, fase 2c). */
+export const arquivoSolto = (arraste: ArrasteDeArquivos | null): File | null =>
+  arraste?.files && arraste.files.length > 0 ? arraste.files[0] : null;
+
+export const MENSAGEM_DO_ARRASTE = "📎 Solte a foto do recibo para anexar";
+
+/** "Como funciona" da tela Mia (#144), no mesmo formato das telas Recibo e Verificar. */
+export const PASSOS_DA_MIA = [
+  { figura: "passos/conversa", titulo: "Escreva ou mande a foto", texto: "Pergunte sobre receitas e alimentação, ou toque no 📎 para anexar a foto de um recibo." },
+  { figura: "mia", titulo: "A Mia chama o gato certo", texto: "O Recibaldo lê o recibo, o Miau-ricio sugere receitas e, num \"é verdade que…?\", ela mesma verifica com as evidências." },
+  { figura: "passos/conferido", titulo: "Ela confere antes de responder", texto: "A resposta vem com as fontes. Sem fonte, ela avisa que não encontrou, em vez de inventar." },
+];
+
 export const SUGESTOES_DA_MIA = [
   "O que fazer com banana muito madura?",
   "É verdade que ovo aumenta o colesterol?",
   "Que receita posso fazer com o que comprei?",
-  "Quanto gastei este mês?",
+  "Como guardar folhas verdes na geladeira?",
 ];

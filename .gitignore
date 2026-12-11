@@ -41,3 +41,4 @@ data/benchmark_ocr/
 
 # Overlay gerado pelo deploy (scripts/servidor/deploy.sh)
 k8s/.deploy/
+k8s/.airflow/

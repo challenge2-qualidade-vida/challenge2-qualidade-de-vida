@@ -9,7 +9,7 @@ Fluxo (spec 93, POC 8.5 e 8.6):
 3. as verificações de leitura marcam o que a pessoa precisa confirmar (RN09);
 4. a categoria da nota e os alimentos decidem a resposta: receita do Miau-ricio, pedido de
    confirmação dos alimentos ou aviso de que não dá para fazer receita (RN32 a RN34);
-5. com a nota sem pendências, o valor pago soma no gasto do mês (RN33).
+5. com a nota sem pendências, publica o evento ExtracaoRevisada para o contexto financeiro.
 """
 
 import logging
@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Protocol
 
+from economia.compartilhado.eventos import ExtracaoRevisada
 from economia.leitura_documentos.aplicacao.portas_leitura import (
     EstruturadorDeItens,
     LeitorDeFallback,
@@ -34,6 +34,7 @@ from economia.leitura_documentos.dominio.nota_fiscal import (
     MecanismoDeLeitura,
     MotivoDeRevisao,
     NotaLida,
+    OrigemDoValor,
     SituacaoDoItem,
 )
 from economia.leitura_documentos.dominio.verificacao_de_leitura import (
@@ -47,15 +48,6 @@ logger = logging.getLogger(__name__)
 TENTATIVAS_DE_RECEITA = 8
 
 
-class RepositorioDeGastos(Protocol):
-    """Gasto do mês por pessoa (identificador anônimo), mês e categoria (RN33)."""
-
-    def somar(
-        self, identificador: str, ano_mes: str, categoria: str, valor_centavos: int
-    ) -> int:
-        """Soma o valor e devolve o gasto acumulado daquele mês e categoria."""
-
-
 @dataclass
 class ResultadoDaLeitura:
     status: str  # concluido | revisao_pendente | foto_ilegivel
@@ -64,6 +56,7 @@ class ResultadoDaLeitura:
     resposta: str
     alimentos: list[str] = field(default_factory=list)
     gasto_do_mes: dict | None = None
+    evento: ExtracaoRevisada | None = None
 
 
 @dataclass
@@ -72,12 +65,15 @@ class LerNotaFiscal:
     fallback: LeitorDeFallback | None
     estruturador: EstruturadorDeItens | None
     receitas: ResponderDeReceitas | None
-    gastos: RepositorioDeGastos | None
     limiar_confianca: float = 0.90
     limiar_pagina: float = 0.75
 
     def executar(
-        self, caminho: Path, pergunta: str, identificador: str | None = None
+        self,
+        caminho: Path,
+        pergunta: str,
+        identificador: str | None = None,
+        documento_id: str | None = None,
     ) -> ResultadoDaLeitura:
         lida = self.leitor.ler(caminho)
         if (lida.leitura.confianca_media or 0) < self.limiar_pagina:
@@ -93,7 +89,12 @@ class LerNotaFiscal:
             nota = self._com_llm(nota, lida.leitura.texto)
 
         classificar(nota)
-        return self.responder(nota, pergunta, identificador)
+        return self.responder(
+            nota,
+            pergunta,
+            identificador,
+            documento_id=documento_id,
+        )
 
     def responder(
         self,
@@ -101,6 +102,8 @@ class LerNotaFiscal:
         pergunta: str,
         identificador: str | None = None,
         alimentos_aprovados: bool = False,
+        documento_id: str | None = None,
+        revisada_pela_pessoa: bool = False,
     ) -> ResultadoDaLeitura:
         """Decide e escreve a resposta; também usado depois da revisão da pessoa."""
         decisao = regras_de_resposta.decidir(nota, pergunta, alimentos_aprovados)
@@ -113,10 +116,33 @@ class LerNotaFiscal:
             status = "revisao_pendente"
 
         gasto = None
-        if status == "concluido":
-            gasto = self._registrar_gasto(nota, identificador)
+        evento = None
+
+        if status == "concluido" and (
+            documento_id is not None
+            and nota.total_centavos is not None
+            and nota.total_centavos >= 0
+        ):
+            dia = nota.data_emissao or date.today()
+            evento = ExtracaoRevisada(
+                documento_id=documento_id,
+                identificador=identificador,
+                categoria=nota.categoria.value,
+                mes=f"{dia.year:04d}-{dia.month:02d}",
+                mes_presumido=nota.data_emissao is None,
+                total_centavos=nota.total_centavos,
+                revisada_pela_pessoa=revisada_pela_pessoa,
+                alimentos=tuple(decisao.alimentos),
+            )
+
         return ResultadoDaLeitura(
-            status, nota, decisao.tipo.value, texto, decisao.alimentos, gasto
+            status,
+            nota,
+            decisao.tipo.value,
+            texto,
+            decisao.alimentos,
+            gasto,
+            evento,
         )
 
     # --- etapas -------------------------------------------------------------------
@@ -185,29 +211,6 @@ class LerNotaFiscal:
             f"{nomes}. Prefiro não inventar uma receita."
         )
 
-    def _registrar_gasto(
-        self, nota: NotaLida, identificador: str | None
-    ) -> dict | None:
-        if self.gastos is None or not identificador or nota.total_centavos is None:
-            return None
-        dia = nota.data_emissao or date.today()
-        ano_mes = f"{dia.year:04d}-{dia.month:02d}"
-        try:
-            acumulado = self.gastos.somar(
-                identificador, ano_mes, nota.categoria.value, nota.total_centavos
-            )
-        except Exception:
-            logger.exception("Falha ao registrar o gasto do mês")
-            return None
-        return {
-            "mes": ano_mes,
-            "categoria": nota.categoria.value,
-            "valor_da_nota_centavos": nota.total_centavos,
-            "acumulado_centavos": acumulado,
-            # sem a data de emissão lida, o mês é o do envio da foto
-            "mes_presumido": nota.data_emissao is None,
-        }
-
 
 def _marcar_divergencias(nota: NotaLida, outra: NotaLida) -> None:
     """Mesmo item com valores diferentes nas duas leituras: a pessoa confirma."""
@@ -252,6 +255,7 @@ def nota_para_dict(nota: NotaLida) -> dict:
                 "situacao": item.situacao.value,
                 "motivos": [m.value for m in item.motivos],
                 "alimento": item.alimento,
+                "origem": item.origem.value,
             }
             for indice, item in enumerate(nota.itens)
         ],
@@ -271,6 +275,7 @@ def nota_de_dict(dados: dict) -> NotaLida:
             situacao=SituacaoDoItem(i["situacao"]),
             motivos=[MotivoDeRevisao(m) for m in i.get("motivos", [])],
             alimento=i.get("alimento", False),
+            origem=OrigemDoValor(i.get("origem", "lido")),
         )
         for i in dados["itens"]
     ]
@@ -298,21 +303,32 @@ class AcaoDeRevisaoInvalida(ValueError):
 def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     """Aplica confirmar, corrigir ou remover; devolve a nota e se aprovou alimentos.
 
-    O valor corrigido passa a ser "informado pelo usuário" (RN03): a pessoa conferiu, então
-    o item fica confirmado. Depois da revisão, os motivos do documento saem: a pessoa viu a
-    nota e decidiu, e as verificações automáticas não voltam a valer para ela.
+    Quando a pessoa corrige o valor, a origem passa a ser `informado_pela_pessoa` (RN03).
+    Confirmações sem alteração do valor preservam a origem original.
+    Depois da revisão, os motivos do documento saem quando todos os itens foram resolvidos.
+    O total da nota é recalculado a partir dos itens: antes, corrigir ou remover um
+    item não mudava `total_centavos`, e o evento `ExtracaoRevisada` (montado a partir
+    dele) registrava o valor original do OCR. `soma_dos_itens_centavos` já soma os
+    valores líquidos dos itens (desconto do item descontado); o desconto do documento
+    (`desconto_documento_centavos`) não é subtraído aqui porque nenhum teste ou cenário
+    mostra o total como soma menos esse desconto — em todos os casos cobertos o total
+    é a soma dos itens. Se algum item não tem valor, a soma é None e o total é mantido.
     """
     alimentos_aprovados = False
     remover: set[int] = set()
+
     for acao in acoes:
         indice = acao.get("indice")
         if not isinstance(indice, int) or not 0 <= indice < len(nota.itens):
             raise AcaoDeRevisaoInvalida(f"item {indice} não existe na nota")
+
         item = nota.itens[indice]
         tipo = acao.get("acao")
+
         if tipo == "remover":
             remover.add(indice)
             continue
+
         if tipo == "corrigir":
             if "valor_total_centavos" in acao:
                 valor = acao["valor_total_centavos"]
@@ -320,17 +336,29 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
                     raise AcaoDeRevisaoInvalida("valor_total_centavos deve ser inteiro")
                 item.valor_total_centavos = valor
                 item.desconto_centavos = 0
+                item.origem = OrigemDoValor.INFORMADO_PELA_PESSOA
+
             if acao.get("descricao"):
                 item.descricao = str(acao["descricao"]).strip()
+
         elif tipo != "confirmar":
             raise AcaoDeRevisaoInvalida(f"ação desconhecida: {tipo}")
+
         item.situacao = SituacaoDoItem.CONFIRMADO
         item.motivos = []
+
         if item.alimento:
             alimentos_aprovados = True
+
     nota.itens = [i for n, i in enumerate(nota.itens) if n not in remover]
+
+    soma = nota.soma_dos_itens_centavos
+    if soma is not None:
+        nota.total_centavos = soma
+
     if all(i.situacao is SituacaoDoItem.CONFIRMADO for i in nota.itens):
         nota.motivos = []
+
     return nota, alimentos_aprovados
 
 

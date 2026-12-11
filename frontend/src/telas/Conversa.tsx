@@ -2,16 +2,19 @@
 // todos os gatos por POST /conversas com SSE, ainda não existe no backend; enquanto isso, cada
 // pergunta vai direto a POST /receitas/perguntas. A resposta cita as fontes [n] (RN10) e, quando
 // a base não tem a informação, diz que não encontrou (RN11).
+import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import type { components } from "../api/esquema";
 import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { ComoFunciona } from "../componentes/ComoFunciona";
 import { JanelaDaReceita } from "../componentes/JanelaDaReceita";
 import { useNavegacao } from "../estado/navegacao";
 import { paragrafos, separarCitacoes, separarNegrito } from "../util/citacoes";
 import { cabecalhosDeIdentificacao } from "../util/identificadores";
-import { resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
+import { PASSOS_DAS_RECEITAS, resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
 
 export type RespostaDaPergunta = components["schemas"]["RespostaDaPergunta"];
 
@@ -28,6 +31,8 @@ interface Mensagem {
   texto: string;
   pensando?: boolean;
   resposta?: RespostaDaPergunta;
+  /** A pergunta que esta resposta atende, para o arquivo da receita. */
+  pergunta?: string;
 }
 
 /** Texto da resposta com as citações [n] ligadas às fontes da mesma mensagem. */
@@ -93,6 +98,8 @@ function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null
       <div className={`msg assistente${m.pensando ? " pensando" : ""}`} data-encontrou={m.resposta?.encontrou}>
         {m.resposta ? <TextoComFontes resposta={m.resposta} id={m.id} /> : m.texto}
         {m.resposta && <span className="meta-msg">{`Respondido em ${m.resposta.segundos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`}</span>}
+        {m.resposta && <BaixarReceita pergunta={m.pergunta ?? ""} resposta={m.resposta} />}
+        {m.resposta?.id_da_resposta && <AvaliacaoDaResposta idDaResposta={m.resposta.id_da_resposta} />}
       </div>
     </div>
   );
@@ -120,7 +127,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     const idPessoa = ++contador.current, idResposta = ++contador.current;
     setMensagens((ms) => [...ms,
       { id: idPessoa, quem: "usuario", texto: pergunta },
-      { id: idResposta, quem: "assistente", texto: "Procurando na base e escrevendo a resposta… (o LLM local pode levar alguns segundos)", pensando: true }]);
+      { id: idResposta, quem: "assistente", texto: "Procurando na base e escrevendo a resposta… (o LLM local pode levar alguns segundos)", pensando: true, pergunta }]);
     setEnviando(true);
     try {
       const resposta = await exigir(api.POST("/receitas/perguntas", {
@@ -149,6 +156,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     <section id="aba-chat" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="miauricio" titulo="Receitas e alimentação" nota="O Miau-ricio responde com a base de conhecimento do EconoMIA e cita as fontes." />
       <div className="chat">
+        <div className="cartao ajuda-do-chat"><ComoFunciona chave="receitas" passos={PASSOS_DAS_RECEITAS} recolherDepois visivel={visivel} /></div>
         <div id="mensagens" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/miauricio.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Me diga os ingredientes que você tem e eu sugiro uma receita, ou pergunte sobre alimentação, aproveitamento e conservação dos alimentos.</div></div>
           {mensagens.map((m, i) => <LinhaDaMensagem key={m.id} m={m} fim={i === mensagens.length - 1 ? rolarAteOFim : () => {}} />)}
@@ -162,7 +170,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
           <input type="text" name="mensagem" maxLength={500} placeholder="Escreva sua pergunta…" autoComplete="off" required value={texto} onChange={(e) => setTexto(e.target.value)} ref={campo} />
           <button type="submit" className="botao botao-redondo" aria-label="Enviar" disabled={enviando}>➤</button>
         </form>
-        <p className="nota">A Mia ainda não conversa: por enquanto, as perguntas vão direto ao Miau-ricio.</p>
+        <p className="nota">Aqui você fala direto com o Miau-ricio. Para mandar a foto de um recibo ou verificar uma alegação, converse com a Mia.</p>
       </div>
     </section>
   );

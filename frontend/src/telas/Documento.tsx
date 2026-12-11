@@ -12,7 +12,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
-  ACEITA, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
+  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
   avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -48,6 +48,9 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
 }) {
   const conferir = precisaConferir(item);
   const motivos = item.motivos.map(textoDoMotivo).join("; ");
+  // Itens lidos com confiança alta também podem ser editados (spec 180, fase 2c).
+  const editando = decisao?.acao === "corrigir";
+  const editar = () => aoDecidir(editando ? null : { acao: "corrigir", descricao: item.descricao, valor: "" });
   return (
     <>
       <tr data-revisar={conferir} data-indice={item.indice}>
@@ -61,12 +64,17 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
         <td className={conferir ? "confianca-revisar" : "confianca-alta"}>
           {conferir ? "⚠️ conferir" : "ok"}
           {conferir && motivos && <span className="fonte">{motivos}</span>}
+          {!conferir && comRevisao && (
+            <button type="button" className="chip" data-acao="editar" aria-pressed={editando} aria-label={`Editar ${item.descricao}`} onClick={editar}>
+              ✏️ Editar
+            </button>
+          )}
         </td>
       </tr>
-      {conferir && comRevisao && (
+      {comRevisao && (conferir || editando) && (
         <tr className="linha-revisao" data-revisao-de={item.indice}>
           <td colSpan={4}>
-            <div className="revisao-acoes" role="group" aria-label={`O que fazer com ${item.descricao}`}>
+            {conferir && <div className="revisao-acoes" role="group" aria-label={`O que fazer com ${item.descricao}`}>
               {(["confirmar", "corrigir", "remover"] as const).map((acao) => (
                 <button
                   key={acao} type="button" className="chip" data-acao={acao} aria-pressed={decisao?.acao === acao}
@@ -75,7 +83,7 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
                   {acao === "confirmar" ? "✓ Está certo" : acao === "corrigir" ? "✏️ Corrigir" : "🗑️ Remover"}
                 </button>
               ))}
-            </div>
+            </div>}
             {decisao?.acao === "corrigir" && (
               <div className="revisao-correcao">
                 <label className="campo">
@@ -212,6 +220,9 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
           {itens.some(precisaConferir) && (
             <p className="nota">Os itens marcados para conferir tiveram algum problema na leitura. Confira na nota e diga se estão certos, corrija ou remova.</p>
           )}
+          {aoRevisar && itens.some((i) => !precisaConferir(i)) && (
+            <p className="nota">Algum item lido está errado? Use ✏️ Editar para corrigir a descrição ou o valor.</p>
+          )}
           {erroDaRevisao && <p id="erro-revisao" className="erro" role="alert">{erroDaRevisao}</p>}
           {aoRevisar && Object.keys(decisoes).length > 0 && (
             <button id="enviar-revisao" type="button" className="botao largo" disabled={enviandoRevisao} onClick={revisarItens}>
@@ -246,7 +257,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
     evento?.preventDefault();
     const aviso = problemaDoEnvio(texto, doc);
     if (aviso || !doc) {
-      setEstado({ tipo: "erro", texto: aviso ?? "Escolha uma imagem ou um PDF." });
+      setEstado({ tipo: "erro", texto: aviso ?? "Escolha a foto da nota." });
       return;
     }
     const envio = ++envioAtual.current;
@@ -298,13 +309,17 @@ export function Documento({ visivel }: { visivel: boolean }) {
       <CabecalhoDaTela gato="recibaldo" titulo="Enviar recibo" nota="Envie a foto do recibo e o Recibaldo lê os itens e os valores." />
       <div className="cartao">
         <ComoFunciona chave="documento" passos={PASSOS_DO_DOCUMENTO} />
-        <p className="nota">Aceita imagem (JPEG ou PNG) ou PDF, até 10 MB. A nota não fica guardada no aparelho.</p>
+        <p className="nota">{PDF_DISPONIVEL ? "Aceita imagem (JPEG ou PNG) ou PDF" : "Aceita foto (JPEG ou PNG); a leitura de PDF vem depois"}, até 10 MB. A nota não fica guardada no aparelho.</p>
         <form id="form-documento" className="formulario" onSubmit={(e) => enviar(e)}>
           <label className="foto-cupom">
-            <input ref={campoDoArquivo} type="file" name="arquivo" accept={ACEITA} onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+            <input ref={campoDoArquivo} type="file" name="arquivo" accept={ACEITA} onChange={(e) => {
+              setArquivo(e.target.files?.[0] ?? null);
+              // Arquivo novo: o erro do arquivo anterior sai da tela (#96).
+              setEstado((atual) => (atual.tipo === "erro" ? { tipo: "vazio" } : atual));
+            }} />
             <GatoVivo nome="recibaldo" src="img/recibaldo.webp" className="foto-gato" />
-            <b>Escolher imagem ou PDF</b>
-            <small id="nome-documento">{arquivo ? `${tipo === "pdf" ? "📄" : "🖼️"} ${arquivo.name} · ${tamanhoDoArquivo(arquivo.size)}` : "foto da nota ou PDF da NFC-e"}</small>
+            <b>{PDF_DISPONIVEL ? "Escolher imagem ou PDF" : "Escolher a foto"}</b>
+            <small id="nome-documento">{arquivo ? `${tipo === "pdf" ? "📄" : "🖼️"} ${arquivo.name} · ${tamanhoDoArquivo(arquivo.size)}` : PDF_DISPONIVEL ? "foto da nota ou PDF da NFC-e" : "foto da nota fiscal (NFC-e)"}</small>
           </label>
           <label className="campo">
             <span className="rotulo">O que você quer saber sobre a nota?</span>

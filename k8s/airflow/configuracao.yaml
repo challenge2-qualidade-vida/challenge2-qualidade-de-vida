@@ -1,0 +1,21 @@
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airflow-configuracao
+data:
+  # tarefas rodam como processos dentro do contêiner do scheduler: sem Celery nem pods por tarefa
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  # no máximo 2 tarefas ao mesmo tempo: o servidor divide memória e CPU com o Ollama
+  AIRFLOW__CORE__PARALLELISM: "2"
+  AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+  AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+  # no Airflow 3 as tarefas falam com o banco pela Execution API do api-server, que está no
+  # mesmo pod (ver airflow.yaml)
+  AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://localhost:8080/execution/
+  # login da interface pelo SimpleAuthManager: um usuário "admin" com papel de admin; a senha
+  # vem do arquivo montado do Secret
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/senhas/senhas.json
+  # a DAG já chega ativa: com schedule=None, ela só roda quando alguém a dispara
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"

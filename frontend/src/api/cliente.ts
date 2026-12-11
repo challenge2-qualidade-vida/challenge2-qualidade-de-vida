@@ -1,16 +1,19 @@
 // Cliente da API gerado do OpenAPI (openapi-typescript + openapi-fetch). Todas as telas usam este cliente.
 // O middleware põe o token de acesso, renova a sessão quando a API responde 401 e repete a chamada uma vez.
+// Toda chamada leva o identificador anônimo: é ele que liga o aceite do termo de consentimento (H6).
 import createClient, { type Middleware } from "openapi-fetch";
 import { renovar, tokenAtual } from "../autenticacao/sessao";
 import type { paths } from "./esquema";
 import { lerProblema, ProblemaDaApi, type Problema } from "./problemas";
 import { transporte } from "./transporte";
+import { identificadorAnonimo } from "../util/identificadores";
 
 const copias = new WeakMap<Request, Request>();
 
 const comToken = (pedido: Request) => {
   const token = tokenAtual();
   if (token) pedido.headers.set("Authorization", `Bearer ${token}`);
+  if (!pedido.headers.has("X-Identificador-Anonimo")) pedido.headers.set("X-Identificador-Anonimo", identificadorAnonimo());
   return pedido;
 };
 

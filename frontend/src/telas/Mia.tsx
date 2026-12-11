@@ -2,17 +2,21 @@
 // recibo. A Mia escolhe o gato (Miau-ricio, Recibaldo ou a verificação), confere a resposta
 // (RN14) e manda tudo por SSE. Cada resposta mostra o que o gato devolveu: a receita com as
 // fontes, o veredito ou a nota lida, que a pessoa revisa ali mesmo (RN09).
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { BaixarReceita } from "../componentes/HistoricoDeConversas";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
 import { enviarMensagem } from "../api/sse";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { ComoFunciona } from "../componentes/ComoFunciona";
 import { useNavegacao } from "../estado/navegacao";
 import { ACEITA, mimeDoArquivo, tamanhoDoArquivo, type AcaoNaRevisao, type ResultadoDoDocumento } from "../util/documentos";
+import { separarNegrito } from "../util/citacoes";
 import { identificadorAnonimo } from "../util/identificadores";
 import {
-  NOMES_DOS_AGENTES, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes,
-  problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
+  MENSAGEM_DO_ARRASTE, NOMES_DOS_AGENTES, PASSOS_DA_MIA, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, arquivoSolto, arrastaArquivo,
+  avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
 } from "../util/mia";
 import { TextoComFontes } from "./Conversa";
 import { ResultadoDoEnvio, revisarDocumento } from "./Documento";
@@ -26,8 +30,8 @@ interface Mensagem {
 }
 
 /** O que o gato devolveu, já conferido pela Mia. */
-export function CorpoDaResposta({ resposta, id, aoRevisar }: {
-  resposta: RespostaDaMia; id: number; aoRevisar?: (documentoId: string, acoes: AcaoNaRevisao[]) => Promise<void>;
+export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
+  resposta: RespostaDaMia; id: number; aoRevisar?: (documentoId: string, acoes: AcaoNaRevisao[]) => Promise<void>; pergunta?: string;
 }) {
   const { blocos } = resposta;
   const situacao = situacaoDaResposta(resposta);
@@ -39,8 +43,13 @@ export function CorpoDaResposta({ resposta, id, aoRevisar }: {
       {blocos?.veredito
         ? <VereditoDaVerificacao resultado={blocos.veredito} />
         : mostrarReceitasComFontes(blocos)
-          ? <TextoComFontes resposta={blocos!.receitas!} id={id} />
-          : resposta.textos.map((t, i) => <p key={i} className="paragrafo-resposta">{t}</p>)}
+          ? <><TextoComFontes resposta={blocos!.receitas!} id={id} /><BaixarReceita pergunta={pergunta} resposta={blocos!.receitas} /></>
+          // O negrito em Markdown (**texto**) que o LLM usa aparece em negrito, sem asteriscos.
+          : resposta.textos.map((t, i) => (
+            <p key={i} className="paragrafo-resposta">
+              {separarNegrito(t).map((pedaco, k) => (pedaco.negrito ? <b key={k}>{pedaco.valor}</b> : <span key={k}>{pedaco.valor}</span>))}
+            </p>
+          ))}
       {aviso && <p className="aviso-mia" role="status">⚠️ {aviso}</p>}
       {documento && (
         <div className="documento-na-conversa">
@@ -48,6 +57,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar }: {
         </div>
       )}
       {resposta.erro && <p className="erro" role="alert">{"Desculpe, algo deu errado: " + resposta.erro}</p>}
+      {resposta.terminou && !resposta.erro && resposta.idDaResposta && <AvaliacaoDaResposta idDaResposta={resposta.idDaResposta} />}
     </>
   );
 }
@@ -59,6 +69,9 @@ export function Mia({ visivel }: { visivel: boolean }) {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
+  // dragenter e dragleave disparam a cada filho do chat: o contador diz quando o arraste saiu de vez
+  const profundidadeDoArraste = useRef(0);
   const conversa = useRef<string | null>(null);
   const campoDoArquivo = useRef<HTMLInputElement>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -123,12 +136,50 @@ export function Mia({ visivel }: { visivel: boolean }) {
     void enviar(textoDaMensagem, anexo);
   }
 
+  // A foto do recibo também pode ser arrastada e solta em qualquer ponto do chat (spec 180, fase 2c).
+  function aoEntrarArrastando(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    evento.preventDefault();
+    profundidadeDoArraste.current += 1;
+    setArrastando(true);
+  }
+
+  function aoArrastarPorCima(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    // sem o preventDefault o navegador abre a imagem na aba em vez de soltar aqui
+    evento.preventDefault();
+    evento.dataTransfer.dropEffect = "copy";
+  }
+
+  function aoSairArrastando(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    profundidadeDoArraste.current = Math.max(0, profundidadeDoArraste.current - 1);
+    if (profundidadeDoArraste.current === 0) setArrastando(false);
+  }
+
+  function aoSoltar(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    evento.preventDefault();
+    profundidadeDoArraste.current = 0;
+    setArrastando(false);
+    const solto = arquivoSolto(evento.dataTransfer);
+    if (!solto) return;
+    const problema = problemaDoAnexo(solto);
+    if (problema) { setAviso(problema); return; }
+    setAviso(null);
+    setArquivo(solto);
+    // o campo do clipe guardaria outro arquivo: limpa para valer o que foi solto
+    if (campoDoArquivo.current) campoDoArquivo.current.value = "";
+    campo.current?.focus();
+  }
+
   const rolarAteOFim = (no: HTMLElement | null) => no?.scrollIntoView({ behavior: "smooth", block: "end" });
 
   return (
     <section id="aba-mia" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="mia" titulo="Conversar com a Mia" nota="Escreva ou mande a foto de um recibo: a Mia chama o gato certo e confere a resposta." />
-      <div className="chat">
+      <div className="chat" onDragEnter={aoEntrarArrastando} onDragOver={aoArrastarPorCima} onDragLeave={aoSairArrastando} onDrop={aoSoltar}>
+        <div className="cartao ajuda-do-chat"><ComoFunciona chave="mia" passos={PASSOS_DA_MIA} recolherDepois visivel={visivel} /></div>
         <div id="mensagens-mia" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/mia.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Eu sou a Mia. Me mande a foto de um recibo, peça uma receita, tire uma dúvida sobre alimentação ou me peça para verificar se algo é verdade.</div></div>
           {mensagens.map((m, i) => (
@@ -141,7 +192,7 @@ export function Mia({ visivel }: { visivel: boolean }) {
                 <img src={fotoDoAgente(m.resposta.agente)} alt="" className="avatar" />
                 <div className={`msg assistente${m.resposta.terminou ? "" : " pensando"}`}>
                   {m.resposta.agente && m.resposta.agente !== "mia" && <span className="meta-msg quem-respondeu">{`A Mia chamou ${NOMES_DOS_AGENTES[m.resposta.agente]}`}</span>}
-                  <CorpoDaResposta resposta={m.resposta} id={m.id} aoRevisar={(documentoId, acoes) => revisar(m.id, documentoId, acoes)} />
+                  <CorpoDaResposta resposta={m.resposta} id={m.id} pergunta={m.texto} aoRevisar={(documentoId, acoes) => revisar(m.id, documentoId, acoes)} />
                 </div>
               </div>
             </div>
@@ -152,7 +203,8 @@ export function Mia({ visivel }: { visivel: boolean }) {
             <button type="button" className="sugestao" key={s} disabled={enviando} onClick={() => aoEnviar(undefined, s)}>{s}</button>
           ))}
         </div>
-        {arquivo && (
+        {arrastando && <div className="anexo-escolhido" role="status">{MENSAGEM_DO_ARRASTE}</div>}
+        {arquivo && !arrastando && (
           <div className="anexo-escolhido">
             <span>📎 {arquivo.name} · {tamanhoDoArquivo(arquivo.size)}</span>
             <button type="button" className="link" onClick={() => { setArquivo(null); if (campoDoArquivo.current) campoDoArquivo.current.value = ""; }}>tirar</button>

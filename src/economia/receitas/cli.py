@@ -78,14 +78,18 @@ def carregar_trechos(
     from economia.receitas.aplicacao.indexar_base import amostra_fixa, montar_trechos
     from economia.receitas.infraestrutura.carregadores import (
         carregar_afrodite,
+        carregar_receitas_da_web,
         carregar_recipenlg,
     )
     from economia.receitas.infraestrutura.embeddings_e5 import contador_de_tokens_e5
 
     receitas = []
     if not so_orientacao:
-        receitas = carregar_afrodite(ARQUIVO_AFRODITE) + carregar_recipenlg(
-            ARQUIVO_RECIPENLG, quantidade=quantidade_recipenlg
+        # as receitas da web aprovadas no PR de revisão (spec 179) entram junto
+        receitas = (
+            carregar_afrodite(ARQUIVO_AFRODITE)
+            + carregar_recipenlg(ARQUIVO_RECIPENLG, quantidade=quantidade_recipenlg)
+            + carregar_receitas_da_web()
         )
     documentos = carregar_documentos()
     trechos, descartadas = montar_trechos(
@@ -251,16 +255,28 @@ def criar_fabrica_da_api(configuracao: Configuracao, langfuse=None):
     prompts = criar_prompts(configuracao, langfuse)
     registro = RegistroDeGeracoes(langfuse, prompts.prompts_lidos) if langfuse else None
     llm = criar_llm(configuracao, ao_gerar=registro)
-    repositorio = criar_repositorio(configuracao)
-    if langfuse:
-        repositorio = RepositorioObservado(repositorio, langfuse)
     gerador = criar_gerador(configuracao)
+    # um repositório por coleção (a da produção e a do canário, spec 179), com o mesmo e5,
+    # o mesmo LLM e os mesmos prompts: o canário não carrega o modelo duas vezes
+    repositorios: dict[str | None, object] = {}
 
-    def fabricar():
+    def repositorio_da(colecao: str | None):
+        if colecao not in repositorios:
+            repositorio = criar_repositorio(
+                configuracao.model_copy(update={"colecao_de_receitas": colecao})
+                if colecao
+                else configuracao
+            )
+            if langfuse:
+                repositorio = RepositorioObservado(repositorio, langfuse)
+            repositorios[colecao] = repositorio
+        return repositorios[colecao]
+
+    def fabricar(colecao: str | None = None):
         return criar_responder(
             configuracao,
             llm=llm,
-            repositorio=repositorio,
+            repositorio=repositorio_da(colecao),
             gerador=gerador,
             prompts=prompts,
         )
@@ -739,7 +755,7 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
                 ApiDoLangfuse(langfuse.api),
                 configuracao.langfuse_modelo_juiz,
                 configuracao.langfuse_amostra_juiz,
-                configuracao.langfuse_ambientes_juiz,
+                configuracao.langfuse_amostra_juiz_local,
                 criar_prompts(configuracao, langfuse).carregar,
                 provedor=configuracao.langfuse_provedor_juiz,
             )
@@ -762,8 +778,203 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     print(
         f"Juiz: {configuracao.langfuse_provedor_juiz or 'Gemini'} / "
         f"{configuracao.langfuse_modelo_juiz}, amostra de "
-        f"{configuracao.langfuse_amostra_juiz:.0%}, ambientes "
-        f"{', '.join(configuracao.langfuse_ambientes_juiz)}"
+        f"{configuracao.langfuse_amostra_juiz:.0%} na produção e "
+        f"{configuracao.langfuse_amostra_juiz_local:.0%} no desenvolvimento (local)"
+    )
+
+
+def _respostas_com_fidelidade_baixa(configuracao, desde: str) -> list:
+    """Respostas do Miau-ricio na produção com fidelidade abaixo de 0,7 desde a data."""
+    from datetime import datetime
+
+    from economia.compartilhado.infraestrutura.avaliadores_langfuse import (
+        OBSERVACAO_AVALIADA,
+    )
+    from economia.compartilhado.infraestrutura.notas_langfuse import (
+        respostas_com_nota_baixa,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+    from economia.conversa.aplicacao.avaliar_resposta import (
+        LIMIAR_DE_FIDELIDADE,
+        RespostaComNotaBaixa,
+    )
+
+    langfuse = criar_cliente(configuracao)
+    if langfuse is None:
+        print("Sem as chaves do Langfuse: a curadoria usa só as avaliações da pessoa.")
+        return []
+    baixas = respostas_com_nota_baixa(
+        langfuse,
+        "fidelidade",
+        datetime.fromisoformat(desde),
+        LIMIAR_DE_FIDELIDADE,
+        OBSERVACAO_AVALIADA,
+        "pergunta",
+        ambiente="producao",
+    )
+    return [
+        RespostaComNotaBaixa(b["trace_id"], b["pergunta"], b["nota"]) for b in baixas
+    ]
+
+
+REGISTRO_DAS_PROMOCOES = (
+    Path(__file__).resolve().parents[3]
+    / "data"
+    / "avaliacao"
+    / "promocoes-de-prompt.jsonl"
+)
+
+
+def _avaliar_candidato(nome: str, rotulo: str, conjunto: str) -> bool:
+    """Roda a avaliação da aprovação lendo o `rotulo` no lugar do `production` do prompt e
+    aprova contra a linha de base (o mesmo caminho do workflow Avaliação)."""
+    import json
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    raiz = Path(__file__).resolve().parents[3]
+    pasta = Path(tempfile.mkdtemp(prefix="promover-prompt-"))
+    ambiente = os.environ | {
+        "AVALIACAO_PROMPTS_SOBREPOSTOS": json.dumps({nome: rotulo})
+    }
+    sufixo = f"promover-{nome.replace('/', '-')}-{rotulo}"
+    subprocess.run(
+        [str(raiz / "scripts" / "avaliar-para-aprovacao.sh"), str(pasta), sufixo],
+        check=True,
+        env=ambiente,
+        cwd=raiz,
+    )
+    aprovacao = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "economia.compartilhado.aprovacao_da_avaliacao",
+            conjunto,
+            str(pasta / f"{conjunto}.json"),
+        ],
+        check=False,
+        cwd=raiz,
+    )
+    print(f"Resultados da avaliação em {pasta}")
+    return aprovacao.returncode == 0
+
+
+def _quem_promove() -> str:
+    import getpass
+    import subprocess
+
+    nome = subprocess.run(
+        ["git", "config", "user.name"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return nome or getpass.getuser()
+
+
+def comando_promover_prompt(args: argparse.Namespace) -> None:
+    """Promove uma versão de prompt com contrato e avaliação, ou volta a anterior (E2)."""
+    import json
+
+    from economia.compartilhado.infraestrutura.contratos_dos_prompts import (
+        trechos_que_faltam,
+    )
+    from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
+        criar_cliente,
+    )
+    from economia.compartilhado.infraestrutura.rotulos_langfuse import (
+        RotulosDoLangfuse,
+    )
+    from economia.compartilhado.promocao_de_prompt import (
+        PromocaoRecusada,
+        PromoverPrompt,
+    )
+
+    langfuse = criar_cliente(obter_configuracao())
+    if langfuse is None:
+        raise SystemExit("Configure LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY no .env")
+    registro = args.registro
+
+    def registrar(promocao) -> None:
+        registro.parent.mkdir(parents=True, exist_ok=True)
+        with registro.open("a", encoding="utf-8") as arquivo:
+            arquivo.write(json.dumps(promocao.para_dict(), ensure_ascii=False) + "\n")
+
+    caso = PromoverPrompt(
+        RotulosDoLangfuse(langfuse),
+        trechos_que_faltam,
+        _avaliar_candidato,
+        registrar,
+        _quem_promove(),
+    )
+    try:
+        if args.voltar:
+            anteriores = (
+                [
+                    json.loads(linha)
+                    for linha in registro.read_text().splitlines()
+                    if linha
+                ]
+                if registro.is_file()
+                else []
+            )
+            promocao = caso.voltar(args.nome, anteriores, args.para)
+        else:
+            if args.versao is None:
+                raise SystemExit("Informe a versão a promover (ou use --voltar).")
+            promocao = caso.promover(args.nome, args.versao, args.sem_avaliacao)
+    except PromocaoRecusada as erro:
+        raise SystemExit(str(erro)) from erro
+    print(
+        f"{promocao.nome}: v{promocao.de} → v{promocao.para} ({promocao.resultado}). "
+        f"Registrado em {registro}."
+    )
+    if promocao.resultado == "reprovado":
+        raise SystemExit(1)
+
+
+def comando_curadoria(args: argparse.Namespace) -> None:
+    """Pedidos de receita e candidatos ao conjunto de regressão, a partir das avaliações da
+    pessoa e das respostas com fidelidade baixa no juiz do Langfuse (G4). Os dois arquivos
+    passam por revisão humana antes de qualquer uso."""
+    import json
+
+    from economia.conversa.aplicacao.avaliar_resposta import (
+        RespostaComNotaBaixa,
+        curar,
+    )
+    from economia.conversa.infraestrutura.repositorios_postgres import (
+        RepositorioDeAvaliacoesPostgres,
+    )
+
+    configuracao = obter_configuracao()
+    repositorio = RepositorioDeAvaliacoesPostgres.criar(configuracao.database_url)
+    notas_baixas: list[RespostaComNotaBaixa] = []
+    if not args.sem_langfuse:
+        notas_baixas = _respostas_com_fidelidade_baixa(configuracao, args.desde)
+    resultado = curar(repositorio.listar(args.desde), notas_baixas)
+    args.saida.mkdir(parents=True, exist_ok=True)
+    for nome, dados in (
+        ("pedidos-de-receita.json", resultado.pedidos_de_receita),
+        ("candidatos-regressao.json", resultado.candidatos_regressao),
+    ):
+        (args.saida / nome).write_text(
+            json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    print(
+        f"{len(resultado.pedidos_de_receita)} pedidos de receita e "
+        f"{len(resultado.candidatos_regressao)} candidatos à regressão em {args.saida}"
+    )
+
+
+def comando_promover_colecao(args: argparse.Namespace) -> None:
+    """Passo manual da spec 179: a coleção (em geral a do canário) vira a da produção."""
+    from economia.worker.esteira_de_receitas import promover_colecao
+
+    resultado = promover_colecao(args.colecao)
+    print(
+        f"Produção: {resultado['anterior'] or 'coleção de sempre'} → {resultado['colecao']}"
     )
 
 
@@ -1034,6 +1245,51 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     avaliadores_parser.set_defaults(funcao=comando_criar_avaliadores)
 
+    curadoria_parser = comandos.add_parser(
+        "curadoria",
+        help="pedidos de receita e candidatos à regressão a partir das avaliações da pessoa",
+    )
+    curadoria_parser.add_argument(
+        "--desde", required=True, help="data inicial das avaliações (AAAA-MM-DD)"
+    )
+    curadoria_parser.add_argument(
+        "--saida", type=Path, required=True, help="pasta dos dois arquivos JSON"
+    )
+    curadoria_parser.add_argument(
+        "--sem-langfuse",
+        action="store_true",
+        help="não lê as notas de fidelidade do juiz no Langfuse",
+    )
+    curadoria_parser.set_defaults(funcao=comando_curadoria)
+
+    promover_parser = comandos.add_parser(
+        "promover-prompt",
+        help="move o rótulo production de um prompt só depois do contrato e da avaliação (E2)",
+    )
+    promover_parser.add_argument(
+        "nome", help="nome no Langfuse, ex.: miau-ricio/resposta_com_fontes"
+    )
+    promover_parser.add_argument(
+        "versao", type=int, nargs="?", help="versão a promover"
+    )
+    promover_parser.add_argument(
+        "--voltar",
+        action="store_true",
+        help="volta o production para a versão anterior, sem avaliação (runbook)",
+    )
+    promover_parser.add_argument(
+        "--para", type=int, help="com --voltar: a versão de destino, em vez da anterior"
+    )
+    promover_parser.add_argument(
+        "--sem-avaliacao",
+        action="store_true",
+        help="promove só com o contrato (para prompts sem avaliação, como os do juiz)",
+    )
+    promover_parser.add_argument(
+        "--registro", type=Path, default=REGISTRO_DAS_PROMOCOES, help=argparse.SUPPRESS
+    )
+    promover_parser.set_defaults(funcao=comando_promover_prompt)
+
     notas_parser = comandos.add_parser(
         "coletar-notas-do-juiz",
         help="acrescenta ao resultado da avaliação pela API as notas do juiz (spec 140)",
@@ -1042,6 +1298,15 @@ def criar_parser() -> argparse.ArgumentParser:
     notas_parser.add_argument("--tempo-limite", type=float, default=900)
     notas_parser.add_argument("--intervalo", type=float, default=30)
     notas_parser.set_defaults(funcao=comando_coletar_notas)
+
+    promover_colecao_parser = comandos.add_parser(
+        "promover-colecao",
+        help="aponta o alias da produção para a coleção (passo manual do canário, spec 179)",
+    )
+    promover_colecao_parser.add_argument(
+        "colecao", help="ex.: base_conhecimento_e5_<hash>, a coleção do canário"
+    )
+    promover_colecao_parser.set_defaults(funcao=comando_promover_colecao)
 
     return parser
 

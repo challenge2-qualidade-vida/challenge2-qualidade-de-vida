@@ -46,6 +46,10 @@ PY
 eval "$padroes"
 export OLLAMA_MODELO="$LLM"
 export LANGFUSE_AMBIENTE=ponta_a_ponta
+# a API de teste não é usada por pessoas: sem o termo de consentimento e sem o limite de
+# requisições, que barrariam as perguntas da avaliação
+export CONSENTIMENTO_OBRIGATORIO=false
+export LIMITE_DE_REQUISICOES_ATIVO=false
 
 echo "== Avaliação de ponta a ponta | LLM $LLM | API de teste em $URL | saída $PASTA"
 

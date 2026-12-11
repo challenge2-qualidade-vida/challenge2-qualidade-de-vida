@@ -37,5 +37,13 @@ jobs:
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+          # conta da pessoa (spec 180); vazios, fica o valor que já está no cluster
+          JWT_SEGREDO: ${{ secrets.JWT_SEGREDO }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_SENHA: ${{ secrets.SMTP_SENHA }}
+          EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
+          AIRFLOW_SENHA: ${{ secrets.AIRFLOW_SENHA }}
           OLLAMA_MODELO: ${{ vars.OLLAMA_MODELO }}
         run: scripts/servidor/deploy.sh

@@ -8,19 +8,40 @@ Documentação interativa: http://localhost:8000/docs
 
 import logging
 import time
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated, Literal, Protocol
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.exceptions import HTTPException as ErroHttp
 
+from economia.api.auth import id_da_conta_logada
+from economia.api.auth import roteador as roteador_de_auth
+from economia.api.avaliacoes import emitir, obter_registro_de_respostas
+from economia.api.avaliacoes import roteador as roteador_de_avaliacoes
+from economia.api.consentimento import exigir_consentimento
+from economia.api.consentimento import roteador as roteador_de_consentimento
 from economia.api.conversas import roteador as roteador_de_conversas
 from economia.api.documentos import roteador as roteador_de_documentos
+from economia.api.evidencias import criar_problema
 from economia.api.evidencias import roteador as roteador_de_evidencias
+from economia.api.financas import roteador as roteador_de_financas
+from economia.api.historico import guardar as guardar_no_historico
+from economia.api.historico import obter_historico
+from economia.api.historico import roteador as roteador_de_historico
 from economia.api.observabilidade import ObservadorDePerguntas
+from economia.api.requisicoes import registrar_e_limitar
+from economia.api.saude import roteador as roteador_de_saude
 from economia.api.verificacoes import roteador as roteador_de_verificacoes
+from economia.compartilhado.infraestrutura.incidentes import (
+    registrar_dependencia_indisponivel,
+)
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
+from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
+from economia.conversa.aplicacao.contas import HistoricoDeConversas
+from economia.conversa.dominio.avaliacao_da_pessoa import AgenteAvaliado
 from economia.conversa.dominio.identificadores import (
     IdentificadorAnonimo,
     IdentificadorDaConversa,
@@ -115,6 +136,10 @@ class RespostaDaPergunta(BaseModel):
         default_factory=list,
         description="Receitas mais próximas quando nenhuma usa todos os ingredientes "
         "(só com encontrou falso)",
+    )
+    id_da_resposta: str | None = Field(
+        default=None,
+        description="Identificador da resposta, para a pessoa avaliar se ela foi útil",
     )
 
 
@@ -225,19 +250,56 @@ def _fabrica_do_caso_de_uso():
     return criar_fabrica_da_api(obter_configuracao(), obter_langfuse())
 
 
-def obter_caso_de_uso() -> CasoDeUsoDeResposta:
+def obter_caso_de_uso(
+    identificador_anonimo: Annotated[
+        str | None, Header(alias="X-Identificador-Anonimo")
+    ] = None,
+) -> CasoDeUsoDeResposta:
     """Caso de uso de cada pergunta, com os prompts do Langfuse (rótulo `production`).
 
-    Com o Langfuse, a busca e as chamadas ao LLM entram no registro de cada pergunta.
+    Com o Langfuse, a busca e as chamadas ao LLM entram no registro de cada pergunta. A
+    coleção é a da variante da pessoa: a da produção ou a do canário (spec 179).
     """
-    return _fabrica_do_caso_de_uso()()
+    from economia.api.canario import colecao_e_variante
+    from economia.conversa.dominio.identificadores import uuid_v4
+
+    colecao, variante = colecao_e_variante(uuid_v4(identificador_anonimo))
+    caso = _fabrica_do_caso_de_uso()(colecao)
+    caso.variante = variante
+    return caso
 
 
 def obter_observador() -> ObservadorDePerguntas:
     return ObservadorDePerguntas(obter_langfuse())
 
 
+@asynccontextmanager
+async def ciclo_de_vida(_: FastAPI):
+    """Na subida: os logs em JSON (G10), quando ligados, e o log de início."""
+    from economia.compartilhado.configuracao import obter_configuracao
+    from economia.compartilhado.infraestrutura.logs import configurar_logs
+
+    configuracao = obter_configuracao()
+    if configuracao.logs_em_json:
+        configurar_logs(
+            configuracao.langfuse_ambiente,
+            configuracao.versao,
+            configuracao.nivel_de_log,
+        )
+    logger.info(
+        "API iniciada",
+        extra={
+            "evento": "aplicacao_iniciada",
+            "llm": configuracao.ollama_modelo,
+            "colecao": configuracao.colecao,
+            "prompt_de_resposta": configuracao.prompt_de_resposta,
+        },
+    )
+    yield
+
+
 app = FastAPI(
+    lifespan=ciclo_de_vida,
     title="EconoMIA",
     description=(
         "API do EconoMIA: a pergunta ao Miau-ricio (RAG de receitas e alimentação), "
@@ -247,17 +309,43 @@ app = FastAPI(
     version="0.1.0",
 )
 
+app.middleware("http")(registrar_e_limitar)
+app.include_router(roteador_de_saude)
+app.include_router(roteador_de_consentimento)
+app.include_router(roteador_de_auth)
+app.include_router(roteador_de_historico)
+app.include_router(roteador_de_avaliacoes)
 app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)
 app.include_router(roteador_de_conversas)
+app.include_router(roteador_de_financas)
+
+
+@app.exception_handler(ErroHttp)
+def erro_http(request: Request, erro: ErroHttp) -> JSONResponse:
+    """Os erros HTTP das rotas fora da `RotaComProblemDetails` também saem em Problem
+    Details (RFC 9457), com o campo `detail` que o frontend já lê."""
+    from http import HTTPStatus
+
+    return criar_problema(
+        request,
+        status=erro.status_code,
+        titulo=HTTPStatus(erro.status_code).phrase,
+        detalhe=str(erro.detail),
+        headers=getattr(erro, "headers", None),
+    )
 
 
 @app.exception_handler(PromptIndisponivel)
-def prompt_indisponivel(_: Request, erro: PromptIndisponivel) -> JSONResponse:
+def prompt_indisponivel(request: Request, erro: PromptIndisponivel) -> JSONResponse:
     """Sem o Langfuse e sem a cópia local do prompt, o Miau-ricio fica indisponível."""
-    logger.error("Prompt indisponível: %s", erro)
-    return JSONResponse(status_code=503, content={"detail": INDISPONIVEL})
+    logger.error(
+        "Prompt indisponível: %s", erro, extra={"evento": "prompt_indisponivel"}
+    )
+    return criar_problema(
+        request, status=503, titulo="Service Unavailable", detalhe=INDISPONIVEL
+    )
 
 
 @app.get("/saude", tags=["saúde"])
@@ -271,11 +359,15 @@ def saude() -> dict[str, str]:
     tags=["receitas"],
     summary="Pergunta ao Miau-ricio",
     responses={503: {"description": INDISPONIVEL}},
+    dependencies=[Depends(exigir_consentimento)],
 )
 def perguntar(
     entrada: PerguntaDeConhecimento,
     caso: Annotated[CasoDeUsoDeResposta, Depends(obter_caso_de_uso)],
     observador: Annotated[ObservadorDePerguntas, Depends(obter_observador)],
+    respostas: Annotated[RegistroDeRespostas, Depends(obter_registro_de_respostas)],
+    historico: Annotated[HistoricoDeConversas, Depends(obter_historico)],
+    conta_id: Annotated[str | None, Depends(id_da_conta_logada)],
     identificador_anonimo: Annotated[
         str | None,
         Header(
@@ -299,16 +391,28 @@ def perguntar(
         entrada.pergunta,
         IdentificadorAnonimo.ler(identificador_anonimo),
         IdentificadorDaConversa.ler(conversa),
+        variante=getattr(caso, "variante", None),
     ) as registro:
         try:
             resposta = caso.responder(entrada.pergunta)
         except Exception as erro:  # Qdrant ou Ollama fora do ar, tempo esgotado
-            logger.exception("Falha ao responder a pergunta")
+            registrar_dependencia_indisponivel(erro, "miau-ricio.pergunta")
             registro.falhar(erro, time.perf_counter() - inicio)
             raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro
 
         segundos = time.perf_counter() - inicio
         saida = para_a_api(resposta, segundos, getattr(caso, "limiar", None))
+        saida.id_da_resposta = emitir(
+            respostas, AgenteAvaliado.MIAU_RICIO, entrada.pergunta, registro.trace_id
+        )
+        guardar_no_historico(
+            historico,
+            conta_id,
+            AgenteAvaliado.MIAU_RICIO.value,
+            entrada.pergunta,
+            saida.texto,
+            {"receitas": saida.model_dump(mode="json")},
+        )
         registro.concluir(
             entrada.pergunta,
             saida,

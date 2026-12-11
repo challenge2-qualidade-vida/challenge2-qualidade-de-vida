@@ -1,0 +1,60 @@
+# Worker da esteira do retreino do Miau-ricio (spec 179): só a fila "retreino". Separado do
+# worker dos recibos (decisão de 10/12/2026, isolamento): a reindexação e a avaliação levam
+# horas e não podem atrasar a leitura dos recibos. O Airflow põe as etapas nesta fila.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-retreino
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # duas réplicas reindexariam a mesma base ao mesmo tempo
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: worker-retreino
+  template:
+    metadata:
+      labels:
+        app: worker-retreino
+    spec:
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+      containers:
+        - name: worker-retreino
+          image: economia-api
+          imagePullPolicy: Never
+          command: ["rq", "worker", "--url", "redis://redis:6379/0", "retreino"]
+          envFrom:
+            - configMapRef:
+                name: economia-configuracao
+            - secretRef:
+                name: economia-segredos
+            # GITHUB_TOKEN_RETREINO: abre a issue e o PR de revisão (scripts/servidor/airflow.sh)
+            - secretRef:
+                name: retreino-segredos
+                optional: true
+          volumeMounts:
+            - name: cache-modelos
+              mountPath: /var/cache/huggingface
+            # a base (data/raw), as receitas aprovadas e a avaliação, sincronizadas pelo deploy
+            # a partir da main (scripts/servidor/sincronizar-dados.sh)
+            - name: dados
+              mountPath: /app/data
+              readOnly: true
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 2Gi
+            limits:
+              memory: 6Gi
+      volumes:
+        - name: cache-modelos
+          persistentVolumeClaim:
+            claimName: cache-modelos
+        - name: dados
+          hostPath:
+            path: /srv/economia/dados
+            type: Directory

@@ -39,6 +39,11 @@ PY
 )"
 eval "$padroes"
 export LANGFUSE_AMBIENTE=avaliacao
+# o promover-prompt (E2) avalia uma versão candidata: o rótulo dela entra no lugar do production
+if [ -n "${AVALIACAO_PROMPTS_SOBREPOSTOS:-}" ]; then
+  export PROMPTS_SOBREPOSTOS="$AVALIACAO_PROMPTS_SOBREPOSTOS"
+  echo "== Prompts sobrepostos: $PROMPTS_SOBREPOSTOS"
+fi
 
 echo "== Avaliação para a aprovação | LLM $OLLAMA_MODELO | embeddings $MODELO_EMBEDDINGS | run $SUFIXO"
 
