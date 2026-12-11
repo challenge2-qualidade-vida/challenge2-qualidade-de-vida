@@ -78,14 +78,18 @@ def carregar_trechos(
     from economia.receitas.aplicacao.indexar_base import amostra_fixa, montar_trechos
     from economia.receitas.infraestrutura.carregadores import (
         carregar_afrodite,
+        carregar_receitas_da_web,
         carregar_recipenlg,
     )
     from economia.receitas.infraestrutura.embeddings_e5 import contador_de_tokens_e5
 
     receitas = []
     if not so_orientacao:
-        receitas = carregar_afrodite(ARQUIVO_AFRODITE) + carregar_recipenlg(
-            ARQUIVO_RECIPENLG, quantidade=quantidade_recipenlg
+        # as receitas da web aprovadas no PR de revisão (spec 179) entram junto
+        receitas = (
+            carregar_afrodite(ARQUIVO_AFRODITE)
+            + carregar_recipenlg(ARQUIVO_RECIPENLG, quantidade=quantidade_recipenlg)
+            + carregar_receitas_da_web()
         )
     documentos = carregar_documentos()
     trechos, descartadas = montar_trechos(
@@ -251,16 +255,28 @@ def criar_fabrica_da_api(configuracao: Configuracao, langfuse=None):
     prompts = criar_prompts(configuracao, langfuse)
     registro = RegistroDeGeracoes(langfuse, prompts.prompts_lidos) if langfuse else None
     llm = criar_llm(configuracao, ao_gerar=registro)
-    repositorio = criar_repositorio(configuracao)
-    if langfuse:
-        repositorio = RepositorioObservado(repositorio, langfuse)
     gerador = criar_gerador(configuracao)
+    # um repositório por coleção (a da produção e a do canário, spec 179), com o mesmo e5,
+    # o mesmo LLM e os mesmos prompts: o canário não carrega o modelo duas vezes
+    repositorios: dict[str | None, object] = {}
 
-    def fabricar():
+    def repositorio_da(colecao: str | None):
+        if colecao not in repositorios:
+            repositorio = criar_repositorio(
+                configuracao.model_copy(update={"colecao_de_receitas": colecao})
+                if colecao
+                else configuracao
+            )
+            if langfuse:
+                repositorio = RepositorioObservado(repositorio, langfuse)
+            repositorios[colecao] = repositorio
+        return repositorios[colecao]
+
+    def fabricar(colecao: str | None = None):
         return criar_responder(
             configuracao,
             llm=llm,
-            repositorio=repositorio,
+            repositorio=repositorio_da(colecao),
             gerador=gerador,
             prompts=prompts,
         )
@@ -767,6 +783,16 @@ def comando_criar_avaliadores(args: argparse.Namespace) -> None:
     )
 
 
+def comando_promover_colecao(args: argparse.Namespace) -> None:
+    """Passo manual da spec 179: a coleção (em geral a do canário) vira a da produção."""
+    from economia.worker.esteira_de_receitas import promover_colecao
+
+    resultado = promover_colecao(args.colecao)
+    print(
+        f"Produção: {resultado['anterior'] or 'coleção de sempre'} → {resultado['colecao']}"
+    )
+
+
 def comando_comparar_execucoes(args: argparse.Namespace) -> None:
     """Mostra a diferença de cada métrica entre duas execuções da avaliação."""
     import json
@@ -1042,6 +1068,15 @@ def criar_parser() -> argparse.ArgumentParser:
     notas_parser.add_argument("--tempo-limite", type=float, default=900)
     notas_parser.add_argument("--intervalo", type=float, default=30)
     notas_parser.set_defaults(funcao=comando_coletar_notas)
+
+    promover_colecao_parser = comandos.add_parser(
+        "promover-colecao",
+        help="aponta o alias da produção para a coleção (passo manual do canário, spec 179)",
+    )
+    promover_colecao_parser.add_argument(
+        "colecao", help="ex.: base_conhecimento_e5_<hash>, a coleção do canário"
+    )
+    promover_colecao_parser.set_defaults(funcao=comando_promover_colecao)
 
     return parser
 

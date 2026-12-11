@@ -1,0 +1,144 @@
+{
+  "descricao": "Lista fixa de páginas de receitas da busca do retreino do Miau-ricio (spec 179, decisão de 10/12/2026). Cada página publica schema.org/Recipe em JSON-LD (conferido em 10/12/2026). Os alimentos são os nomes principais da TACO no título e nos ingredientes. A licença de cada receita é conferida por uma pessoa no PR de revisão (RN10). Medidas e temperos de toda receita (chá e café das medidas, sal, óleo, azeite, água) ficam de fora.",
+  "conferida_em": "2026-12-10",
+  "paginas": [
+    {
+      "url": "https://www.receiteria.com.br/receita/chuchu/",
+      "titulo": "Chuchu refogado",
+      "alimentos": [
+        "cebola",
+        "chuchu",
+        "manteiga"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/190225-chuchu-refogado.html",
+      "titulo": "Chuchu refogado",
+      "alimentos": [
+        "cebola",
+        "chuchu"
+      ]
+    },
+    {
+      "url": "https://www.receiteria.com.br/receita/grao-de-bico-acebolado/",
+      "titulo": "Grão-de-bico acebolado",
+      "alimentos": [
+        "abobrinha",
+        "cebola",
+        "grão-de-bico",
+        "tomate"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/182773-sopa-de-abobrinha-couve-e-grao-de-bico.html",
+      "titulo": "Sopa de abobrinha, couve e grão de bico",
+      "alimentos": [
+        "abobrinha",
+        "alho",
+        "cebola",
+        "couve",
+        "grão-de-bico",
+        "queijo"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/52918-salada-de-grao-de-bico-e-abobrinha.html",
+      "titulo": "Salada de grão-de-bico e abobrinha",
+      "alimentos": [
+        "abobrinha",
+        "alface",
+        "cebola",
+        "grão-de-bico",
+        "maionese"
+      ]
+    },
+    {
+      "url": "https://www.receiteria.com.br/receita/torta-de-grao-de-bico-com-legumes/",
+      "titulo": "Torta de grão-de-bico com legumes",
+      "alimentos": [
+        "abobrinha",
+        "alho",
+        "arroz",
+        "cebola",
+        "cenoura",
+        "creme de arroz",
+        "creme de milho",
+        "farinha",
+        "grão-de-bico",
+        "limão",
+        "linhaça",
+        "milho"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/7721-bobo-de-berinjela.html",
+      "titulo": "Bobó de berinjela",
+      "alimentos": [
+        "alho",
+        "berinjela",
+        "coco",
+        "leite",
+        "mandioca",
+        "pimentão"
+      ]
+    },
+    {
+      "url": "https://www.receiteria.com.br/receita/quiabo-refogado/",
+      "titulo": "Quiabo refogado",
+      "alimentos": [
+        "alho",
+        "quiabo"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/66894-quiabo-refogado.html",
+      "titulo": "Quiabo refogado",
+      "alimentos": [
+        "cebola",
+        "quiabo"
+      ]
+    },
+    {
+      "url": "https://www.receiteria.com.br/receita/carne-moida-com-quiabo/",
+      "titulo": "Carne moída com quiabo",
+      "alimentos": [
+        "alho",
+        "carne",
+        "cebola",
+        "cebolinha",
+        "quiabo"
+      ]
+    },
+    {
+      "url": "https://www.receiteria.com.br/receita/mandioquinha-facil-e-rapida/",
+      "titulo": "Mandioquinha fácil e rápida",
+      "alimentos": [
+        "alho",
+        "cebola",
+        "cebolinha"
+      ]
+    },
+    {
+      "url": "https://www.tudogostoso.com.br/receita/122188-arroz-de-quiabo.html",
+      "titulo": "Arroz de quiabo",
+      "alimentos": [
+        "alho",
+        "arroz",
+        "cebola",
+        "quiabo",
+        "tomate"
+      ]
+    },
+    {
+      "url": "https://vitat.com.br/receitas/29669-grao-de-bico-com-atum",
+      "titulo": "grao de bico com atum",
+      "alimentos": [
+        "abobrinha",
+        "alho",
+        "atum",
+        "cebola",
+        "grão-de-bico"
+      ]
+    }
+  ]
+}
