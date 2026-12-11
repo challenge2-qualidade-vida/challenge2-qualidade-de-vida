@@ -361,9 +361,8 @@ describe("Erros conferidos antes do envio", () => {
   const nota = { name: "nota.jpg", size: 2 * MB, type: "image/jpeg" };
   it.each([
     ["a pergunta vazia", "  ", nota, "Escreva uma pergunta sobre o documento."],
-    ["nenhum arquivo escolhido", "Quanto gastei?", null, "Escolha a foto da nota."],
-    ["um arquivo planilha.xlsx", "Quanto gastei?", { name: "planilha.xlsx", size: 1000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, "Envie uma imagem (JPEG ou PNG)."],
-    ["um PDF, que o worker ainda não lê (#94)", "Quanto gastei?", { name: "nota.pdf", size: 1000, type: "application/pdf" }, AVISO_DO_PDF],
+    ["nenhum arquivo escolhido", "Quanto gastei?", null, "Escolha uma imagem ou um PDF."],
+    ["um arquivo planilha.xlsx", "Quanto gastei?", { name: "planilha.xlsx", size: 1000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }, "Envie uma imagem (JPEG ou PNG) ou um PDF."],
     ["um arquivo vazio", "Quanto gastei?", { ...nota, size: 0 }, "O arquivo está vazio."],
     ["uma imagem de 11 MB", "Quanto gastei?", { ...nota, size: 11 * MB }, "O arquivo pode ter até 10 MB."],
   ])("%s", (_situacao, pergunta, doc, aviso) => {
@@ -373,13 +372,14 @@ describe("Erros conferidos antes do envio", () => {
     expect(problemaDoEnvio("Quanto gastei?", nota)).toBeNull();
     expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PNG", size: 10 * MB, type: "" })).toBeNull();
   });
-  it("recusa o PDF pela extensão, mesmo sem o tipo do navegador, enquanto a #94 não entra", () => {
-    expect(PDF_DISPONIVEL).toBe(false);
-    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PDF", size: MB, type: "" })).toBe(AVISO_DO_PDF);
-    expect(ACEITA).not.toMatch(/pdf/);
+  it("aceita o PDF da nota pela extensão, mesmo sem o tipo do navegador (#94)", () => {
+    expect(PDF_DISPONIVEL).toBe(true);
+    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.PDF", size: MB, type: "" })).toBeNull();
+    expect(ACEITA).toMatch(/pdf/);
+    expect(AVISO_DO_PDF).toMatch(/foto/);
   });
   it("recusa WebP, que a API não aceita", () => {
-    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.webp", size: MB, type: "image/webp" })).toBe("Envie uma imagem (JPEG ou PNG).");
+    expect(problemaDoEnvio("Quanto gastei?", { name: "nota.webp", size: MB, type: "image/webp" })).toBe("Envie uma imagem (JPEG ou PNG) ou um PDF.");
   });
   it("sem o tipo do navegador, envia o MIME da extensão, que a API confere", () => {
     expect(mimeDoArquivo({ name: "nota.JPG", size: MB, type: "" })).toBe("image/jpeg");

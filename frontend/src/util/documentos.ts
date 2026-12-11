@@ -23,10 +23,10 @@ const MIME_POR_EXTENSAO: Record<string, string> = { jpg: "image/jpeg", jpeg: "im
 const TIPO_POR_MIME: Record<string, "imagem" | "pdf"> = { "image/jpeg": "imagem", "image/png": "imagem", "application/pdf": "pdf" };
 
 /**
- * O worker ainda não lê PDF (#94): até lá, a tela recusa o PDF com um aviso claro, em vez de deixar a
- * leitura falhar no fim. Volte para true quando a #94 entrar.
+ * O worker lê a primeira página do PDF pelo mesmo caminho da foto (#94). Com false, a tela recusa o
+ * PDF com o aviso abaixo em vez de deixar a leitura falhar no fim.
  */
-export const PDF_DISPONIVEL = false;
+export const PDF_DISPONIVEL = true;
 export const AVISO_DO_PDF = "A leitura de PDF ainda não chegou. Envie uma foto da nota (JPEG ou PNG).";
 const FORMATOS = PDF_DISPONIVEL ? "uma imagem (JPEG ou PNG) ou um PDF" : "uma imagem (JPEG ou PNG)";
 

@@ -495,3 +495,60 @@ def test_retry_publica_evento_apos_falha_anterior(
     assert publicador.tentativas == 2
     assert len(publicador.eventos) == 1
     assert repositorio.estados["doc-123"]["evento_publicado"] is True
+
+
+def test_pdf_passa_pela_leitura_da_foto_e_apaga_a_imagem(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A primeira página vira PNG, segue para a leitura da foto e some no fim (spec 94)."""
+
+    from tests.leitura_documentos.test_pdf import criar_pdf
+
+    pdf = criar_pdf(tmp_path / "documento.pdf")
+    vistos: list[Path] = []
+
+    def leitura_fake(arquivo: ArquivoParaProcessamento) -> dict[str, object]:
+        vistos.append(arquivo["caminho_arquivo"])
+        assert arquivo["caminho_arquivo"].exists()
+        return {"status": "concluido", "resposta": "ok"}
+
+    monkeypatch.setattr(worker, "processar_imagem", leitura_fake)
+
+    resultado = worker.processar_pdf(
+        {
+            "documento_id": "doc-pdf",
+            "pergunta": "Quanto gastei?",
+            "caminho_arquivo": pdf,
+            "tipo": "pdf",
+        }
+    )
+
+    assert resultado == {"status": "concluido", "resposta": "ok"}
+    assert vistos[0].suffix == ".png"
+    assert not vistos[0].exists()
+
+
+def test_pdf_ilegivel_termina_em_falhou_com_mensagem(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PDF que não abre não chega ao OCR e explica o que fazer (spec 94)."""
+
+    pdf = tmp_path / "documento.pdf"
+    pdf.write_bytes(b"%PDF-1.7\ncorrompido")
+    monkeypatch.setattr(
+        worker, "processar_imagem", lambda arquivo: pytest.fail("não deve ler")
+    )
+
+    resultado = worker.processar_pdf(
+        {
+            "documento_id": "doc-pdf",
+            "pergunta": "Quanto gastei?",
+            "caminho_arquivo": pdf,
+            "tipo": "pdf",
+        }
+    )
+
+    assert resultado["status"] == "falhou"
+    assert resultado["mensagem_erro"] == worker.MENSAGEM_PDF_ILEGIVEL

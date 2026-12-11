@@ -63,12 +63,43 @@ class ProcessadorDocumentoIndisponivel(Exception):
     """Indica que o processador específico ainda não está integrado."""
 
 
-def processar_pdf(arquivo: ArquivoParaProcessamento) -> str:
-    """Ponto de integração do processamento de PDFs."""
+MENSAGEM_PDF_ILEGIVEL = (
+    "Não consegui abrir o PDF. Ele pode estar corrompido ou protegido por senha. "
+    "Envie outro PDF ou uma foto da nota."
+)
 
-    raise ProcessadorDocumentoIndisponivel(
-        "O processador de documentos fiscais PDF ainda não foi integrado."
+
+def processar_pdf(arquivo: ArquivoParaProcessamento) -> dict[str, object]:
+    """Lê a primeira página do PDF pelo mesmo caminho da foto (spec 94)."""
+
+    from economia.leitura_documentos.infraestrutura.pdf import (
+        PdfIlegivel,
+        primeira_pagina_como_imagem,
     )
+
+    caminho = arquivo["caminho_arquivo"]
+    imagem = caminho.with_name(f"{caminho.stem}-pagina-1.png")
+    try:
+        primeira_pagina_como_imagem(caminho, imagem)
+    except PdfIlegivel:
+        logger.warning(
+            "PDF ilegível",
+            extra={
+                "evento": "pdf_ilegivel",
+                "id_do_documento": arquivo["documento_id"],
+            },
+        )
+        return {
+            "status": "falhou",
+            "resposta": None,
+            "itens": [],
+            "mensagem_erro": MENSAGEM_PDF_ILEGIVEL,
+        }
+
+    try:
+        return processar_imagem({**arquivo, "caminho_arquivo": imagem})
+    finally:
+        imagem.unlink(missing_ok=True)
 
 
 def processar_imagem(arquivo: ArquivoParaProcessamento) -> dict[str, object]:

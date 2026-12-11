@@ -192,10 +192,10 @@ describe("Foto do recibo vai ao Recibaldo", () => {
 });
 
 describe("Anexo conferido antes do envio", () => {
-  it("aceita foto e recusa PDF (até a #94), outros formatos e tamanhos", () => {
+  it("aceita foto e PDF (#94) e recusa outros formatos e tamanhos", () => {
     expect(problemaDoAnexo(null)).toBeNull();
     expect(problemaDoAnexo({ name: "nota.jpg", size: 1000, type: "image/jpeg" })).toBeNull();
-    expect(problemaDoAnexo({ name: "nota.pdf", size: 1000, type: "application/pdf" })).toMatch(/PDF ainda não chegou/);
+    expect(problemaDoAnexo({ name: "nota.pdf", size: 1000, type: "application/pdf" })).toBeNull();
     expect(problemaDoAnexo({ name: "nota.webp", size: 1000, type: "image/webp" })).toMatch(/JPEG ou PNG/);
     expect(problemaDoAnexo({ name: "nota.jpg", size: 0, type: "image/jpeg" })).toMatch(/vazio/);
     expect(problemaDoAnexo({ name: "nota.jpg", size: 11 * 1024 * 1024, type: "image/jpeg" })).toMatch(/10 MB/);
