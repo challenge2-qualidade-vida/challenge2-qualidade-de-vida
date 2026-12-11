@@ -1,7 +1,8 @@
 """Receita extraída de uma página da web para cobrir uma lacuna da base (spec 179).
 
-A extração lê só os dados estruturados `schema.org/Recipe` (JSON-LD) que a página publica: o
-LLM nunca escreve a receita. Uma página sem esses dados, ou com a receita incompleta, é
+A extração lê os dados no formato `schema.org/Recipe`: o JSON-LD que a página publica ou, nos
+sites sem ele, as seções "Ingredientes" e "Modo de preparo" do texto, lidas pela infraestrutura.
+O LLM nunca escreve a receita. Uma página sem esses dados, ou com a receita incompleta, é
 descartada com o motivo. A licença declarada pela página é guardada como veio; sem ela, fica
 "a conferir", e a receita só entra na base depois que uma pessoa conferir (RN10).
 """
@@ -163,7 +164,7 @@ def receita_dos_dados_estruturados(
         if "Recipe" in _tipos(objeto)
     ]
     if not receitas:
-        raise PaginaSemReceita("sem dados estruturados schema.org/Recipe")
+        raise PaginaSemReceita("sem receita (schema.org/Recipe ou seções do texto)")
     motivo = "receita sem nome"
     for objeto in receitas:
         titulo = _limpar(objeto.get("name"))

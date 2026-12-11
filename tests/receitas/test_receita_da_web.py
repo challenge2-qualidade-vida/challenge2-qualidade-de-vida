@@ -28,6 +28,7 @@ from economia.receitas.infraestrutura.paginas_da_web import (
     carregar_sites,
     dados_estruturados,
     links_de_receitas,
+    receitas_do_texto,
 )
 
 URL = "https://receitas.exemplo.test/chuchu"
@@ -175,7 +176,13 @@ def _resultados(*links):
 
 def test_sites_versionados_tem_busca_e_padrao_de_receita():
     sites = carregar_sites()
-    assert {s.nome for s in sites} >= {"TudoGostoso", "Receiteria"}
+    assert {s.nome for s in sites} >= {"TudoGostoso", "Receiteria", "Vitat"}
+    assert "CyberCook" not in {s.nome for s in sites}
+    vitat = next(s for s in sites if s.nome == "Vitat")
+    assert vitat.classe_do_link == "posts__link"
+    assert (
+        vitat.endereco_da_busca(["jiló"]) == "https://vitat.com.br/?s=receita+jil%C3%B3"
+    )
     for site in sites:
         assert site.busca.startswith("https://") and "{consulta}" in site.busca
     tudo_gostoso = next(s for s in sites if s.nome == "TudoGostoso")
@@ -205,6 +212,93 @@ def test_links_de_receitas_tira_a_query_repetidos_e_o_que_nao_e_receita():
         ("https://receitas.exemplo.test/receita/jilo-frito", "Jiló frito"),
         ("https://receitas.exemplo.test/receita/farofa-de-jilo", "Farofa de jiló"),
     ]
+
+
+def test_links_de_receitas_com_classe_so_traz_os_resultados_da_busca():
+    site = SiteDeReceitas(
+        "Blog",
+        "https://blog.test/?s=receita+{consulta}",
+        re.compile(r"^https://blog\.test/[a-z0-9-]+/$"),
+        "posts__link",
+    )
+    html = (
+        '<nav><a href="/programas/">Programas</a></nav>'
+        '<a class="posts__link x" href="/suco-de-jilo/">Suco de jiló</a>'
+        '<a href="/dieta-do-ovo/">rodapé</a>'
+    )
+    assert links_de_receitas(html, site, "https://blog.test/?s=jilo") == [
+        ("https://blog.test/suco-de-jilo/", "Suco de jiló")
+    ]
+
+
+ARTIGO = """
+<html><head><script>var receita = "Ingredientes";</script></head><body>
+<nav><ul><li>Receitas</li></ul><h2>Ingredientes do menu</h2></nav>
+<h1>Suco de jiló emagrece?</h1>
+<p>Texto sobre o jiló.</p>
+<h2>Receita de suco de jiló com limão</h2>
+<h3>Ingredientes</h3>
+<ul><li>1 jiló</li><li>1 limão</li></ul>
+<p>Use jiló fresco.</p>
+<h3>Modo de preparo</h3>
+<p>Corte o jiló.</p><p>Leia também: outro post</p><p>Bata tudo.</p>
+<ul><li>tag: suco</li></ul>
+<h3>Suco de chuchu</h3>
+<p>Ingredientes:</p>
+<ul><li>1 chuchu</li></ul>
+<p>Modo de preparo:</p>
+<ol><li>Bata o chuchu.</li></ol>
+<h3>Lista sem preparo</h3>
+<h4>Ingredientes</h4>
+<ul><li>1 ovo</li></ul>
+<h4>Gostou?</h4>
+</body></html>
+"""
+
+
+def test_receitas_do_texto_le_as_secoes_do_artigo():
+    receitas = receitas_do_texto(ARTIGO)
+    assert receitas == [
+        {
+            "@type": "Recipe",
+            "name": "Suco de jiló com limão",
+            "recipeIngredient": ["1 jiló", "1 limão"],
+            "recipeInstructions": ["Corte o jiló.", "Bata tudo."],
+        },
+        {
+            "@type": "Recipe",
+            "name": "Suco de chuchu",
+            "recipeIngredient": ["1 chuchu"],
+            "recipeInstructions": ["Bata o chuchu."],
+        },
+        {
+            "@type": "Recipe",
+            "name": "Lista sem preparo",
+            "recipeIngredient": ["1 ovo"],
+            "recipeInstructions": [],
+        },
+    ]
+
+
+def test_extracao_prefere_o_json_ld_e_usa_o_texto_sem_ele():
+    url = "https://blog.test/suco-de-jilo/"
+    blocos, _ = dados_estruturados(ARTIGO)
+    receita = receita_dos_dados_estruturados(blocos, url)
+    assert receita.titulo == "Suco de jiló com limão"
+    assert receita.licenca == LICENCA_A_CONFERIR
+
+    com_json_ld = (
+        '<script type="application/ld+json">'
+        + json.dumps(_receita())
+        + "</script>"
+        + ARTIGO
+    )
+    blocos, _ = dados_estruturados(com_json_ld)
+    assert receita_dos_dados_estruturados(blocos, url).titulo == "Chuchu refogado"
+
+    blocos, _ = dados_estruturados("<h1>Dieta</h1><p>Sem receita.</p>")
+    with pytest.raises(PaginaSemReceita, match="sem receita"):
+        receita_dos_dados_estruturados(blocos, url)
 
 
 def test_alimentos_citados_sem_acento_hifen_nem_plural():
