@@ -43,7 +43,7 @@ Funcionalidade: DAG do Airflow para extração de receitas, retreino e canário
   Cenário: As receitas extraídas vão para um PR de revisão, nunca direto para o índice
     Dado 2 receitas extraídas
     Quando a etapa abrir_revisao roda
-    Então um PR para a develop é aberto com as 2 receitas e as entradas no fontes.json
+    Então um PR para a develop é aberto com as 2 receitas em receitas-web
     E as entradas têm a licença "a conferir"
     E nenhuma coleção do Qdrant é criada
 
@@ -67,13 +67,13 @@ Funcionalidade: DAG do Airflow para extração de receitas, retreino e canário
 
   Cenário: A coleção aprovada vai para o canário
     Dado uma avaliação da coleção nova dentro dos limites da aprovação
-    Quando a etapa promover_ou_barrar roda
+    Quando a etapa avaliar_e_promover roda
     Então o alias "canario" aponta para a coleção nova
     E o alias da produção não muda
 
   Cenário: A coleção reprovada é barrada e abre uma issue
     Dado uma avaliação da coleção nova fora dos limites da aprovação
-    Quando a etapa promover_ou_barrar roda
+    Quando a etapa avaliar_e_promover roda
     Então o alias "canario" não muda
     E uma issue é aberta com o relatório da avaliação
 

@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Issue | #179 |
-| Status | Rascunho |
+| Status | Implementada na branch (10/12/2026); falta rodar no servidor |
 | Contexto delimitado | Receitas e nutrição |
 | Agente | Miau-ricio |
 
@@ -29,6 +29,19 @@ A DAG só orquestra. Cada etapa chama um comando da CLI do projeto (`python -m e
 8. **`promover_ou_barrar`:** se a avaliação passa nos limites da aprovação, a coleção nova vai para o alias **`canario`**. Se reprova, a coleção nova não é promovida e uma issue é aberta no GitHub com o relatório da avaliação.
 
 **Canário:** a API responde cerca de 10% das conversas com a coleção do alias `canario`, escolhidas pelo hash do identificador anônimo, e marca o registro no Langfuse com `variante=canario`. A mesma pessoa cai sempre na mesma variante. A captura da #178 compara as duas variantes. Se o canário tiver taxa de `encontrou` ou média do juiz abaixo da produção, além do limite, o alias `canario` volta para a coleção da produção e uma issue é aberta. Se o canário ficar igual ou melhor depois de um mínimo de perguntas, a promoção para a produção é um passo manual (o comando `promover-colecao`), que troca o alias da produção.
+
+## Implementação (10/12/2026)
+
+O que mudou em relação ao rascunho acima, com as decisões de 10/12/2026 em [decisoes.md](../../docs/decisoes.md):
+
+- **Busca:** lista fixa de páginas (`src/economia/receitas/infraestrutura/dados/paginas_de_receitas.json`), cada uma com os alimentos da TACO da receita e conferida (todas publicam `schema.org/Recipe`). O buscador recebe só os nomes dos alimentos da lacuna. Medidas e temperos de toda receita (sal, óleo, azeite, "xícara de chá") ficam fora dos alimentos da página.
+- **Extração:** só pelo JSON-LD (`@graph`, listas, `HowToStep` e `HowToSection`), sem o LLM. A licença declarada pela página (`license` ou `<link rel=license>`) é guardada; sem ela, fica "a conferir".
+- **Revisão:** as receitas vão para `data/base-conhecimento/receitas-web/`, um JSON por receita com a fonte dentro, e não para o `fontes.json`, que é o catálogo dos PDFs (a conferência dos dados acusaria uma entrada que não é PDF). A DAG abre uma issue e um PR para a `develop` que a fecha (`Closes`), no padrão de branch do projeto. O carregador só indexa as receitas com a licença trocada de "a conferir" para a conferida (RN10).
+- **Executor:** as etapas rodam no `worker-retreino` (fila `retreino`), separado do worker dos recibos. O Airflow só enfileira e espera (`dags/esteira_no_worker.py`).
+- **Disparo do modo `indexar`:** em vez de o merge disparar a DAG, a DAG `base_de_receitas` confere de hora em hora se o hash da base mudou e dispara a `extracao_de_receitas` com `{"modo": "indexar"}`. A base do servidor segue a `main`: o deploy sincroniza `receitas-web/` e `data/avaliacao/` em `/srv/economia/dados`.
+- **Avaliar e promover** ficaram numa tarefa só (`avaliar_e_promover`): a avaliação das receitas com aprovação (perguntas v3 e linha de base) roda contra a coleção nova; aprovada, ela vai para o alias `base_conhecimento_e5_canario`; reprovada, abre uma issue.
+- **Aliases:** `base_conhecimento_e5_producao` e `base_conhecimento_e5_canario`. Antes da primeira promoção, a API lê a coleção de sempre (`base_conhecimento_e5`). `receitas.cli promover-colecao <coleção>` é o passo manual que aponta a produção e tira o canário.
+- **Canário:** 10% das pessoas (`FRACAO_CANARIO`), pelo hash do identificador anônimo, com a tag `variante:canario` no Langfuse. A DAG `canario_de_receitas` compara todo dia a taxa de `encontrou` e a fidelidade das duas variantes nos últimos 7 dias (mínimo de 30 perguntas no canário; queda máxima de 0,05 no `encontrou` e de 0,1 na fidelidade). Pior além do limite, o alias do canário sai e uma issue é aberta. Os limites são uma decisão a registrar.
 
 ## Termos do domínio
 

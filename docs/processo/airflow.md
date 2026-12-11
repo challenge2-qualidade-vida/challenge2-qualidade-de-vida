@@ -2,14 +2,40 @@
 
 O Airflow orquestra o retreino do Miau-ricio ([spec 179](../../specs/179-dag-extracao-receitas/spec.md), decisão de 10/12/2026 em [decisoes.md](../decisoes.md)). A captura no Langfuse (#178) encontra as lacunas da base e dispara a DAG `extracao_de_receitas`, que vai buscar, revisar, indexar, avaliar e promover receitas novas.
 
-Hoje a DAG está na **versão mínima**, com duas tarefas: `ler_pedido` lê o pedido de extração e `resumir_pedido` escreve as lacunas no log. As etapas da spec entram depois, uma a uma.
+## A esteira
+
+São três DAGs, em [dags/](../../dags/):
+
+| DAG | Quando roda | O que faz |
+| --- | --- | --- |
+| `extracao_de_receitas` | Disparada (captura #178, 👎 da spec 180, a `base_de_receitas` ou à mão) | Modo `extrair`: `ler_pedido` → `escolher_modo` → `buscar_na_web` → `extrair_receitas` → `abrir_revisao` (issue e PR para a `develop`). Modo `indexar`: `ler_pedido` → `escolher_modo` → `reindexar` → `avaliar_e_promover` |
+| `base_de_receitas` | De hora em hora | Se o hash da base mudou (um PR de revisão chegou à `main` e ao servidor), dispara a `extracao_de_receitas` com `{"modo": "indexar"}` |
+| `canario_de_receitas` | Todo dia | Compara o canário com a produção no Langfuse (7 dias); pior além do limite, tira o alias do canário e abre uma issue |
+
+**As DAGs só orquestram.** Cada tarefa põe a etapa (`economia.worker.esteira_de_receitas.<etapa>`) na fila `retreino` do RQ e espera ([esteira_no_worker.py](../../dags/esteira_no_worker.py)). Quem executa é o Deployment `worker-retreino` ([k8s/app/worker-retreino.yaml](../../k8s/app/worker-retreino.yaml)), com a imagem da aplicação, o Qdrant da produção, o Ollama, o e5 e a pasta `/srv/economia/dados` do servidor em `/app/data` (somente leitura). Ele é separado do worker dos recibos (decisão de 10/12/2026: isolamento). A lógica fica em `src/`, testada pelo pytest.
+
+**A receita só entra depois de uma pessoa** (RN10): a etapa `abrir_revisao` abre um PR com um JSON por receita em `data/base-conhecimento/receitas-web/`, com a licença "a conferir". Quem revisa abre cada link, confere a receita e a licença do site e troca `"licenca": "a conferir"` pela licença conferida, ou apaga o arquivo. Receita "a conferir" nunca é indexada.
+
+**Canário e produção** são aliases do Qdrant: `base_conhecimento_e5_canario` e `base_conhecimento_e5_producao`. A API manda 10% das pessoas (`FRACAO_CANARIO`) para o canário, quando ele existe, e marca o trace com `variante:canario`. Promover à produção é sempre manual, depois de o canário ter perguntas suficientes:
+
+```bash
+kubectl -n economia exec deploy/worker-retreino -- python -m economia.receitas.cli promover-colecao base_conhecimento_e5_<hash>
+```
+
+Antes da primeira promoção não há alias da produção, e a API lê a coleção de sempre (`base_conhecimento_e5`).
+
+## Antes da primeira execução
+
+1. **Pasta de dados:** `sudo scripts/servidor/preparar.sh dados` cria `/srv/economia/dados`. Copie para `/srv/economia/dados/raw` a base que fica fora do git (`receitas/afrodite.json`, `receitas/recipenlg_0000.parquet` e `orientacao/*.pdf`, do DVC). O deploy da `main` mantém `base-conhecimento/receitas-web/` e `avaliacao/` em dia ([sincronizar-dados.sh](../../scripts/servidor/sincronizar-dados.sh)).
+2. **Token do GitHub** para a issue e o PR de revisão: um token fino com conteúdo, issues e pull requests de leitura e escrita neste repositório, passado uma vez a `GITHUB_TOKEN_RETREINO=... scripts/servidor/airflow.sh`, que cria o Secret `retreino-segredos`.
+3. **Deploy da aplicação** com o `worker-retreino` (vem no `k8s/app`).
 
 ## Conceitos, aplicados a este projeto
 
 | Conceito | O que é | Aqui |
 |---|---|---|
 | **DAG** | Grafo de tarefas sem ciclos, escrito em Python | [dags/extracao_de_receitas.py](../../dags/extracao_de_receitas.py) |
-| **Tarefa** (*task*) | Uma etapa do grafo. Pode ser repetida quando falha (`retries`) | `ler_pedido`, `resumir_pedido` |
+| **Tarefa** (*task*) | Uma etapa do grafo. Pode ser repetida quando falha (`retries`) | `ler_pedido`, `buscar_na_web`, `reindexar` |
 | **Execução** (*DAG run*) | Uma rodada da DAG, que pode receber parâmetros no `conf` | O pedido de extração enviado pela #178 |
 | **XCom** | Um valor pequeno que uma tarefa devolve e outra recebe | O pedido validado; o número de lacunas |
 | **scheduler** | Decide o que roda e quando. Com o LocalExecutor, também roda as tarefas, como processos filhos | Contêiner `scheduler` |
@@ -22,7 +48,7 @@ Detalhes da DAG que valem para as próximas etapas:
 - `schedule=None`: a DAG não tem agenda e só roda quando alguém a dispara.
 - `is_paused_upon_creation=False`: a DAG nasce ativa. Uma DAG pausada aceita o disparo, mas a execução fica em `queued` para sempre.
 - `max_active_runs=1`: uma execução por vez, porque duas reindexações disputariam o Ollama.
-- Com o TaskFlow (`@task`), passar o retorno de uma tarefa para outra cria a dependência e o XCom ao mesmo tempo: `resumir_pedido(ler_pedido())`.
+- Com o TaskFlow (`@task`), passar o retorno de uma tarefa para outra cria a dependência e o XCom ao mesmo tempo: `extrair_receitas(buscar_na_web(pedido))`.
 - A lógica das etapas fica no `src/`, testada pelo pytest. A DAG só chama a CLI do projeto.
 
 ## Como roda no k3s
@@ -45,7 +71,7 @@ No servidor, depois do deploy da aplicação, que deixa o PostgreSQL no ar:
 scripts/servidor/airflow.sh
 ```
 
-O [script](../../scripts/servidor/airflow.sh) cria os Secrets (se não existem), monta e importa a imagem, roda o Job do banco, aplica o Airflow, espera o rollout e apaga as imagens antigas do Airflow. Ele ainda não faz parte do deploy automático da `main`.
+O [script](../../scripts/servidor/airflow.sh) cria os Secrets (se não existem), monta e importa a imagem (a oficial, com as DAGs e o `rq` do projeto), roda o Job do banco, aplica o Airflow, espera o rollout e apaga as imagens antigas do Airflow. Ele ainda não faz parte do deploy automático da `main`.
 
 ## Abrir a interface
 
@@ -94,7 +120,7 @@ export AIRFLOW_HOME=/tmp/airflow-home AIRFLOW__CORE__LOAD_EXAMPLES=False AIRFLOW
 /tmp/airflow-venv/bin/airflow db migrate
 
 # uma execução completa, sem scheduler, com o log no terminal
-/tmp/airflow-venv/bin/airflow dags test extracao_de_receitas -c '{"modo": "extrair", "lacunas": [{"alimentos": ["abobrinha"]}]}'
+/tmp/airflow-venv/bin/airflow dags test extracao_de_receitas -c '{"modo": "extrair"}'   # falha no ler_pedido, sem worker
 
 # os testes da pasta tests/dags (no ambiente do projeto, eles são pulados)
 /tmp/airflow-venv/bin/python -m pytest tests/dags --noconftest -o addopts=""
