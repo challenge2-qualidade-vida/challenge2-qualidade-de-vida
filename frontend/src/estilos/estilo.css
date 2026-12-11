@@ -1092,3 +1092,8 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .lista-ingredientes li[data-falta="true"] { color: var(--marca-escura); font-weight: 700; }
 .aviso-lista { margin: 0; }
 .fonte-janela { margin-top: 14px; overflow-wrap: anywhere; }
+/* Janela do link enviado para o e-mail (cadastro e reenvio, tela Acesso) */
+.janela-aviso { width: min(420px, 100%); background: var(--cartao); color: var(--texto); border-radius: var(--raio); box-shadow: var(--sombra); padding: 22px 22px 20px; text-align: center; overflow-wrap: anywhere; }
+.janela-aviso h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.janela-aviso p { margin: 0 0 16px; }
+.janela-aviso .icone-janela { font-size: 2.4rem; margin-bottom: 6px; }

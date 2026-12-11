@@ -136,6 +136,12 @@ describe("Conta e receita", () => {
     expect(avisoDaVerificacao("")).toBeNull();
   });
 
+  it("a janela do link enviado diz para onde foi o e-mail", async () => {
+    const { textoDoLinkEnviado } = await import("../telas/Acesso");
+    expect(textoDoLinkEnviado("ana@exemplo.test", false)).toBe("Enviamos um link para ana@exemplo.test. Abra o e-mail para confirmar a conta e depois entre.");
+    expect(textoDoLinkEnviado("ana@exemplo.test", true)).toContain("Se existir uma conta para ana@exemplo.test, mandamos um novo link.");
+  });
+
   it("a conta passa o identificador dela para o navegador", async () => {
     const { adotarIdentificador, identificadorAnonimo } = await import("../util/identificadores");
     const guardado = new Map<string, string>();

@@ -49,6 +49,34 @@ function BotaoDoGoogle({ aoErrar }: { aoErrar: (mensagem: string) => void }) {
   return <div ref={lugar} className="centro" />;
 }
 
+/** Texto da janela que avisa que o link de verificação foi para o e-mail (cadastro ou reenvio). */
+export function textoDoLinkEnviado(email: string, reenvio: boolean): string {
+  return reenvio
+    ? `Se existir uma conta para ${email}, mandamos um novo link. Abra o e-mail para confirmar a conta e depois entre.`
+    : `Enviamos um link para ${email}. Abra o e-mail para confirmar a conta e depois entre.`;
+}
+
+// Janela (pop-up) do link enviado. Fecha no botão, no Esc ou clicando fora, e deixa a pessoa no login.
+function JanelaDoLink({ texto, aoFechar }: { texto: string; aoFechar: () => void }) {
+  const botao = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    botao.current?.focus();
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape") aoFechar(); };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [aoFechar]);
+  return (
+    <div className="fundo-janela" onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
+      <div className="janela-aviso" role="dialog" aria-modal="true" aria-labelledby="titulo-janela-link" aria-describedby="texto-janela-link">
+        <p className="icone-janela" aria-hidden="true">📬</p>
+        <h2 id="titulo-janela-link">Confira o seu e-mail</h2>
+        <p id="texto-janela-link">{texto}</p>
+        <button ref={botao} type="button" className="botao largo" onClick={aoFechar}>Ir para o login</button>
+      </div>
+    </div>
+  );
+}
+
 export function Acesso() {
   const [modo, setModo] = useState<"entrar" | "cadastro">("entrar");
   const [nome, setNome] = useState("");
@@ -58,6 +86,7 @@ export function Acesso() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(() => avisoDaVerificacao(window.location.search));
   const [podeReenviar, setPodeReenviar] = useState(false);
+  const [linkEnviado, setLinkEnviado] = useState<string | null>(null);
   const novo = modo === "cadastro";
 
   async function enviar(evento: FormEvent) {
@@ -70,7 +99,7 @@ export function Acesso() {
       if (novo) {
         const feito = await cadastrar(nome.trim(), email.trim(), senha, identificadorAnonimo());
         if (feito.verificacao_pendente) {
-          setAviso(`Enviamos um link para ${feito.email}. Abra o e-mail para confirmar a conta e depois entre.`);
+          setLinkEnviado(textoDoLinkEnviado(feito.email, false));
           setModo("entrar");
           setSenha("");
           setPodeReenviar(true);
@@ -87,7 +116,8 @@ export function Acesso() {
   async function reenviar() {
     await reenviarVerificacao(email.trim());
     setErro(null);
-    setAviso(`Se existir uma conta para ${email.trim()}, um novo link foi enviado.`);
+    setAviso(null);
+    setLinkEnviado(textoDoLinkEnviado(email.trim(), true));
   }
 
   return (
@@ -123,6 +153,7 @@ export function Acesso() {
         {novo ? "Já tem conta? " : "Ainda não tem conta? "}
         <button type="button" className="sugestao" onClick={() => { setModo(novo ? "entrar" : "cadastro"); setErro(null); }}>{novo ? "Entrar" : "Criar conta"}</button>
       </p>
+      {linkEnviado && <JanelaDoLink texto={linkEnviado} aoFechar={() => { setLinkEnviado(null); setModo("entrar"); }} />}
     </section>
   );
 }
