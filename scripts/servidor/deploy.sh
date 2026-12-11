@@ -41,7 +41,9 @@ fi
 
 etapa "Imagens do commit $TAG"
 docker build --pull -t "economia-api:$TAG" .
-docker build --pull -t "economia-frontend:$TAG" frontend
+# o botão do Google entra no build do front: o Client ID vem do GitHub ou do Secret do cluster
+CLIENTE_GOOGLE=${GOOGLE_CLIENT_ID:-$(k get secret economia-segredos --ignore-not-found   -o jsonpath='{.data.GOOGLE_CLIENT_ID}' | base64 -d)}
+docker build --pull --build-arg VITE_GOOGLE_CLIENT_ID="$CLIENTE_GOOGLE"   -t "economia-frontend:$TAG" frontend
 docker build --pull -t "economia-migracoes:$TAG" -f k8s/imagens/migracoes.Dockerfile migracoes
 # o k3s roda no próprio containerd: a imagem passa para ele e sai do Docker (disco curto).
 # O cache de build do Docker fica, para o próximo build ser rápido.
