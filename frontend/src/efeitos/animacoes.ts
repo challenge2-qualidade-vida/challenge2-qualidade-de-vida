@@ -6,13 +6,14 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 
 export const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Registrado já no carregamento: a turma do Início usa o ScrollTrigger antes de prepararAnimacoes rodar.
+gsap.registerPlugin(ScrollTrigger);
 let preparado = false;
 
 /** Rolagem suave, refresh do ScrollTrigger ao trocar de tela e o pulinho da Mia com a cesta cheia. */
 export function prepararAnimacoes() {
   if (semMovimento || preparado) return;
   preparado = true;
-  gsap.registerPlugin(ScrollTrigger);
   // Rolagem suave só com mouse; no toque, a rolagem do próprio aparelho é melhor.
   if (matchMedia("(pointer: fine)").matches) {
     const lenis = new Lenis({ lerp: 0.12 });
@@ -21,21 +22,20 @@ export function prepararAnimacoes() {
     gsap.ticker.lagSmoothing(0);
   }
   document.addEventListener("economia:aba", () => requestAnimationFrame(() => ScrollTrigger.refresh()));
-  // Cesta da abertura cheia: a Mia dá um pulinho de alegria.
+  // Cesta cheia: a Mia do cartão dá um pulinho de alegria (a da abertura virou o recibo 3D, #144).
   document.addEventListener("economia:cesta-cheia", () => {
-    gsap.fromTo(".hero-gato", { y: 0 }, { y: -26, duration: 0.2, yoyo: true, repeat: 3, ease: "power1.out", clearProps: "y" });
+    gsap.fromTo(".mascote", { y: 0 }, { y: -26, duration: 0.2, yoyo: true, repeat: 3, ease: "power1.out", clearProps: "y" });
   });
 }
 
-/** Abertura: o título entra palavra por palavra e a Mia pula para a cena.
+/** Abertura: o título entra palavra por palavra, depois o texto e o botão.
  * Devolve a limpeza, que desfaz a animação: o React pode montar o efeito duas vezes. */
 export function animarAbertura(palco: HTMLElement) {
   if (semMovimento) return () => {};
   const contexto = gsap.context(() => {
     gsap.timeline({ defaults: { ease: "back.out(1.5)" } })
       .from(".palavra > span", { yPercent: 115, rotate: 7, duration: 0.8, stagger: 0.07 })
-      .from(".hero-texto, .botao-hero", { y: 22, opacity: 0, duration: 0.5, stagger: 0.1, ease: "power2.out" }, "-=0.35")
-      .from(".hero-gato", { y: 180, rotate: -14, scale: 0.75, duration: 0.95, ease: "elastic.out(1, 0.65)" }, "-=0.6");
+      .from(".hero-texto, .botao-hero", { y: 22, opacity: 0, duration: 0.5, stagger: 0.1, ease: "power2.out" }, "-=0.35");
   }, palco);
   return () => contexto.revert();
 }
@@ -44,9 +44,11 @@ export function animarAbertura(palco: HTMLElement) {
 export function animarTurma(personagens: HTMLElement[]) {
   if (semMovimento) return () => {};
   const contexto = gsap.context(() => {
+    // Entrada suave e única: o cartão sobe um pouco e aparece. O giro em 3D preso à rolagem distorcia
+    // os cartões largos da turma (#144). No fim, devolve o transform ao CSS (hover e clique).
     personagens.forEach((p, i) => gsap.from(p, {
-      rotateY: i % 2 ? 42 : -42, y: 60, opacity: 0.1, transformPerspective: 900,
-      scrollTrigger: { trigger: p, start: "top 95%", end: "top 62%", scrub: 0.6 },
+      y: 28, opacity: 0, duration: 0.55, ease: "power2.out", delay: (i % 2) * 0.08, clearProps: "transform,opacity",
+      scrollTrigger: { trigger: p, start: "top 92%", once: true },
     }));
   });
   return () => contexto.revert();

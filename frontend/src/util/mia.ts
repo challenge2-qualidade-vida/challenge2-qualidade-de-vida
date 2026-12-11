@@ -78,6 +78,13 @@ export const arquivoSolto = (arraste: ArrasteDeArquivos | null): File | null =>
 
 export const MENSAGEM_DO_ARRASTE = "📎 Solte a foto do recibo para anexar";
 
+/** "Como funciona" da tela Mia (#144), no mesmo formato das telas Recibo e Verificar. */
+export const PASSOS_DA_MIA = [
+  { figura: "passos/conversa", titulo: "Escreva ou mande a foto", texto: "Pergunte sobre receitas e alimentação, ou toque no 📎 para anexar a foto de um recibo." },
+  { figura: "mia", titulo: "A Mia chama o gato certo", texto: "O Recibaldo lê o recibo, o Miau-ricio sugere receitas e, num \"é verdade que…?\", ela mesma verifica com as evidências." },
+  { figura: "passos/conferido", titulo: "Ela confere antes de responder", texto: "A resposta vem com as fontes. Sem fonte, ela avisa que não encontrou, em vez de inventar." },
+];
+
 export const SUGESTOES_DA_MIA = [
   "O que fazer com banana muito madura?",
   "É verdade que ovo aumenta o colesterol?",

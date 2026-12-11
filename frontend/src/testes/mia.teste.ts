@@ -266,3 +266,16 @@ describe("Anexar a foto arrastando para a conversa", () => {
     expect(lugar.textContent).not.toContain(MENSAGEM_DO_ARRASTE);
   });
 });
+
+describe("Negrito em Markdown na resposta da Mia", () => {
+  it("mostra **texto** em negrito, sem os asteriscos", () => {
+    const resposta = comEventos([
+      { tipo: "texto", texto: "**Torta de Arroz:** bata os ingredientes." },
+      { tipo: "blocos", blocos: blocos({ agente: "recibaldo", intencao: "ler_recibo" }) },
+      { tipo: "fim", idDaResposta: null },
+    ]);
+    const lugar = mostrar(resposta);
+    expect(lugar.textContent).not.toMatch(/\*\*/);
+    expect(lugar.querySelector(".paragrafo-resposta b")?.textContent).toBe("Torta de Arroz:");
+  });
+});

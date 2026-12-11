@@ -312,7 +312,11 @@ export function Documento({ visivel }: { visivel: boolean }) {
         <p className="nota">{PDF_DISPONIVEL ? "Aceita imagem (JPEG ou PNG) ou PDF" : "Aceita foto (JPEG ou PNG); a leitura de PDF vem depois"}, até 10 MB. A nota não fica guardada no aparelho.</p>
         <form id="form-documento" className="formulario" onSubmit={(e) => enviar(e)}>
           <label className="foto-cupom">
-            <input ref={campoDoArquivo} type="file" name="arquivo" accept={ACEITA} onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+            <input ref={campoDoArquivo} type="file" name="arquivo" accept={ACEITA} onChange={(e) => {
+              setArquivo(e.target.files?.[0] ?? null);
+              // Arquivo novo: o erro do arquivo anterior sai da tela (#96).
+              setEstado((atual) => (atual.tipo === "erro" ? { tipo: "vazio" } : atual));
+            }} />
             <GatoVivo nome="recibaldo" src="img/recibaldo.webp" className="foto-gato" />
             <b>{PDF_DISPONIVEL ? "Escolher imagem ou PDF" : "Escolher a foto"}</b>
             <small id="nome-documento">{arquivo ? `${tipo === "pdf" ? "📄" : "🖼️"} ${arquivo.name} · ${tamanhoDoArquivo(arquivo.size)}` : PDF_DISPONIVEL ? "foto da nota ou PDF da NFC-e" : "foto da nota fiscal (NFC-e)"}</small>

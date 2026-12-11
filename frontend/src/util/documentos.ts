@@ -79,9 +79,9 @@ export function tamanhoDoArquivo(bytes: number): string {
 
 /** Passos do "Como funciona" da tela. */
 export const PASSOS_DO_DOCUMENTO = [
-  { emoji: "📸", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
-  { emoji: "❓", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
-  { emoji: "🐱", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
+  { figura: "passos/camera", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
+  { figura: "passos/pergunta", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
+  { figura: "recibaldo", titulo: "O Recibaldo lê e responde", texto: "Ele lê os itens, marca com ⚠️ o que você deve conferir e chama o Miau-ricio para a receita." },
 ];
 
 /** Etapas mostradas na tela, na ordem da #92. A última vale para qualquer fim de leitura. */
@@ -123,7 +123,9 @@ export function avisoDaEtapa(resultado: ResultadoDoDocumento): string | null {
     case "revisao_pendente": return MENSAGEM_DE_REVISAO;
     case "foto_ilegivel": return resultado.resposta || MENSAGEM_DE_FALHA;
     case "falhou": return resultado.mensagem_erro || MENSAGEM_DE_FALHA;
-    case "processando": return "O Recibaldo está lendo o documento. A resposta aparece quando a leitura terminar.";
+    // A leitura de uma foto difícil leva cerca de um minuto (o worker tenta dois OCRs): o aviso diz isso
+    // antes, para a pessoa não achar que travou (#96).
+    case "processando": return "O Recibaldo está lendo o documento. Pode levar até um minuto, e a resposta aparece quando a leitura terminar.";
     case "encaminhado": return "O documento foi encaminhado para leitura. A resposta aparece quando a leitura terminar.";
     default: return "O documento foi recebido, mas a leitura ainda não começou.";
   }

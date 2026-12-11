@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { verificacaoFalsa } from "./exemplos/verificacao";
-import { ComoFunciona } from "../componentes/ComoFunciona";
+import { ComoFunciona, comecaAberta } from "../componentes/ComoFunciona";
 import { EXEMPLOS_DE_ALEGACAO, PASSOS_DA_VERIFICACAO, problemaDaAlegacao } from "../util/verificacao";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,5 +48,21 @@ describe("Exemplos de primeiro uso da tela Verificar", () => {
   it("são alegações válidas que os exemplos respondem (um aprovado direto e um com retorno)", () => {
     for (const exemplo of EXEMPLOS_DE_ALEGACAO) expect(problemaDaAlegacao(exemplo)).toBeNull();
     expect(EXEMPLOS_DE_ALEGACAO.map((e) => verificacaoFalsa(e).retornos)).toEqual([0, 1]);
+  });
+});
+
+describe("Como funciona nas telas de chat (#144)", () => {
+  it("abre na primeira visita e depois começa recolhido", () => {
+    expect(comecaAberta(null, true)).toBe(true);
+    expect(comecaAberta("vista", true)).toBe(false);
+  });
+  it("respeita a escolha da pessoa", () => {
+    expect(comecaAberta("aberta", true)).toBe(true);
+    expect(comecaAberta("fechada", true)).toBe(false);
+  });
+  it("nas outras telas continua aberto até a pessoa fechar", () => {
+    expect(comecaAberta(null, false)).toBe(true);
+    expect(comecaAberta("vista", false)).toBe(true);
+    expect(comecaAberta("fechada", false)).toBe(false);
   });
 });

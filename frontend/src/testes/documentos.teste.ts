@@ -153,6 +153,8 @@ describe("Estado do processamento", () => {
   it("na etapa encaminhado, não diz que a extração foi concluída", () => {
     const resultado: ResultadoDoDocumento = { documento_id: "doc-1", tipo: "imagem", pergunta: "Quanto gastei?", status: "encaminhado", resposta: null, nota: null };
     expect(avisoDaEtapa(resultado)).toMatch(/encaminhado para leitura/);
+    // Durante a leitura, o aviso já diz que pode levar até um minuto (#96).
+    expect(avisoDaEtapa({ ...resultado, status: "processando" })).toMatch(/até um minuto/);
     const lugar = mostrar(resultado);
     expect(lugar.querySelector('[data-etapa="encaminhado"]')?.getAttribute("data-alcancada")).toBe("true");
     expect(lugar.querySelector('[data-etapa="lido"]')?.getAttribute("data-alcancada")).toBe("false");
