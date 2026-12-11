@@ -54,3 +54,10 @@ export function nomeCurto(ingrediente: string): string {
     .trim();
   return (sem || ingrediente).replace(/[,;.]+$/, "");
 }
+
+/** "Como funciona" da tela Receitas (#144), no mesmo formato das telas Recibo e Verificar. */
+export const PASSOS_DAS_RECEITAS = [
+  { figura: "cenoura", titulo: "Diga o que tem em casa", texto: "Liste os ingredientes, como arroz, ovo e tomate, ou faça uma pergunta sobre alimentação." },
+  { figura: "miauricio", titulo: "O Miau-ricio busca na base", texto: "Ele procura em receitas e em guias oficiais, como o Guia Alimentar para a População Brasileira." },
+  { figura: "passos/livro", titulo: "Você recebe a receita com as fontes", texto: "Com os ingredientes que faltam e os números [1], [2] ligados às fontes. Toque numa sugestão para ver o preparo." },
+];

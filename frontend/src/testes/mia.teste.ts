@@ -200,3 +200,16 @@ describe("Anexo conferido antes do envio", () => {
     expect(problemaDoAnexo({ name: "nota.jpg", size: 11 * 1024 * 1024, type: "image/jpeg" })).toMatch(/10 MB/);
   });
 });
+
+describe("Negrito em Markdown na resposta da Mia", () => {
+  it("mostra **texto** em negrito, sem os asteriscos", () => {
+    const resposta = comEventos([
+      { tipo: "texto", texto: "**Torta de Arroz:** bata os ingredientes." },
+      { tipo: "blocos", blocos: blocos({ agente: "recibaldo", intencao: "ler_recibo" }) },
+      { tipo: "fim" },
+    ]);
+    const lugar = mostrar(resposta);
+    expect(lugar.textContent).not.toMatch(/\*\*/);
+    expect(lugar.querySelector(".paragrafo-resposta b")?.textContent).toBe("Torta de Arroz:");
+  });
+});
