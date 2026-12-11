@@ -41,6 +41,17 @@ else
     --from-literal=AIRFLOW__API_AUTH__JWT_SECRET="$(aleatorio)" \
     --from-literal=AIRFLOW__API__SECRET_KEY="$(aleatorio)"
 fi
+# token do GitHub do worker-retreino (issue e PR de revisão das receitas, spec 179): permissões
+# de conteúdo, issues e pull requests no repositório. Só é trocado quando vem no ambiente.
+if [ -n "${GITHUB_TOKEN_RETREINO:-}" ]; then
+  k create secret generic retreino-segredos \
+    --from-literal=GITHUB_TOKEN_RETREINO="$GITHUB_TOKEN_RETREINO" \
+    --dry-run=client -o yaml | k apply -f - >/dev/null
+  k rollout restart deployment/worker-retreino >/dev/null 2>&1 || true
+  echo "retreino-segredos atualizado."
+elif ! k get secret retreino-segredos >/dev/null 2>&1; then
+  echo "Aviso: sem GITHUB_TOKEN_RETREINO, a esteira não abre a issue nem o PR de revisão."
+fi
 if k get secret airflow-senhas >/dev/null 2>&1; then
   echo "airflow-senhas já existe; mantido."
 else

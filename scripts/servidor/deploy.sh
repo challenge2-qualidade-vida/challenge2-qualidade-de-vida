@@ -4,7 +4,7 @@
 #
 # 1. monta as imagens do commit no Docker da máquina e importa no containerd do k3s (sem registro);
 # 2. aplica os serviços de dados e roda as migrações do Flyway;
-# 3. atualiza a API, o worker e o frontend e espera o rollout;
+# 3. atualiza a API, os workers e o frontend e espera o rollout;
 # 4. confere o /saude pelo mesmo caminho do túnel; se falhar, volta para a versão anterior;
 # 5. apaga as imagens antigas (o disco do servidor é pequeno).
 set -euo pipefail
@@ -90,12 +90,12 @@ kubectl apply -k k8s/.deploy
 
 voltar() {
   echo "Deploy com problema: voltando para a versão anterior ($anterior)."
-  for d in api worker frontend; do k rollout undo "deployment/$d" || true; done
-  for d in api worker frontend; do k rollout status "deployment/$d" --timeout=10m || true; done
+  for d in api worker worker-retreino frontend; do k rollout undo "deployment/$d" || true; done
+  for d in api worker worker-retreino frontend; do k rollout status "deployment/$d" --timeout=10m || true; done
   exit 1
 }
 
-for d in api worker frontend; do
+for d in api worker worker-retreino frontend; do
   k rollout status "deployment/$d" --timeout=15m || voltar
 done
 fim_etapa
@@ -108,6 +108,12 @@ for _ in $(seq 1 12); do
 done
 echo
 [ -n "$ok" ] || voltar
+fim_etapa
+
+etapa "Dados da esteira do retreino"
+# as receitas aprovadas e a avaliação da main vão para a pasta que o worker-retreino lê;
+# a base (data/raw) é copiada uma vez, à mão (docs/processo/airflow.md)
+scripts/servidor/sincronizar-dados.sh "$RAIZ" || echo "Aviso: os dados da esteira não foram sincronizados."
 fim_etapa
 
 etapa "Limpeza das imagens antigas"

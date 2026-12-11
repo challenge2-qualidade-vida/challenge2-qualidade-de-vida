@@ -12,6 +12,7 @@ resources:
   - volumes.yaml
   - api.yaml
   - worker.yaml
+  - worker-retreino.yaml
   - frontend.yaml
   - escalonamento.yaml
 images:

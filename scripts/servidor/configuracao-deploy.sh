@@ -64,7 +64,7 @@ patches() {
   local versao deployment
   versao=$(kubectl -n "$NS" get secret economia-segredos -o jsonpath='{.metadata.resourceVersion}')
   echo "patches:"
-  for deployment in api worker; do
+  for deployment in api worker worker-retreino; do
     cat <<P
   - patch: |-
       apiVersion: apps/v1

@@ -92,11 +92,13 @@ def test_recusa_modelo_ausente_ou_invalido(rodar, modelo, saida_do_curl):
     )
 
 
-def test_patches_levam_o_modelo_para_api_e_worker(rodar):
+def test_patches_levam_o_modelo_para_api_e_os_workers(rodar):
     saida = rodar("patches", OLLAMA_MODELO="qwen2.5:7b").stdout
 
-    assert saida.count('value: "qwen2.5:7b"') == 2
-    assert saida.count('economia/segredos-versao: "42"') == 2
+    # a API, o worker dos recibos e o worker-retreino (que avalia a base nova, spec 179)
+    assert saida.count('value: "qwen2.5:7b"') == 3
+    assert saida.count('economia/segredos-versao: "42"') == 3
+    assert "name: worker-retreino" in saida
 
 
 def test_patches_sem_modelo_deixam_o_padrao_do_codigo(rodar):
