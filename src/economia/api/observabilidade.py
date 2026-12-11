@@ -131,6 +131,7 @@ class ObservadorDePerguntas:
         pergunta: str,
         pessoa: IdentificadorAnonimo | None = None,
         conversa: IdentificadorDaConversa | None = None,
+        variante: str | None = None,
     ) -> Iterator[RegistroDaPergunta]:
         if self._cliente is None:
             yield RegistroDaPergunta()
@@ -144,7 +145,9 @@ class ObservadorDePerguntas:
                         user_id=pessoa.valor if pessoa else None,
                         session_id=conversa.valor if conversa else None,
                         trace_name=NOME_DO_REGISTRO,
-                        tags=["miau-ricio", "api"],
+                        # a variante (produção ou canário, spec 179) separa as duas no Langfuse
+                        tags=["miau-ricio", "api"]
+                        + ([f"variante:{variante}"] if variante else []),
                     )
                 )
                 observacao = pilha.enter_context(

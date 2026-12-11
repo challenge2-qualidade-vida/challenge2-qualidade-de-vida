@@ -226,12 +226,23 @@ def _fabrica_do_caso_de_uso():
     return criar_fabrica_da_api(obter_configuracao(), obter_langfuse())
 
 
-def obter_caso_de_uso() -> CasoDeUsoDeResposta:
+def obter_caso_de_uso(
+    identificador_anonimo: Annotated[
+        str | None, Header(alias="X-Identificador-Anonimo")
+    ] = None,
+) -> CasoDeUsoDeResposta:
     """Caso de uso de cada pergunta, com os prompts do Langfuse (rótulo `production`).
 
-    Com o Langfuse, a busca e as chamadas ao LLM entram no registro de cada pergunta.
+    Com o Langfuse, a busca e as chamadas ao LLM entram no registro de cada pergunta. A
+    coleção é a da variante da pessoa: a da produção ou a do canário (spec 179).
     """
-    return _fabrica_do_caso_de_uso()()
+    from economia.api.canario import colecao_e_variante
+    from economia.conversa.dominio.identificadores import uuid_v4
+
+    colecao, variante = colecao_e_variante(uuid_v4(identificador_anonimo))
+    caso = _fabrica_do_caso_de_uso()(colecao)
+    caso.variante = variante
+    return caso
 
 
 def obter_observador() -> ObservadorDePerguntas:
@@ -301,6 +312,7 @@ def perguntar(
         entrada.pergunta,
         IdentificadorAnonimo.ler(identificador_anonimo),
         IdentificadorDaConversa.ler(conversa),
+        variante=getattr(caso, "variante", None),
     ) as registro:
         try:
             resposta = caso.responder(entrada.pergunta)
