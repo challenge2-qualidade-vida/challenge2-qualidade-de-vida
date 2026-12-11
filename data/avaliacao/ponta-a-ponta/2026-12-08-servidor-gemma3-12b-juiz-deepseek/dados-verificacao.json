@@ -1,0 +1,7 @@
+{
+  "ok": true,
+  "problemas": [],
+  "avisos": [
+    "Os PDFs da base não estão nesta máquina: rode `dvc pull` para conferir os arquivos (docs/processo/dados-dvc.md). Conferi só o manifesto e as licenças."
+  ]
+}

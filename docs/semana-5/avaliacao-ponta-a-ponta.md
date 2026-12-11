@@ -1,6 +1,6 @@
 # Avaliação de ponta a ponta pela API: gemma3:12b e qwen2.5:7b
 
-Rodada de 04/12/2026 da avaliação de ponta a ponta ([spec 140](../../specs/140-avaliacao-ponta-a-ponta/spec.md), issue #140). O objetivo é decidir a troca do LLM da produção, hoje o `qwen2.5:7b`, pelo `gemma3:12b`. As perguntas e as alegações passam pelo mesmo caminho do frontend: a API HTTP, com a configuração de produção.
+Rodadas de 04/12/2026 e 08/12/2026 da avaliação de ponta a ponta ([spec 140](../../specs/140-avaliacao-ponta-a-ponta/spec.md), issue #140). O objetivo é decidir a troca do LLM da produção, hoje o `qwen2.5:7b`, pelo `gemma3:12b`. As perguntas e as alegações passam pelo mesmo caminho do frontend: a API HTTP, com a configuração de produção.
 
 ## Resumo
 
@@ -12,10 +12,13 @@ Rodada de 04/12/2026 da avaliação de ponta a ponta ([spec 140](../../specs/140
   - **14,5 s** por alegação da verificação.
 
   O alerta de p95 da produção está em 60 s.
-- **Juiz (Gemini no Langfuse):** ainda não serve para comparar os modelos. Ele avaliou só 19 respostas na primeira hora e depois parou. A nota de fidelidade era medida contra um resumo cortado do trecho. As duas falhas da coleta e do trace foram corrigidas nesta branch (seção 5).
+- **Juiz:** na rodada de 04/12, com o Gemini, ele avaliou só 19 respostas e parou, e a fidelidade era medida contra um resumo cortado do trecho. As duas falhas foram corrigidas. Na rodada de 08/12, com o juiz no DeepSeek, ele avaliou **todas as respostas** do `gemma3:12b` no servidor (seção 5.1):
+  - **receitas:** fidelidade de 0,82 sem as perguntas de nutrição (0,76 com elas) e relevância de 0,86;
+  - **verificação:** veredito de 0,73;
+  - **pior categoria:** as receitas em outro idioma, com fidelidade de 0,2 e relevância de 0,4. São os erros de tradução que motivaram o juiz.
 - **Dados:** a conferência não achou problema no manifesto, nas licenças, nos conjuntos de avaliação nem nos índices.
 
-A troca do modelo da produção é decisão da equipe, a registrar em `docs/decisoes.md`. Os números desta rodada são a base para essa decisão.
+Com esses números, a equipe decidiu em 08/12/2026 trocar o LLM da produção para o `gemma3:12b` (#162, [decisões](../decisoes.md)).
 
 ## 1. O que foi rodado
 
@@ -23,6 +26,7 @@ A troca do modelo da produção é decisão da equipe, a registrar em `docs/deci
 | --- | --- | --- | --- | --- | --- |
 | Servidor | PC Linux, GPU, runner self-hosted ([execução 47419706887](https://github.com/challenge2-qualidade-vida/challenge2-qualidade-de-vida/actions/runs/47419706887)) | `gemma3:12b` | API de teste | [2026-12-04-servidor-gemma3-12b](../../data/avaliacao/ponta-a-ponta/2026-12-04-servidor-gemma3-12b/) | `ddf2a294-16f7-483c-9700-e0a983705d0e` / `2ee62d96-e044-4b16-a64e-843f8a4053e5` |
 | Mac | Mac M4 | `gemma3:12b` | API de teste | [2026-12-04-mac-gemma3-12b](../../data/avaliacao/ponta-a-ponta/2026-12-04-mac-gemma3-12b/) | `56bc82db-3325-4c49-995e-89ea12fc46ba` / `98f992a0-b277-4016-86cc-97e7375942ef` |
+| Servidor, 08/12, juiz no DeepSeek | PC Linux, GPU ([execução 48064743964](https://github.com/challenge2-qualidade-vida/challenge2-qualidade-de-vida/actions/runs/48064743964)) | `gemma3:12b` | API de teste, código da `develop` com as correções do juiz | [2026-12-08-servidor-gemma3-12b-juiz-deepseek](../../data/avaliacao/ponta-a-ponta/2026-12-08-servidor-gemma3-12b-juiz-deepseek/) | ids no `receitas.json` e no `verificacao.json` (campo `sessao`) |
 | Mac | Mac M4 | `qwen2.5:7b` | API de teste | [2026-12-04-mac-qwen2.5-7b](../../data/avaliacao/ponta-a-ponta/2026-12-04-mac-qwen2.5-7b/) | `d0942e9d-4b05-43f3-8bb5-ffc547df2e9c` / `314c5468-0dff-4cfe-9ea3-0e4ace0757bb` |
 
 **O que vale nas três execuções:**
@@ -127,6 +131,57 @@ O resultado:
 
 **Trace perdido no fim de cada execução:** o trace da última alegação (v15) não chegou ao Langfuse em nenhuma execução. O script desligava a API de teste logo depois dela, antes de o SDK enviar o último lote de spans. **Corrigido nesta branch:** o script espera 15 s antes de desligar a API (`ESPERA_DO_REGISTRO`).
 
+### 5.1 Rodada de 08/12/2026, com o juiz no DeepSeek
+
+Os três evaluators passaram para o DeepSeek (`deepseek-flash`), pelo custo por token menor, conforme a decisão de 08/12/2026 e a #166. O teste rodou de novo no servidor com o `gemma3:12b` e com o código da `develop`, que já tem as correções do juiz.
+
+As métricas determinísticas repetiram as de 04/12:
+
+| Métrica | 04/12 | 08/12 |
+| --- | --- | --- |
+| Receitas: acurácia | 94% | 94% |
+| Receitas: Hit@5 | 80% | 82% |
+| Receitas: latência média | 5,9 s | 6,0 s |
+| Verificação: acurácia | 87% | 87% |
+| Verificação: aprovação final | 67% | 67% |
+| Verificação: latência média | 14,5 s | 14,8 s |
+
+Desta vez, o juiz deu nota a tudo: 67 de 67 nas receitas e 15 de 15 na verificação. O trace da última alegação (v15) também chegou.
+
+| Juiz | Média | Respostas |
+| --- | --- | --- |
+| Fidelidade (receitas) | 0,76; **0,82 sem nutrição** | 67 |
+| Relevância (receitas) | 0,86 | 67 |
+| Veredito (verificação) | 0,73 | 15 |
+
+**Por categoria:**
+
+| Categoria | Fidelidade | Relevância |
+| --- | --- | --- |
+| receita_entre_idiomas | **0,20** | **0,40** |
+| receita_pt | 0,56 | 0,69 |
+| comportamento_alimentar | 0,50 | 1,00 |
+| conservacao | 0,83 | 0,83 |
+| robustez | 0,80 | 0,90 |
+| nutricao | 0,00 (falso negativo, ver abaixo) | 0,90 |
+| guia_alimentar, alimentacao_infantil, desperdicio, seguranca_alimentar, orientacao_nutricional, preco, sem_resposta | 1,00 | de 0,80 a 1,00 |
+
+**O que o juiz encontrou:**
+
+1. **Receitas em outro idioma** (a base tem a receita em inglês e a resposta sai em português): é o problema de tradução que motivou o juiz.
+   - **e01:** o LLM converteu "350°" em "175 °C" por conta própria. Isso também fere a RN01, porque o LLM não deve calcular valores.
+   - **e02:** a resposta acrescentou um tempo de forno (1h20) que não está na receita.
+   - **e04:** a resposta disse que não faltam ingredientes para sopas que pedem muitos itens.
+   - **e05:** a resposta trocou os números das citações e contradisse um trecho.
+2. **Citações trocadas nas receitas em português:** em r02, r04, r05 e r07, o modo de preparo está certo, mas o número da citação aponta para outra receita. Na r07 aparece de novo o "selecione 9 dúzias de ovos".
+3. **Nutrição: fidelidade 0 nas cinco perguntas, mas é um falso negativo.** As respostas de nutrição não passam pelo LLM: o código lê a linha da TACO e monta o texto (`receitas/aplicacao/consultar_nutricao.py`). O trace não leva essa linha como trecho, então o juiz vê "trechos vazios" e conclui que os números foram inventados. O comportamento dessas perguntas está certo (5 de 5).
+4. **Veredito:**
+   - **v05 (nota 0):** a mensagem diz "não foi possível concluir", mas as evidências cobrem a alegação. É o limiar de confiança, que reprovou uma análise certa, aparecendo na mensagem final.
+   - **Notas 0,5 (v02, v03, v06, v07, v14, v15):** apontam mensagens mais categóricas que as evidências, ou que atribuem uma afirmação também a um trecho que não a traz.
+5. **Relevância:**
+   - **Notas 0 (r06 e e03):** são as duas recusas indevidas que sobraram.
+   - **Notas 0,5:** em geral, a resposta trata do tema, mas não entrega o pedido completo. Por exemplo, faltam as quantidades na g02, e a temperatura da geladeira na h01.
+
 ## 6. Limites
 
 - **Temperatura:** a API usa a da produção (0,2). O texto e algumas decisões variam entre execuções, como o c04 e o p02 no `gemma3:12b`. As referências do `qwen2.5:7b` no servidor são da linha de comando, com temperatura 0.
@@ -136,13 +191,13 @@ O resultado:
 
 ## 7. Próximos passos
 
-1. Decidir a troca do LLM da produção para o `gemma3:12b`. Se a troca for aceita:
-   - registrar em `docs/decisoes.md`;
-   - mudar o padrão em `configuracao.py`, no `.env.example`, no `docker-compose.yml` e no `k8s/app/configuracao.yaml`;
-   - gerar linhas de base novas em `data/avaliacao/aprovacao/` (o CI compara o `modelo_llm`).
-2. Resolver a cota do juiz (outra chave ou outro plano do Gemini) e rodar de novo o workflow `Ponta a ponta` com o juiz, já com o trace corrigido.
-3. Calibrar o limiar de confiança da verificação com um conjunto novo de casos.
-4. Investigar as recusas que sobraram no `gemma3:12b` (r06, e03, b03).
+1. Troca do LLM da produção para o `gemma3:12b`: decidida em 08/12/2026 e com o padrão já trocado no código (#162, PR #163, na `develop`). Falta:
+   - levar a `develop` para a `main`, o que faz o deploy da produção;
+   - gerar linhas de base novas em `data/avaliacao/aprovacao/`, porque o CI compara o `modelo_llm`.
+2. Levar a linha da TACO para o trace das respostas de nutrição, ou tirá-las da regra do juiz, para a fidelidade não dar falso 0.
+3. Atacar os erros de tradução das receitas em outro idioma: o LLM não deve converter unidades (RN01) e deve citar a receita certa. Caminhos possíveis são uma instrução no prompt `resposta_com_fontes` e uma conversão de unidades feita pelo código.
+4. Calibrar o limiar de confiança da verificação com um conjunto novo de casos.
+5. Investigar as recusas que sobraram no `gemma3:12b` (r06, e03, b03).
 
 ## 8. Como conferir à mão
 
