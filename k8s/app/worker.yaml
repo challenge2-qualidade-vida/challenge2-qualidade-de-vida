@@ -23,7 +23,7 @@ spec:
         - name: worker
           image: economia-api
           imagePullPolicy: Never
-          command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos", "retreino"]
+          command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos"]
           envFrom:
             - configMapRef:
                 name: economia-configuracao

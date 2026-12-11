@@ -79,13 +79,21 @@ class Configuracao(BaseSettings):
     # própria, separada da produção
     langfuse_amostra_juiz_local: float = Field(default=1.0, ge=0.0, le=1.0)
 
+    # Retreino do Miau-ricio (spec 179). `colecao_de_receitas` troca a coleção lida (ex.: uma
+    # coleção nova na avaliação); `fracao_canario` é a parte das pessoas que lê o alias do
+    # canário, quando ele existe. O token do GitHub abre a issue e o PR de revisão.
+    colecao_de_receitas: str | None = None
+    fracao_canario: float = Field(default=0.1, ge=0.0, le=1.0)
+    github_repositorio: str = "challenge2-qualidade-vida/challenge2-qualidade-de-vida"
+    github_token_retreino: str | None = None
+    fila_retreino: str = "retreino"
+
     # Redis e processamento assíncrono de documentos
     redis_url: str = "redis://localhost:6379/0"
     fila_documentos: str = "documentos"
 
-    # Retreino do Miau-ricio (#179): o 👎 numa receita põe um job nesta fila, e o worker
-    # dispara a DAG `extracao_de_receitas` do Airflow. Sem `airflow_url`, nada é disparado.
-    fila_retreino: str = "retreino"
+    # Retreino do Miau-ricio (#179): o 👎 numa receita põe um job na `fila_retreino`, e o
+    # `worker-retreino` dispara a DAG `extracao_de_receitas`. Sem `airflow_url`, nada é disparado.
     airflow_url: str | None = None
     airflow_usuario: str = "admin"
     airflow_senha: str | None = None
@@ -165,14 +173,28 @@ class Configuracao(BaseSettings):
         }[self.modelo_embeddings]
 
     @property
+    def alias_da_producao(self) -> str:
+        """Alias do Qdrant que a API lê na produção, quando existe (spec 179, C3)."""
+        return f"{self.colecao_da_amostra(None)}_producao"
+
+    @property
+    def alias_do_canario(self) -> str:
+        """Alias do Qdrant da coleção em canário (spec 179)."""
+        return f"{self.colecao_da_amostra(None)}_canario"
+
+    @property
     def nome_do_modelo_de_embeddings(self) -> str:
         """Nome completo do modelo de embeddings em uso."""
         return NOMES_DOS_MODELOS_DE_EMBEDDINGS[self.modelo_embeddings]
 
     @property
     def colecao(self) -> str:
-        """Coleção do Qdrant do modelo em uso: uma por modelo, porque as dimensões diferem."""
-        return self.colecao_da_amostra(None)
+        """Coleção do Qdrant do modelo em uso: uma por modelo, porque as dimensões diferem.
+
+        `colecao_de_receitas` sobrepõe o nome: a esteira do retreino (spec 179) indexa e avalia
+        uma coleção nova, e a API lê o alias da produção ou do canário.
+        """
+        return self.colecao_de_receitas or self.colecao_da_amostra(None)
 
     def colecao_da_amostra(self, amostra: int | None) -> str:
         """Coleção da base inteira ou de uma amostra fixa de receitas (ex.: _amostra400)."""

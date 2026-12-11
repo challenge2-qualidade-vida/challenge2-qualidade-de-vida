@@ -8,6 +8,7 @@
 #   sudo scripts/servidor/preparar.sh ollama       # Ollama alcançável pelos pods, e só por eles
 #   sudo scripts/servidor/preparar.sh segredos     # Secret do cluster a partir de /etc/economia/producao.env
 #   sudo TOKEN_RUNNER=... scripts/servidor/preparar.sh runner
+#   sudo scripts/servidor/preparar.sh dados        # pasta da base que o worker-retreino lê (spec 179)
 #
 # O passo a passo, com o que fazer no painel da Cloudflare e no GitHub, está em
 # docs/processo/servidor-producao.md. Nenhum segredo é escrito no repositório nem no log.
@@ -276,7 +277,17 @@ SUDO
   echo "Runner de deploy pronto (rótulo deploy, usuário $USUARIO_DEPLOY, trava em $ETC)."
 }
 
+etapa_dados() {
+  # /srv/economia/dados vira /app/data no worker-retreino (somente leitura). O deploy escreve
+  # nela as receitas aprovadas e a avaliação; a base (raw/) é copiada à mão, uma vez.
+  install -d -m 755 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" /srv/economia/dados
+  install -d -m 755 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" /srv/economia/dados/raw
+  echo "Pasta /srv/economia/dados pronta. Copie a base para /srv/economia/dados/raw"
+  echo "(receitas/afrodite.json, receitas/recipenlg_0000.parquet e orientacao/*.pdf)."
+}
+
 case "${1:-}" in
+  dados) etapa_dados ;;
   ssh) etapa_ssh ;;
   conta-acesso) etapa_conta_acesso ;;
   cloudflared) etapa_cloudflared ;;
@@ -285,7 +296,7 @@ case "${1:-}" in
   segredos) etapa_segredos ;;
   runner) etapa_runner ;;
   *)
-    echo "Uso: sudo $0 ssh|conta-acesso|cloudflared|k3s|ollama|segredos|runner"
+    echo "Uso: sudo $0 ssh|conta-acesso|cloudflared|k3s|ollama|segredos|runner|dados"
     exit 1
     ;;
 esac

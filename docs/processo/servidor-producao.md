@@ -158,6 +158,8 @@ O certificado curto vem do recurso **Short-lived certificates (legacy)** da Clou
 | Túnel | `systemctl status cloudflared` e `journalctl -u cloudflared -f` |
 | Runner de deploy | `systemctl status 'actions.runner.*servidor-deploy*'` |
 | Espaço em disco | `df -h /` e `docker system df` |
+| Subir ou atualizar o Airflow | `scripts/servidor/airflow.sh` ([guia](airflow.md)) |
+| Logs do Airflow | `kubectl -n economia logs deploy/airflow -c scheduler -f` (ou `-c api-server`, `-c dag-processor`) |
 
 **AppArmor:** neste Ubuntu (26.04, kernel 7.0), o perfil AppArmor que o containerd do k3s aplica aos contêineres fica empilhado (`cri-containerd.apparmor.d//&unconfined`) e bloqueia sinais entre os processos do próprio contêiner: o PostgreSQL não conseguia nem pedir o checkpoint, e o `gosu` da imagem ficava preso a 100% de CPU. Por isso os pods da aplicação rodam com `appArmorProfile: Unconfined` e o PostgreSQL roda direto como o usuário `postgres` (uid 70). O isolamento por namespaces e cgroups continua. As negações aparecem em `journalctl -k | grep apparmor`.
 
