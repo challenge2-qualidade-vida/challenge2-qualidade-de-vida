@@ -14,6 +14,7 @@ O prompt lido fica guardado para a geração do LLM ser vinculada a ele (`Regist
 import json
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,9 +62,19 @@ class PromptsDoLangfuse:
     de cada referência foi lida, para o registro de uma execução da avaliação.
     """
 
-    def __init__(self, cliente: Any | None, cache: Path | None = None):
+    def __init__(
+        self,
+        cliente: Any | None,
+        cache: Path | None = None,
+        sobrepostos: Mapping[str, str] | None = None,
+    ):
         self._cliente = cliente
         self._cache = cache or PASTA_DO_CACHE
+        if sobrepostos is None:
+            from economia.compartilhado.configuracao import obter_configuracao
+
+            sobrepostos = obter_configuracao().prompts_sobrepostos
+        self._sobrepostos = dict(sobrepostos)
         self.prompts_lidos: dict[str, Any] = {}
         self.versoes: dict[str, int] = {}
 
@@ -83,6 +94,7 @@ class PromptsDoLangfuse:
                 nome,
                 rotulo,
                 exc_info=True,
+                extra={"evento": "prompt_da_copia_local", "prompt": f"{nome}@{rotulo}"},
             )
             return None
         self.prompts_lidos[prompt.prompt] = prompt
@@ -116,6 +128,8 @@ class PromptsDoLangfuse:
 
     def ler(self, agente: str, referencia: str) -> PromptLido:
         nome, rotulo = resolver(agente, referencia)
+        if rotulo == PRODUCAO and nome in self._sobrepostos:
+            rotulo = self._sobrepostos[nome]
         lido = self._do_langfuse(nome, rotulo) or self._da_copia(nome, rotulo)
         if lido is None:
             raise PromptIndisponivel(

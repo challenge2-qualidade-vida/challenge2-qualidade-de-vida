@@ -202,7 +202,8 @@ def _perguntar(contexto, pergunta=PERGUNTA_PADRAO, cabecalhos=None, observador=N
 
 
 def _sem_tempo(corpo: dict) -> dict:
-    return {k: v for k, v in corpo.items() if k != "segundos"}
+    """Sem o tempo e sem o id da resposta (o trace do Langfuse ou um UUID novo)."""
+    return {k: v for k, v in corpo.items() if k not in ("segundos", "id_da_resposta")}
 
 
 def _spans(exportador, nome=None):

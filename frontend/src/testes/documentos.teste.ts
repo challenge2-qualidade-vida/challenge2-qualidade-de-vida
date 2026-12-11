@@ -257,6 +257,22 @@ describe("Revisar um item lido errado", () => {
     await clicarEsperando(lugar.querySelector("#enviar-revisao"));
     expect(aoRevisar).toHaveBeenCalledWith([{ indice: 1, acao: "corrigir", descricao: "CENOURA KG" }]);
   });
+  it("edita um item lido com confiança alta, que não estava para conferir", async () => {
+    const aoRevisar = vi.fn(async () => {});
+    const lugar = mostrar(mercado, { aoRevisar });
+    const confirmado = lugar.querySelector('tr[data-revisar="false"][data-indice="0"]')!;
+    expect(lugar.querySelector('[data-revisao-de="0"]')).toBeNull();
+    clicar(confirmado.querySelector('[data-acao="editar"]'));
+    // o item confirmado abre só os campos da correção, sem "Está certo" e "Remover"
+    expect(lugar.querySelector('[data-revisao-de="0"] [data-acao="confirmar"]')).toBeNull();
+    digitar(lugar.querySelector<HTMLInputElement>('input[name="valor-0"]')!, "6,10");
+    await clicarEsperando(lugar.querySelector("#enviar-revisao"));
+    expect(aoRevisar).toHaveBeenCalledWith([{ indice: 0, acao: "corrigir", descricao: "TOMATE ITALIA XG", valor_total_centavos: 610 }]);
+  });
+  it("sem a revisão (ex.: só leitura), o item confirmado não mostra Editar", () => {
+    const lugar = mostrar(mercado);
+    expect(lugar.querySelector('[data-acao="editar"]')).toBeNull();
+  });
   it("mostra o erro da API quando a revisão falha", async () => {
     const lugar = mostrar(mercado, { aoRevisar: async () => { throw new Error("Este documento não tem uma nota lida para revisar."); } });
     clicar(lugar.querySelector('[data-revisao-de="1"] [data-acao="confirmar"]'));

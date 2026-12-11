@@ -1,7 +1,6 @@
-// Login falso: o único dado falso que sobrou no frontend. O backend ainda não tem as rotas
-// /auth (login com e-mail e senha próprios e JWT, previsto na Stack), então o login, o cadastro,
-// a renovação e a saída são respondidos aqui. Qualquer e-mail e senha entram. Todas as outras
-// rotas vão à API de verdade. Quando o backend tiver o /auth, este arquivo sai.
+// Login de demonstração (VITE_LOGIN_FALSO=1): o login, o cadastro, a renovação e a saída são
+// respondidos aqui, sem o backend. Qualquer e-mail e senha entram, e o cadastro já entra, sem a
+// verificação do e-mail. Todas as outras rotas vão à API de verdade.
 import type { components } from "../esquema";
 
 type Esquemas = components["schemas"];
@@ -25,8 +24,10 @@ function problema(status: number, title: string, detail?: string) {
   return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/problem+json" } });
 }
 
+const IDENTIFICADOR_FALSO = "3f2b8c1e-7a4d-4e9b-9c2a-5d6e7f8a9b0c";
+
 function sessao(email: string, nome?: string): Esquemas["Sessao"] {
-  const pessoa = { email, nome: nome ?? email.split("@")[0] };
+  const pessoa = { email, nome: nome ?? email.split("@")[0], identificador: IDENTIFICADOR_FALSO };
   gravarSessao(JSON.stringify(pessoa));
   return { token_acesso: `falso.${Date.now()}`, expira_em_s: 900, pessoa };
 }
@@ -41,7 +42,11 @@ export async function responderLoginFalso(pedido: Request): Promise<Response> {
     const corpo = await pedido.json();
     if (!corpo.email || !corpo.senha) return problema(422, "Dados incompletos", "Informe o e-mail e a senha.");
     if (rota === "POST /auth/cadastro" && corpo.senha.length < 8) return problema(422, "Senha curta", "A senha precisa ter pelo menos 8 caracteres.");
-    return json(sessao(corpo.email, corpo.nome), rota === "POST /auth/cadastro" ? 201 : 200);
+    if (rota === "POST /auth/cadastro") {
+      sessao(corpo.email, corpo.nome);
+      return json({ verificacao_pendente: false, email: corpo.email }, 201);
+    }
+    return json(sessao(corpo.email, corpo.nome));
   }
   if (rota === "POST /auth/renovar") {
     const guardada = lerSessao();

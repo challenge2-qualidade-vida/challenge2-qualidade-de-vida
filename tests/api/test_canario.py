@@ -70,6 +70,8 @@ def test_rota_marca_a_variante_no_registro_do_langfuse(monkeypatch):
             tags.append(variante)
 
             class Registro:
+                trace_id = None
+
                 def falhar(self, *a):
                     pass
 

@@ -1,6 +1,7 @@
 // Tela Verificar (#98, Refs #72): demo do fluxo multiagente da semana 4. Só aparece com a flag "verificacao".
 // Mostra o veredito e o caminho dos agentes (Research → Analysis → Validation → Communication,
 // com os retornos do Validation). A tela só formata: tudo vem da rota POST /verificacoes (#82).
+import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
 import { useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema } from "../api/problemas";
@@ -134,6 +135,7 @@ export function Verificar({ visivel }: { visivel: boolean }) {
       {estado.tipo === "pronto" && <>
         <VereditoDaVerificacao resultado={estado.resultado} />
         <CaminhoDosAgentes resultado={estado.resultado} />
+        {estado.resultado.id_da_resposta && <AvaliacaoDaResposta idDaResposta={estado.resultado.id_da_resposta} />}
       </>}
     </section>
   );

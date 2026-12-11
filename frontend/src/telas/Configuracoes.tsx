@@ -1,9 +1,24 @@
 // Configurações: só o que vale sem backend de conta. As preferências de busca de mercados saíram
 // com o escopo novo (#122).
+import { useState } from "react";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
+import { HistoricoDeConversas } from "../componentes/HistoricoDeConversas";
 import { usandoLoginFalso } from "../api/transporte";
+import { revogarConsentimento } from "../api/consentimento";
+import { mensagemDoProblema } from "../api/problemas";
+import { identificadorAnonimo } from "../util/identificadores";
 
 export function Configuracoes({ visivel }: { visivel: boolean }) {
+  const [erro, setErro] = useState<string | null>(null);
+  async function revogar() {
+    setErro(null);
+    try {
+      await revogarConsentimento(identificadorAnonimo());
+      location.reload(); // sem o aceite, a tela pede o termo de novo
+    } catch (e) {
+      setErro(mensagemDoProblema(e));
+    }
+  }
   return (
     <section id="aba-config" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="mia" titulo="Configurações" nota="O que fica guardado neste aparelho." />
@@ -18,6 +33,16 @@ export function Configuracoes({ visivel }: { visivel: boolean }) {
           try { localStorage.clear(); sessionStorage.clear(); } catch { /* nada guardado */ }
           location.reload();
         }}>Apagar meus dados deste aparelho</button>
+      </div>
+      {visivel && <HistoricoDeConversas />}
+      <div className="cartao">
+        <h2>📄 Termo de consentimento</h2>
+        <p className="nota">
+          Você aceitou o termo para usar o EconoMIA. Ao revogar, os gatos deixam de responder até você aceitar de novo,
+          e nada novo é registrado.
+        </p>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <button type="button" id="cfg-revogar" className="botao-secundario largo" onClick={() => void revogar()}>Revogar o consentimento</button>
       </div>
     </section>
   );

@@ -24,6 +24,8 @@ def rodar(tmp_path):
         "kubectl": 'case "$*" in\n'
         '*apply*) cat > "$PASTA/manifesto.json" ;;\n'
         "*resourceVersion*) printf 42 ;;\n"
+        '*JWT_SEGREDO*) printf %s "${JWT_EM_USO:-}" ;;\n'
+        '*"-o json") printf %s "${SECRET_EM_USO:-}" ;;\n'
         '*) printf %s "${SENHA_EM_USO:-}" ;;\n'
         "esac",
         "curl": 'exit "${CURL_SAIDA:-0}"',
@@ -103,3 +105,46 @@ def test_patches_levam_o_modelo_para_api_e_os_workers(rodar):
 
 def test_patches_sem_modelo_deixam_o_padrao_do_codigo(rodar):
     assert "OLLAMA_MODELO" not in rodar("patches").stdout
+
+
+def _decodificar(manifesto):
+    dados = json.loads(manifesto.read_text())["data"]
+    return {c: base64.b64decode(v).decode() for c, v in dados.items()}
+
+
+def test_segredos_da_conta_entram_quando_existem_no_github(rodar):
+    conta = {"JWT_SEGREDO": "jwt-ficticio", "SMTP_SENHA": "smtp-ficticio"}
+
+    assert rodar("segredos", **SEGREDOS, **conta).returncode == 0
+
+    assert _decodificar(rodar.manifesto) == SEGREDOS | conta
+
+
+def test_segredo_da_conta_ausente_no_github_fica_o_do_cluster(rodar):
+    em_uso = {
+        "data": {
+            "JWT_SEGREDO": base64.b64encode(b"jwt-do-cluster").decode(),
+            "SMTP_SENHA": base64.b64encode(b"smtp-antigo").decode(),
+        }
+    }
+
+    resultado = rodar(
+        "segredos",
+        SECRET_EM_USO=json.dumps(em_uso),
+        SMTP_SENHA="smtp-novo",
+        **SEGREDOS,
+    )
+
+    assert resultado.returncode == 0, resultado.stderr
+    dados = _decodificar(rodar.manifesto)
+    assert dados["JWT_SEGREDO"] == "jwt-do-cluster"
+    assert dados["SMTP_SENHA"] == "smtp-novo"
+
+
+def test_conferir_avisa_quando_falta_o_jwt_segredo(rodar):
+    sem_jwt = rodar("conferir", **SEGREDOS)
+    com_jwt_no_cluster = rodar("conferir", JWT_EM_USO="eA==", **SEGREDOS)
+
+    assert sem_jwt.returncode == 0
+    assert "JWT_SEGREDO" in sem_jwt.stderr
+    assert "JWT_SEGREDO" not in com_jwt_no_cluster.stderr

@@ -17,7 +17,7 @@ describe("Problem Details", () => {
   });
 });
 
-describe("Só o login é falso", () => {
+describe("Login de demonstração (VITE_LOGIN_FALSO=1)", () => {
   it("reconhece as rotas de login", () => {
     expect(ehRotaDeLogin("/api/v1/auth/login")).toBe(true);
     expect(ehRotaDeLogin("http://localhost:5173/api/v1/auth/renovar")).toBe(true);
@@ -39,7 +39,10 @@ describe("Só o login é falso", () => {
     expect((await pedir("login", { email: "", senha: "" })).status).toBe(422);
     expect((await pedir("cadastro", { email: "a@exemplo.test", senha: "curta" })).status).toBe(422);
     const sessao = await (await pedir("login", { email: "pessoa@exemplo.test", senha: "qualquer" })).json();
-    expect(sessao.pessoa).toEqual({ email: "pessoa@exemplo.test", nome: "pessoa" });
+    expect(sessao.pessoa).toMatchObject({ email: "pessoa@exemplo.test", nome: "pessoa" });
+    expect(sessao.pessoa.identificador).toMatch(/^[0-9a-f-]{36}$/);
+    const cadastro = await (await pedir("cadastro", { email: "nova@exemplo.test", senha: "senha-forte-1" })).json();
+    expect(cadastro).toEqual({ verificacao_pendente: false, email: "nova@exemplo.test" });
     expect((await pedir("renovar")).status).toBe(200);
     expect((await pedir("sair")).status).toBe(204);
     expect((await pedir("renovar")).status).toBe(401);

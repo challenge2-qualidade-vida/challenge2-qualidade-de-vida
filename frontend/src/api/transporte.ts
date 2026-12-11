@@ -1,9 +1,9 @@
-// Por onde as chamadas passam. Tudo vai à API de verdade, menos o login (/auth), que o backend
-// ainda não tem e é respondido pelo login falso. VITE_LOGIN_FALSO=0 manda o login à API também,
-// para quando o /auth existir.
+// Por onde as chamadas passam. Tudo vai à API de verdade, inclusive o login (/auth), que o backend
+// atende desde a fase 2b (cadastro, e-mail, Google). VITE_LOGIN_FALSO=1 volta ao login de
+// demonstração (src/api/login-falso), para mostrar as telas sem o PostgreSQL e o Redis.
 import { ehRotaDeLogin, responderLoginFalso } from "./login-falso";
 
-export const usandoLoginFalso = import.meta.env.VITE_LOGIN_FALSO !== "0";
+export const usandoLoginFalso = import.meta.env.VITE_LOGIN_FALSO === "1";
 
 const real: typeof fetch = (entrada, opcoes) => fetch(entrada, { credentials: "include", ...opcoes });
 

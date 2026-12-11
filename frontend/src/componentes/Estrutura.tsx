@@ -1,6 +1,7 @@
 // Barra do topo e navegação (embaixo no celular, na lateral no computador).
 import type { NomeDaAba } from "../efeitos/ponte";
 import { useNavegacao } from "../estado/navegacao";
+import { ComoUsamosSeusDados } from "./TermoDeConsentimento";
 
 const ENGRENAGEM = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z";
 
@@ -48,6 +49,7 @@ export function Rodape() {
   return (
     <footer className="rodape">
       EconoMIA · Challenge 2, Residência em IA Brasília.<br />Orientação para alimentação equilibrada da população geral; não substitui nutricionista.
+      <ComoUsamosSeusDados />
     </footer>
   );
 }

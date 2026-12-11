@@ -2,6 +2,8 @@
 // todos os gatos por POST /conversas com SSE, ainda não existe no backend; enquanto isso, cada
 // pergunta vai direto a POST /receitas/perguntas. A resposta cita as fontes [n] (RN10) e, quando
 // a base não tem a informação, diz que não encontrou (RN11).
+import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import type { components } from "../api/esquema";
@@ -29,6 +31,8 @@ interface Mensagem {
   texto: string;
   pensando?: boolean;
   resposta?: RespostaDaPergunta;
+  /** A pergunta que esta resposta atende, para o arquivo da receita. */
+  pergunta?: string;
 }
 
 /** Texto da resposta com as citações [n] ligadas às fontes da mesma mensagem. */
@@ -94,6 +98,8 @@ function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null
       <div className={`msg assistente${m.pensando ? " pensando" : ""}`} data-encontrou={m.resposta?.encontrou}>
         {m.resposta ? <TextoComFontes resposta={m.resposta} id={m.id} /> : m.texto}
         {m.resposta && <span className="meta-msg">{`Respondido em ${m.resposta.segundos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`}</span>}
+        {m.resposta && <BaixarReceita pergunta={m.pergunta ?? ""} resposta={m.resposta} />}
+        {m.resposta?.id_da_resposta && <AvaliacaoDaResposta idDaResposta={m.resposta.id_da_resposta} />}
       </div>
     </div>
   );
@@ -121,7 +127,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     const idPessoa = ++contador.current, idResposta = ++contador.current;
     setMensagens((ms) => [...ms,
       { id: idPessoa, quem: "usuario", texto: pergunta },
-      { id: idResposta, quem: "assistente", texto: "Procurando na base e escrevendo a resposta… (o LLM local pode levar alguns segundos)", pensando: true }]);
+      { id: idResposta, quem: "assistente", texto: "Procurando na base e escrevendo a resposta… (o LLM local pode levar alguns segundos)", pensando: true, pergunta }]);
     setEnviando(true);
     try {
       const resposta = await exigir(api.POST("/receitas/perguntas", {

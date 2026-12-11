@@ -1,5 +1,6 @@
 """Rotas HTTP para recebimento e consulta de documentos (#92)."""
 
+import errno
 import logging
 import uuid
 from dataclasses import asdict
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 from redis import Redis
 from rq import Queue
 
+from economia.api.consentimento import exigir_consentimento
 from economia.api.evidencias import RotaComProblemDetails
 from economia.compartilhado.configuracao import obter_configuracao
 from economia.compartilhado.eventos import ExtracaoRevisada
@@ -220,7 +222,13 @@ def _salvar_temporario(
         diretorio.mkdir(parents=True, exist_ok=True)
         caminho.write_bytes(conteudo)
     except OSError as erro:
-        logger.exception("Não foi possível salvar o arquivo temporário.")
+        if erro.errno == errno.ENOSPC:
+            logger.exception(
+                "Disco cheio ao salvar o documento",
+                extra={"evento": "disco_cheio", "operacao": "documento.salvar"},
+            )
+        else:
+            logger.exception("Não foi possível salvar o arquivo temporário.")
 
         try:
             caminho.unlink(missing_ok=True)
@@ -240,6 +248,7 @@ def _salvar_temporario(
     status_code=202,
     tags=["documentos"],
     summary="Envia um documento para processamento assíncrono",
+    dependencies=[Depends(exigir_consentimento)],
 )
 async def enviar_documento(
     pergunta: Annotated[str | None, Form()] = None,
@@ -443,6 +452,7 @@ def _evento_de_dict(dados: dict[str, object]) -> ExtracaoRevisada:
     "/api/v1/documentos/{documento_id}/revisao",
     tags=["documentos"],
     summary="Confirma, corrige ou remove itens lidos e refaz a resposta",
+    dependencies=[Depends(exigir_consentimento)],
 )
 def revisar_documento(
     documento_id: str,
