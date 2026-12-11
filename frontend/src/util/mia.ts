@@ -65,6 +65,19 @@ export function problemaDoAnexo(arquivo: ArquivoEscolhido | null): string | null
   return null;
 }
 
+/** O que um arraste carrega: os tipos (durante o arraste) e os arquivos (ao soltar). */
+export interface ArrasteDeArquivos { types: ArrayLike<string> | readonly string[]; files?: ArrayLike<File> | null }
+
+/** Durante o arraste o navegador só mostra os tipos: "Files" quando vem um arquivo do aparelho. */
+export const arrastaArquivo = (arraste: ArrasteDeArquivos | null): boolean =>
+  !!arraste && Array.from(arraste.types).includes("Files");
+
+/** O arquivo solto na conversa: com mais de um, vale o primeiro (spec 180, fase 2c). */
+export const arquivoSolto = (arraste: ArrasteDeArquivos | null): File | null =>
+  arraste?.files && arraste.files.length > 0 ? arraste.files[0] : null;
+
+export const MENSAGEM_DO_ARRASTE = "📎 Solte a foto do recibo para anexar";
+
 export const SUGESTOES_DA_MIA = [
   "O que fazer com banana muito madura?",
   "É verdade que ovo aumenta o colesterol?",

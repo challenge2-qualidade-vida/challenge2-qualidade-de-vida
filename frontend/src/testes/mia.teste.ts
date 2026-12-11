@@ -4,9 +4,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enviarMensagem, lerEventos, type BlocosDaMia, type EventoDaConversa } from "../api/sse";
 import { ProblemaDaApi } from "../api/problemas";
-import { CorpoDaResposta } from "../telas/Mia";
+import { ProvedorDeNavegacao } from "../estado/navegacao";
+import { CorpoDaResposta, Mia } from "../telas/Mia";
 import {
-  RESPOSTA_INICIAL, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta,
+  MENSAGEM_DO_ARRASTE, RESPOSTA_INICIAL, aplicarEvento, arquivoSolto, arrastaArquivo, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta,
   type RespostaDaMia,
 } from "../util/mia";
 import { documentoFalso } from "./exemplos/documentos";
@@ -198,5 +199,70 @@ describe("Anexo conferido antes do envio", () => {
     expect(problemaDoAnexo({ name: "nota.webp", size: 1000, type: "image/webp" })).toMatch(/JPEG ou PNG/);
     expect(problemaDoAnexo({ name: "nota.jpg", size: 0, type: "image/jpeg" })).toMatch(/vazio/);
     expect(problemaDoAnexo({ name: "nota.jpg", size: 11 * 1024 * 1024, type: "image/jpeg" })).toMatch(/10 MB/);
+  });
+});
+
+describe("Anexar a foto arrastando para a conversa", () => {
+  const foto = new File([new Uint8Array(2048)], "recibo.jpg", { type: "image/jpeg" });
+  const arraste = (files: File[]) => ({ types: files.length ? ["Files"] : ["text/plain"], files, dropEffect: "none" });
+
+  function arrastar(alvo: Element, tipo: string, dados: ReturnType<typeof arraste>) {
+    const evento = new Event(tipo, { bubbles: true, cancelable: true });
+    Object.defineProperty(evento, "dataTransfer", { value: dados });
+    act(() => { alvo.dispatchEvent(evento); });
+    return evento;
+  }
+
+  function mostrarMia() {
+    // o jsdom não tem matchMedia; com movimento reduzido, os gatos vivos ficam parados
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const lugar = document.createElement("div");
+    document.body.append(lugar);
+    raiz = createRoot(lugar);
+    act(() => raiz!.render(createElement(ProvedorDeNavegacao, null, createElement(Mia, { visivel: true }))));
+    return lugar;
+  }
+
+  it("reconhece o arraste de arquivos e fica com o primeiro solto", () => {
+    expect(arrastaArquivo({ types: ["Files"] })).toBe(true);
+    expect(arrastaArquivo({ types: ["text/plain"] })).toBe(false);
+    expect(arrastaArquivo(null)).toBe(false);
+    const outra = new File(["x"], "outra.png", { type: "image/png" });
+    expect(arquivoSolto({ types: ["Files"], files: [foto, outra] })).toBe(foto);
+    expect(arquivoSolto({ types: ["Files"], files: [] })).toBeNull();
+  });
+
+  it("mostra o aviso durante o arraste e anexa a foto solta, como o clipe", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const mensagens = lugar.querySelector("#mensagens-mia")!;
+    arrastar(chat, "dragenter", arraste([foto]));
+    // entrar num filho e sair do pai não tira o aviso
+    arrastar(mensagens, "dragenter", arraste([foto]));
+    arrastar(chat, "dragleave", arraste([foto]));
+    expect(lugar.textContent).toContain(MENSAGEM_DO_ARRASTE);
+    const soltar = arrastar(mensagens, "drop", arraste([foto]));
+    expect(soltar.defaultPrevented).toBe(true);
+    expect(lugar.textContent).not.toContain(MENSAGEM_DO_ARRASTE);
+    expect(lugar.querySelector(".anexo-escolhido")?.textContent).toMatch(/recibo\.jpg/);
+    expect(lugar.querySelector<HTMLInputElement>('input[name="mensagem"]')?.placeholder).toMatch(/O que quer saber da nota/);
+  });
+
+  it("recusa o arquivo solto em formato que não é foto", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const texto = new File(["oi"], "notas.txt", { type: "text/plain" });
+    arrastar(chat, "dragenter", arraste([texto]));
+    arrastar(chat, "drop", arraste([texto]));
+    expect(lugar.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(lugar.querySelector(".anexo-escolhido")).toBeNull();
+  });
+
+  it("um arraste de texto não mexe no anexo", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const evento = arrastar(chat, "dragenter", arraste([]));
+    expect(evento.defaultPrevented).toBe(false);
+    expect(lugar.textContent).not.toContain(MENSAGEM_DO_ARRASTE);
   });
 });

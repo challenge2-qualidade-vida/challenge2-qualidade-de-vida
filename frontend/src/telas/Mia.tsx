@@ -4,7 +4,7 @@
 // fontes, o veredito ou a nota lida, que a pessoa revisa ali mesmo (RN09).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
 import { BaixarReceita } from "../componentes/HistoricoDeConversas";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
 import { enviarMensagem } from "../api/sse";
@@ -13,8 +13,8 @@ import { useNavegacao } from "../estado/navegacao";
 import { ACEITA, mimeDoArquivo, tamanhoDoArquivo, type AcaoNaRevisao, type ResultadoDoDocumento } from "../util/documentos";
 import { identificadorAnonimo } from "../util/identificadores";
 import {
-  NOMES_DOS_AGENTES, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes,
-  problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
+  MENSAGEM_DO_ARRASTE, NOMES_DOS_AGENTES, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, arquivoSolto, arrastaArquivo, avisoParaMostrar,
+  fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
 } from "../util/mia";
 import { TextoComFontes } from "./Conversa";
 import { ResultadoDoEnvio, revisarDocumento } from "./Documento";
@@ -62,6 +62,9 @@ export function Mia({ visivel }: { visivel: boolean }) {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
+  // dragenter e dragleave disparam a cada filho do chat: o contador diz quando o arraste saiu de vez
+  const profundidadeDoArraste = useRef(0);
   const conversa = useRef<string | null>(null);
   const campoDoArquivo = useRef<HTMLInputElement>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -126,12 +129,49 @@ export function Mia({ visivel }: { visivel: boolean }) {
     void enviar(textoDaMensagem, anexo);
   }
 
+  // A foto do recibo também pode ser arrastada e solta em qualquer ponto do chat (spec 180, fase 2c).
+  function aoEntrarArrastando(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    evento.preventDefault();
+    profundidadeDoArraste.current += 1;
+    setArrastando(true);
+  }
+
+  function aoArrastarPorCima(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    // sem o preventDefault o navegador abre a imagem na aba em vez de soltar aqui
+    evento.preventDefault();
+    evento.dataTransfer.dropEffect = "copy";
+  }
+
+  function aoSairArrastando(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    profundidadeDoArraste.current = Math.max(0, profundidadeDoArraste.current - 1);
+    if (profundidadeDoArraste.current === 0) setArrastando(false);
+  }
+
+  function aoSoltar(evento: DragEvent) {
+    if (!arrastaArquivo(evento.dataTransfer)) return;
+    evento.preventDefault();
+    profundidadeDoArraste.current = 0;
+    setArrastando(false);
+    const solto = arquivoSolto(evento.dataTransfer);
+    if (!solto) return;
+    const problema = problemaDoAnexo(solto);
+    if (problema) { setAviso(problema); return; }
+    setAviso(null);
+    setArquivo(solto);
+    // o campo do clipe guardaria outro arquivo: limpa para valer o que foi solto
+    if (campoDoArquivo.current) campoDoArquivo.current.value = "";
+    campo.current?.focus();
+  }
+
   const rolarAteOFim = (no: HTMLElement | null) => no?.scrollIntoView({ behavior: "smooth", block: "end" });
 
   return (
     <section id="aba-mia" className="painel" hidden={!visivel}>
       <CabecalhoDaTela gato="mia" titulo="Conversar com a Mia" nota="Escreva ou mande a foto de um recibo: a Mia chama o gato certo e confere a resposta." />
-      <div className="chat">
+      <div className="chat" onDragEnter={aoEntrarArrastando} onDragOver={aoArrastarPorCima} onDragLeave={aoSairArrastando} onDrop={aoSoltar}>
         <div id="mensagens-mia" className="mensagens" aria-live="polite">
           <div className="linha-msg"><img src="img/mia.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Eu sou a Mia. Me mande a foto de um recibo, peça uma receita, tire uma dúvida sobre alimentação ou me peça para verificar se algo é verdade.</div></div>
           {mensagens.map((m, i) => (
@@ -155,7 +195,8 @@ export function Mia({ visivel }: { visivel: boolean }) {
             <button type="button" className="sugestao" key={s} disabled={enviando} onClick={() => aoEnviar(undefined, s)}>{s}</button>
           ))}
         </div>
-        {arquivo && (
+        {arrastando && <div className="anexo-escolhido" role="status">{MENSAGEM_DO_ARRASTE}</div>}
+        {arquivo && !arrastando && (
           <div className="anexo-escolhido">
             <span>📎 {arquivo.name} · {tamanhoDoArquivo(arquivo.size)}</span>
             <button type="button" className="link" onClick={() => { setArquivo(null); if (campoDoArquivo.current) campoDoArquivo.current.value = ""; }}>tirar</button>
