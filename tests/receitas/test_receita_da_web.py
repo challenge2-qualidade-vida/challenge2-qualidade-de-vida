@@ -1,7 +1,8 @@
-"""Extração de receitas da web por schema.org/Recipe e a lista fixa de páginas (spec 179)."""
+"""Extração de receitas da web por schema.org/Recipe e a busca nos sites de receitas (spec 179)."""
 
 import io
 import json
+import re
 
 import pytest
 
@@ -19,11 +20,14 @@ from economia.receitas.infraestrutura.carregadores import (
     hash_da_base,
 )
 from economia.receitas.infraestrutura.paginas_da_web import (
-    ARQUIVO_DA_LISTA,
+    BuscaNosSites,
     FalhaNoDownload,
-    ListaFixaDePaginas,
+    SiteDeReceitas,
+    alimentos_citados,
     baixar_html,
+    carregar_sites,
     dados_estruturados,
+    links_de_receitas,
 )
 
 URL = "https://receitas.exemplo.test/chuchu"
@@ -153,14 +157,113 @@ def test_baixar_html_confere_tipo_tamanho_e_endereco():
         baixar_html(URL, falhar)
 
 
-def test_lista_fixa_versionada_so_tem_paginas_conferidas():
-    lista = ListaFixaDePaginas(ARQUIVO_DA_LISTA)
-    paginas = lista.paginas()
-    assert paginas and all(p.url.startswith("https://") for p in paginas)
-    assert all("sal" not in p.alimentos for p in paginas)
-    assert {p.url for p in lista.buscar(["chuchu"])} >= {
-        "https://www.receiteria.com.br/receita/chuchu/"
+SITE = SiteDeReceitas(
+    "Exemplo",
+    "https://receitas.exemplo.test/busca?q={consulta}",
+    re.compile(r"^https://receitas\.exemplo\.test/receita/[a-z0-9-]+$"),
+)
+
+
+def _resultados(*links):
+    return "".join(
+        f'<a href="{href}" aria-label="{titulo}">ver</a>'
+        if titulo
+        else f'<a href="{href}">ver</a>'
+        for href, titulo in links
+    )
+
+
+def test_sites_versionados_tem_busca_e_padrao_de_receita():
+    sites = carregar_sites()
+    assert {s.nome for s in sites} >= {"TudoGostoso", "Receiteria"}
+    for site in sites:
+        assert site.busca.startswith("https://") and "{consulta}" in site.busca
+    tudo_gostoso = next(s for s in sites if s.nome == "TudoGostoso")
+    assert tudo_gostoso.receitas.match(
+        "https://www.tudogostoso.com.br/receita/968-jilo-no-forno.html"
+    )
+    assert not tudo_gostoso.receitas.match(
+        "https://www.tudogostoso.com.br/busca?q=jilo"
+    )
+    assert (
+        tudo_gostoso.endereco_da_busca(["grão-de-bico", "tomate"])
+        == "https://www.tudogostoso.com.br/busca?q=gr%C3%A3o-de-bico+tomate"
+    )
+
+
+def test_links_de_receitas_tira_a_query_repetidos_e_o_que_nao_e_receita():
+    html = (
+        '<a href="/receita/jilo-frito?_rt=abc&amp;n=1">Jiló <b>frito</b></a>'
+        '<a href="https://receitas.exemplo.test/receita/jilo-frito">de novo</a>'
+        '<a href="/categoria/legumes">Legumes</a>'
+        '<a href="https://outro.test/receita/jilo">outro site</a>'
+        '<a data-ra-title="Farofa de jiló" href="/receita/farofa-de-jilo">x</a>'
+        "<a>sem href</a>"
+    )
+    links = links_de_receitas(html, SITE, "https://receitas.exemplo.test/busca?q=jilo")
+    assert links == [
+        ("https://receitas.exemplo.test/receita/jilo-frito", "Jiló frito"),
+        ("https://receitas.exemplo.test/receita/farofa-de-jilo", "Farofa de jiló"),
+    ]
+
+
+def test_alimentos_citados_sem_acento_hifen_nem_plural():
+    texto = "Salada de grao de bico com tomates https://x.test/receita/salada-de-grao-de-bico"
+    assert alimentos_citados(texto, ["grão-de-bico", "tomate", "ovo", "bico"]) == (
+        "grão-de-bico",
+        "tomate",
+        "bico",
+    )
+    assert alimentos_citados("Pão caseiro", ["ão"]) == ()
+
+
+def test_busca_consulta_a_lacuna_e_cada_alimento_e_intercala_os_sites():
+    outro = SiteDeReceitas(
+        "Outro",
+        "https://outro.test/?s={consulta}",
+        re.compile(r"^https://outro\.test/r/[a-z-]+$"),
+    )
+    paginas_por_endereco = {
+        SITE.endereco_da_busca(["chuchu", "abobrinha"]): _resultados(
+            ("/receita/chuchu-com-abobrinha", "Chuchu com abobrinha"),
+            ("/receita/sopa-de-legumes", "Sopa de legumes"),
+        ),
+        outro.endereco_da_busca(["chuchu", "abobrinha"]): _resultados(
+            ("/r/abobrinha-recheada", "Abobrinha recheada"),
+        ),
+        SITE.endereco_da_busca(["chuchu"]): _resultados(
+            ("/receita/chuchu-com-abobrinha", "repetida"),
+            ("/receita/chuchu-refogado", "Chuchu refogado"),
+        ),
     }
+    pedidos, pausas = [], []
+
+    def baixar(endereco):
+        pedidos.append(endereco)
+        if endereco not in paginas_por_endereco:
+            raise FalhaNoDownload("HTTPError")
+        return paginas_por_endereco[endereco]
+
+    busca = BuscaNosSites([SITE, outro], baixar, pausa_s=0.5, esperar=pausas.append)
+    paginas = busca.buscar(["Chuchu", "abobrinha"])
+
+    assert len(pedidos) == 6  # 3 consultas x 2 sites, mesmo com falhas
+    assert pausas == [0.5] * 5
+    assert [(p.url, p.alimentos) for p in paginas] == [
+        (
+            "https://receitas.exemplo.test/receita/chuchu-com-abobrinha",
+            ("chuchu", "abobrinha"),
+        ),
+        ("https://outro.test/r/abobrinha-recheada", ("abobrinha",)),
+        ("https://receitas.exemplo.test/receita/sopa-de-legumes", ()),
+        ("https://receitas.exemplo.test/receita/chuchu-refogado", ("chuchu",)),
+    ]
+    escolhidas = escolher_candidatas(paginas, ["chuchu", "abobrinha"], maximo=3)
+    assert [p.url.rsplit("/", 1)[1] for p in escolhidas] == [
+        "chuchu-com-abobrinha",
+        "abobrinha-recheada",
+        "chuchu-refogado",
+    ]
 
 
 def test_carregador_so_traz_as_receitas_com_licenca_conferida(tmp_path):

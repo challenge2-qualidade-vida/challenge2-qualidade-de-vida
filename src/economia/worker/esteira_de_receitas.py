@@ -60,9 +60,9 @@ def _evento(mensagem: str, evento: str, **campos) -> None:
 
 def etapa_buscar(conf: dict) -> dict:
     from economia.receitas.aplicacao.esteira_de_receitas import buscar
-    from economia.receitas.infraestrutura.paginas_da_web import ListaFixaDePaginas
+    from economia.receitas.infraestrutura.paginas_da_web import BuscaNosSites
 
-    candidatas = buscar(conf, ListaFixaDePaginas())
+    candidatas = buscar(conf, BuscaNosSites())
     _evento("Páginas candidatas", "retreino_busca", candidatas=len(candidatas))
     return {"candidatas": candidatas}
 

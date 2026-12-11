@@ -2,7 +2,7 @@
 
 Etapas, cada uma chamada pela DAG `extracao_de_receitas` por meio do worker:
 
-1. `buscar`: páginas candidatas para cada lacuna (até 3), da lista fixa.
+1. `buscar`: páginas candidatas para cada lacuna (até 3), da busca nos sites de receitas.
 2. `extrair`: a receita estruturada de cada página, ou o motivo do descarte.
 3. `abrir_revisao`: um PR para a `develop` com as receitas, para uma pessoa conferir a
    licença e a receita (RN10). A receita só entra na base depois do merge.

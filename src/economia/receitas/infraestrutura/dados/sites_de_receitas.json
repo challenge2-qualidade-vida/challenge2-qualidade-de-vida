@@ -1,0 +1,16 @@
+{
+  "descricao": "Sites de receitas em português da busca do retreino do Miau-ricio (spec 179, decisões de 10/12 e 11/12/2026). Para cada lacuna, o buscador faz scraping da página de resultados da busca interna de cada site, com os alimentos como consulta, e guarda os links que seguem o padrão de 'receitas'. Cada site precisa entregar os resultados no HTML (sem depender de JavaScript) e publicar schema.org/Recipe em JSON-LD nas páginas de receita (conferido em 11/12/2026). A licença de cada receita é conferida por uma pessoa no PR de revisão (RN10).",
+  "conferida_em": "2026-12-11",
+  "sites": [
+    {
+      "nome": "TudoGostoso",
+      "busca": "https://www.tudogostoso.com.br/busca?q={consulta}",
+      "receitas": "^https://www\\.tudogostoso\\.com\\.br/receita/\\d+-[a-z0-9-]+\\.html$"
+    },
+    {
+      "nome": "Receiteria",
+      "busca": "https://www.receiteria.com.br/?s={consulta}",
+      "receitas": "^https://www\\.receiteria\\.com\\.br/receita/[a-z0-9-]+/$"
+    }
+  ]
+}
