@@ -1,5 +1,5 @@
 # Configuração que não é segredo, a mesma do docker-compose.yml. Os segredos (POSTGRES_PASSWORD,
-# chaves do Langfuse) vêm do Secret economia-segredos, criado no servidor a partir de
+# chaves do Langfuse, JWT_SEGREDO, SMTP e Google) vêm do Secret economia-segredos, criado no servidor a partir de
 # /etc/economia/producao.env (docs/processo/servidor-producao.md).
 apiVersion: v1
 kind: ConfigMap
@@ -16,3 +16,5 @@ data:
   DOCUMENTOS_DIRETORIO_TEMPORARIO: /tmp/economia/documentos
   LANGFUSE_AMBIENTE: producao
   LOGS_EM_JSON: "true"
+  # links do e-mail de verificação e cookie de renovação com Secure (spec 180)
+  URL_DO_FRONTEND: https://economia.pedrolucasdourado.stream

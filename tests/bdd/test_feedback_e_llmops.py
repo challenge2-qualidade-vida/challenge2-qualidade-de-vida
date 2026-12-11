@@ -17,7 +17,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from economia.api import requisicoes
 from economia.api.app import app, obter_caso_de_uso, obter_observador
 from economia.api.auth import COOKIE_DE_RENOVACAO, obter_contas, segredo_do_jwt
-from economia.api.avaliacoes import obter_avaliar_resposta
+from economia.api.avaliacoes import RetreinoNaFilaRQ, obter_avaliar_resposta
 from economia.api.consentimento import obter_gerir_consentimento
 from economia.api.historico import obter_historico
 from economia.api.observabilidade import ObservadorDePerguntas
@@ -31,7 +31,11 @@ from economia.compartilhado.infraestrutura.logs import FormatadorJson
 from economia.compartilhado.infraestrutura.observabilidade_langfuse import (
     criar_cliente,
 )
-from economia.conversa.aplicacao.avaliar_resposta import AvaliarResposta, curar
+from economia.conversa.aplicacao.avaliar_resposta import (
+    AvaliarResposta,
+    RespostaComNotaBaixa,
+    curar,
+)
 from economia.conversa.aplicacao.consentimento import GerirConsentimento
 from economia.conversa.aplicacao.contas import ContasDaPessoa, HistoricoDeConversas
 from economia.conversa.dominio.avaliacao_da_pessoa import (
@@ -151,10 +155,12 @@ def cenario(monkeypatch):
     def avaliar():
         cliente = estado.get("langfuse")
         notas = NotasDaPessoaLangfuse(cliente) if cliente else None
+        retreino = estado.get("fila_retreino")
         return AvaliarResposta(
             RegistroDeRespostasRedis(avaliacoes._cliente_redis()),
             avaliacoes_gravadas,
             notas,
+            RetreinoNaFilaRQ(retreino) if retreino is not None else None,
         )
 
     app.dependency_overrides[obter_avaliar_resposta] = avaliar
@@ -560,6 +566,355 @@ def pedidos(curadoria, pedido, quantos):
 @then(parsers.parse('os candidatos à regressão trazem só "{pergunta}"'))
 def candidatos(curadoria, pergunta):
     assert [c["pergunta"] for c in curadoria.candidatos_regressao] == [pergunta]
+
+
+@given("as notas de fidelidade do juiz no Langfuse:", target_fixture="notas_baixas")
+def notas_de_fidelidade(datatable):
+    _, *linhas = datatable
+    return [
+        RespostaComNotaBaixa(f"t{n}", pergunta, float(nota))
+        for n, (pergunta, nota) in enumerate(linhas)
+    ]
+
+
+@when("a curadoria roda com as notas do juiz", target_fixture="curadoria")
+def roda_curadoria_com_notas(gravadas, notas_baixas):
+    return curar(gravadas, notas_baixas)
+
+
+@then(parsers.parse('os candidatos à regressão trazem "{primeira}" e "{segunda}"'))
+def dois_candidatos(curadoria, primeira, segunda):
+    assert [c["pergunta"] for c in curadoria.candidatos_regressao] == [
+        primeira,
+        segunda,
+    ]
+
+
+@then(
+    parsers.parse(
+        'o candidato "{pergunta}" tem o motivo "{motivo}" com a nota {nota:f}'
+    )
+)
+def candidato_com_nota(curadoria, pergunta, motivo, nota):
+    [candidato] = [
+        c for c in curadoria.candidatos_regressao if c["pergunta"] == pergunta
+    ]
+    assert candidato["motivos"] == [motivo]
+    assert candidato["nota"] == nota
+
+
+# --- fase 2c: 👎 dispara o retreino do Miau-ricio ------------------------------------
+
+
+class FilaFalsa:
+    def __init__(self):
+        self.jobs: list[tuple] = []
+
+    def enqueue(self, funcao, *argumentos, **opcoes):
+        self.jobs.append((funcao, *argumentos))
+
+
+@given("o retreino ligado")
+def retreino_ligado(cenario):
+    cenario["fila_retreino"] = FilaFalsa()
+
+
+@then(
+    parsers.parse(
+        'a fila de retreino recebe a pergunta "{pergunta}" com o comentário "{comentario}"'
+    )
+)
+def fila_recebe(cenario, pergunta, comentario):
+    assert cenario["http"].status_code == 204
+    assert cenario["fila_retreino"].jobs == [
+        (RetreinoNaFilaRQ.FUNCAO, pergunta, comentario)
+    ]
+
+
+@then("a fila de retreino está vazia")
+def fila_vazia(cenario):
+    assert cenario["fila_retreino"].jobs == []
+
+
+class AirflowFalso:
+    """API do Airflow 3 em memória: token e execuções, com 409 no id repetido."""
+
+    def __init__(self, dag_id):
+        self.dag_id = dag_id
+        self.execucoes: dict[str, dict] = {}
+
+    def __call__(self, pedido, timeout=None):
+        import io
+        import urllib.error
+
+        corpo = json.loads(pedido.data)
+        if pedido.full_url.endswith("/auth/token"):
+            resposta = {"access_token": "token-falso"}
+        else:
+            assert pedido.full_url.endswith(f"/api/v2/dags/{self.dag_id}/dagRuns")
+            assert pedido.get_header("Authorization") == "Bearer token-falso"
+            if corpo["dag_run_id"] in self.execucoes:
+                raise urllib.error.HTTPError(pedido.full_url, 409, "existe", {}, None)
+            self.execucoes[corpo["dag_run_id"]] = corpo["conf"]
+            resposta = {"dag_run_id": corpo["dag_run_id"], "state": "queued"}
+
+        class Resposta(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *erro):
+                return False
+
+        return Resposta(json.dumps(resposta).encode())
+
+
+@given(parsers.parse('o Airflow com a DAG "{dag_id}"'), target_fixture="airflow")
+def airflow(monkeypatch, dag_id):
+    from economia.receitas.aplicacao.pedir_extracao import PedirExtracaoPorAvaliacao
+    from economia.receitas.infraestrutura.catalogo_taco import CatalogoTaco
+    from economia.receitas.infraestrutura.disparador_airflow import DisparadorAirflow
+    from economia.worker import retreino
+
+    falso = AirflowFalso(dag_id)
+    caso = PedirExtracaoPorAvaliacao(
+        CatalogoTaco(),
+        DisparadorAirflow("http://airflow:8080", "admin", "senha", dag_id, falso),
+    )
+    _ligar(monkeypatch, AIRFLOW_URL="http://airflow:8080")
+    monkeypatch.setattr(retreino, "_caso_pedir_extracao", lambda: caso)
+    return falso
+
+
+@when(parsers.parse('o worker pede a extração para a pergunta "{pergunta}"'))
+def worker_pede(airflow, pergunta):
+    from economia.worker.retreino import pedir_extracao_de_receitas
+
+    pedir_extracao_de_receitas(pergunta, None)
+
+
+@then(
+    parsers.parse('a DAG é disparada com a lacuna "{alimentos}" e o motivo "{motivo}"')
+)
+def dag_disparada(airflow, alimentos, motivo):
+    [conf] = airflow.execucoes.values()
+    assert conf["modo"] == "extrair"
+    assert conf["motivo"] == [motivo]
+    [lacuna] = conf["lacunas"]
+    assert ", ".join(lacuna["alimentos"]) == alimentos
+
+
+@then("o pedido não leva o identificador da pessoa")
+def sem_identificador(airflow):
+    [conf] = airflow.execucoes.values()
+    assert PESSOA not in json.dumps(conf)
+    assert set(conf) == {"modo", "motivo", "lacunas"}
+
+
+@then(parsers.re(r"a DAG foi disparada (?P<vezes>\d+) vez(es)?"))
+def dag_disparada_vezes(airflow, vezes):
+    assert len(airflow.execucoes) == int(vezes)
+
+
+# --- fase 2c: editar itens confirmados da nota -----------------------------------------
+
+
+@given("uma nota lida com os itens:", target_fixture="nota")
+def nota_lida(datatable):
+    from economia.leitura_documentos.dominio.nota_fiscal import (
+        ItemDaNota,
+        NotaLida,
+        SituacaoDoItem,
+    )
+
+    _, *linhas = datatable
+    itens = [
+        ItemDaNota(
+            descricao=descricao,
+            valor_total_centavos=int(valor),
+            confianca=0.99,
+            situacao=SituacaoDoItem(situacao),
+        )
+        for descricao, valor, situacao in linhas
+    ]
+    return NotaLida(
+        itens=itens, total_centavos=sum(i.valor_total_centavos for i in itens)
+    )
+
+
+@when(
+    parsers.parse(
+        'a pessoa corrige o item de índice {indice:d} para "{descricao}" com o valor {valor:d}'
+    ),
+    target_fixture="nota",
+)
+def corrige_item(nota, indice, descricao, valor):
+    from economia.leitura_documentos.aplicacao.ler_nota_fiscal import aplicar_revisao
+
+    revisada, _ = aplicar_revisao(
+        nota,
+        [
+            {
+                "indice": indice,
+                "acao": "corrigir",
+                "descricao": descricao,
+                "valor_total_centavos": valor,
+            }
+        ],
+    )
+    return revisada
+
+
+@then(
+    parsers.parse(
+        'o item de índice {indice:d} fica "{descricao}" com {valor:d} centavos informados pela pessoa'
+    )
+)
+def item_corrigido(nota, indice, descricao, valor):
+    from economia.leitura_documentos.dominio.nota_fiscal import OrigemDoValor
+
+    item = nota.itens[indice]
+    assert (item.descricao, item.valor_total_centavos, item.origem) == (
+        descricao,
+        valor,
+        OrigemDoValor.INFORMADO_PELA_PESSOA,
+    )
+
+
+@then(parsers.parse("o total da nota passa a ser {total:d} centavos"))
+def total_da_nota(nota, total):
+    assert nota.total_centavos == total
+
+
+# --- runbook: eventos dos incidentes (H3) ---------------------------------------------
+
+
+@given("o Ollama fora do ar")
+def ollama_fora_na_pergunta(cenario):
+    import httpx
+
+    class MiauRicioSemOllama(MiauRicio):
+        def responder(self, pergunta):
+            raise httpx.ConnectError(
+                "recusada",
+                request=httpx.Request("POST", "http://localhost:11434/api/chat"),
+            )
+
+    app.dependency_overrides[obter_caso_de_uso] = MiauRicioSemOllama
+
+
+@then(parsers.parse('o log tem o evento "{evento}" com a dependência "{dependencia}"'))
+def evento_da_dependencia(cenario, evento, dependencia):
+    assert any(
+        getattr(r, "evento", "") == evento
+        and getattr(r, "dependencia", "") == dependencia
+        for r in cenario["registros"]
+    )
+
+
+@given("a API na produção sem o JWT_SEGREDO")
+def producao_sem_jwt(cenario, monkeypatch):
+    from economia.api.saude import verificar_login
+
+    _ligar(monkeypatch, LANGFUSE_AMBIENTE="producao", JWT_SEGREDO="")
+    app.dependency_overrides[obter_verificadores] = lambda: {"login": verificar_login}
+
+
+# --- exclusão dos dados da pessoa (H1) -------------------------------------------------
+
+
+@given(
+    parsers.parse("os dados de uma pessoa em {quantos:d} lugares"),
+    target_fixture="lugares",
+)
+def dados_em_lugares(quantos):
+    from tests.conversa.test_excluir_dados import LugarFalso
+
+    return [LugarFalso(f"lugar {n}", n + 1) for n in range(quantos)]
+
+
+@when("a equipe pede a exclusão sem confirmar", target_fixture="exclusao")
+def exclusao_sem_confirmar(lugares):
+    from economia.conversa.aplicacao.excluir_dados import ExcluirDadosDaPessoa
+
+    return ExcluirDadosDaPessoa(lugares).executar(PESSOA)
+
+
+@when("a equipe pede a exclusão confirmada", target_fixture="exclusao")
+def exclusao_confirmada(lugares, caplog):
+    from economia.conversa.aplicacao.excluir_dados import ExcluirDadosDaPessoa
+
+    with caplog.at_level(logging.INFO):
+        return ExcluirDadosDaPessoa(lugares).executar(PESSOA, confirmar=True)
+
+
+@then("nada é apagado e a contagem aparece")
+def nada_apagado(lugares, exclusao):
+    assert not exclusao.apagado
+    assert exclusao.total == sum(lugar.quantos for lugar in lugares)
+    assert all(not lugar.apagados for lugar in lugares)
+
+
+@then(parsers.parse("os {quantos:d} lugares ficam sem os dados da pessoa"))
+def lugares_apagados(lugares, exclusao, quantos):
+    assert exclusao.apagado
+    assert [lugar.apagados for lugar in lugares] == [[PESSOA]] * quantos
+
+
+@then(parsers.parse('o log tem o evento "{evento}" sem o identificador'))
+def evento_sem_identificador(caplog, evento):
+    [registro] = [r for r in caplog.records if getattr(r, "evento", "") == evento]
+    assert PESSOA not in str(registro.__dict__)
+
+
+# --- promoção controlada de prompt (E2) ------------------------------------------------
+
+
+@given(
+    parsers.parse('o prompt "{nome}" com a production na versão {versao:d}'),
+    target_fixture="prompt",
+)
+def prompt_com_production(nome, versao):
+    from tests.compartilhado.test_promocao_de_prompt import BOM, RotulosFalsos
+
+    rotulos = RotulosFalsos({v: BOM for v in range(1, 4)}, producao=versao)
+    return {"nome": nome, "rotulos": rotulos}
+
+
+def _promover(prompt, aprovado):
+    from economia.compartilhado.infraestrutura.contratos_dos_prompts import (
+        trechos_que_faltam,
+    )
+    from economia.compartilhado.promocao_de_prompt import PromoverPrompt
+
+    return PromoverPrompt(
+        prompt["rotulos"],
+        trechos_que_faltam,
+        lambda nome, rotulo, conjunto: aprovado,
+        lambda promocao: None,
+        "pessoa-de-teste",
+    )
+
+
+@when(parsers.parse("a equipe promove a versão {versao:d} e a avaliação reprova"))
+def promove_e_reprova(prompt, versao):
+    prompt["promocao"] = _promover(prompt, False).promover(prompt["nome"], versao)
+
+
+@when("a equipe volta o prompt")
+def volta_o_prompt(prompt):
+    prompt["promocao"] = _promover(prompt, True).voltar(prompt["nome"], [])
+
+
+@then(parsers.parse("a production continua na versão {versao:d}"))
+@then(parsers.parse("a production fica na versão {versao:d}"))
+def production_na_versao(prompt, versao):
+    atual = prompt["rotulos"].por_rotulo(prompt["nome"], "production")
+    assert atual.versao == versao
+
+
+@then(parsers.parse('nenhuma versão fica com o rótulo "{rotulo}"'))
+def sem_o_rotulo(prompt, rotulo):
+    assert all(rotulo not in r for r in prompt["rotulos"].rotulos.values())
 
 
 # --- fase 2b: conta, e-mail, Google e histórico ------------------------------------------

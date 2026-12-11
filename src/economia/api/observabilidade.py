@@ -110,7 +110,11 @@ class RegistroDaPergunta:
             )
             self._pontuar(scores_da_resposta(resposta, pergunta, segundos))
         except Exception:
-            logger.warning("Falha ao registrar a resposta no Langfuse", exc_info=True)
+            logger.warning(
+                "Falha ao registrar a resposta no Langfuse",
+                exc_info=True,
+                extra={"evento": "registro_langfuse_falhou"},
+            )
 
     def falhar(self, erro: BaseException, segundos: float) -> None:
         if self._observacao is None:
@@ -121,7 +125,11 @@ class RegistroDaPergunta:
             )
             self._pontuar({"erro": 1.0, "latencia_s": round(segundos, 3)})
         except Exception:
-            logger.warning("Falha ao registrar o erro no Langfuse", exc_info=True)
+            logger.warning(
+                "Falha ao registrar o erro no Langfuse",
+                exc_info=True,
+                extra={"evento": "registro_langfuse_falhou"},
+            )
 
 
 class ObservadorDePerguntas:
@@ -160,6 +168,10 @@ class ObservadorDePerguntas:
                     )
                 )
             except Exception:
-                logger.warning("Falha ao abrir o registro no Langfuse", exc_info=True)
+                logger.warning(
+                    "Falha ao abrir o registro no Langfuse",
+                    exc_info=True,
+                    extra={"evento": "registro_langfuse_falhou"},
+                )
                 observacao = None
             yield RegistroDaPergunta(observacao)

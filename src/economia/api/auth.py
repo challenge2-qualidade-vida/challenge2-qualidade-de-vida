@@ -57,6 +57,10 @@ def segredo_do_jwt() -> str:
     if configuracao.langfuse_ambiente == "local":
         logger.warning("Sem JWT_SEGREDO: sessões valem só até a API reiniciar")
         return secrets.token_urlsafe(48)
+    logger.error(
+        "Sem JWT_SEGREDO fora do ambiente local: o login da conta está fora do ar",
+        extra={"evento": "login_nao_configurado"},
+    )
     raise HTTPException(status_code=503, detail=LOGIN_NAO_CONFIGURADO)
 
 

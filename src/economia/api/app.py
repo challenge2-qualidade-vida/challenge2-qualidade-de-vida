@@ -35,6 +35,9 @@ from economia.api.observabilidade import ObservadorDePerguntas
 from economia.api.requisicoes import registrar_e_limitar
 from economia.api.saude import roteador as roteador_de_saude
 from economia.api.verificacoes import roteador as roteador_de_verificacoes
+from economia.compartilhado.infraestrutura.incidentes import (
+    registrar_dependencia_indisponivel,
+)
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
 from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
 from economia.conversa.aplicacao.contas import HistoricoDeConversas
@@ -381,7 +384,7 @@ def perguntar(
         try:
             resposta = caso.responder(entrada.pergunta)
         except Exception as erro:  # Qdrant ou Ollama fora do ar, tempo esgotado
-            logger.exception("Falha ao responder a pergunta")
+            registrar_dependencia_indisponivel(erro, "miau-ricio.pergunta")
             registro.falhar(erro, time.perf_counter() - inicio)
             raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro
 

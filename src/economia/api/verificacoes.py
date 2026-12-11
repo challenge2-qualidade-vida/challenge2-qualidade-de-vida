@@ -25,6 +25,9 @@ from economia.api.modelos import (
     RespostaDaAlegacao,
     VereditoResposta,
 )
+from economia.compartilhado.infraestrutura.incidentes import (
+    registrar_dependencia_indisponivel,
+)
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
 from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
 from economia.conversa.aplicacao.contas import HistoricoDeConversas
@@ -150,7 +153,7 @@ def verificar_alegacao(
         with na_sessao(conversa):
             resultado = caso_de_uso.executar(requisicao.alegacao, requisicao.perfil)
     except ERROS_DE_INDISPONIBILIDADE as erro:
-        logger.exception("Serviço indisponível na verificação")
+        registrar_dependencia_indisponivel(erro, "verificacao.alegacao")
         raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro
     saida = para_a_resposta(resultado)
     saida.id_da_resposta = emitir(

@@ -143,10 +143,73 @@ def test_redis_conta_a_fila():
             return True
 
         def llen(self, chave):
-            assert chave == "rq:queue:documentos"
-            return 3
+            return {"rq:queue:documentos": 3, "rq:queue:retreino": 1}[chave]
 
-    assert saude.verificar_redis(CONFIGURACAO, Redis()) == "3 documentos na fila"
+    assert saude.verificar_redis(CONFIGURACAO, Redis()) == (
+        "3 documentos e 1 pedidos de retreino na fila"
+    )
+
+
+def test_login_sem_segredo_fora_do_local_aparece_na_saude():
+    from economia.compartilhado.configuracao import Configuracao
+
+    producao = Configuracao(_env_file=None, langfuse_ambiente="producao")
+    with pytest.raises(RuntimeError, match="JWT_SEGREDO"):
+        saude.verificar_login(producao)
+    sem_senha = producao.model_copy(
+        update={"jwt_segredo": "x" * 48, "smtp_host": "smtp.exemplo.test"}
+    )
+    with pytest.raises(RuntimeError, match="SMTP sem senha"):
+        saude.verificar_login(sem_senha)
+    pronto = sem_senha.model_copy(
+        update={"smtp_senha": "senha-ficticia", "google_client_id": "id.apps.test"}
+    )
+    assert saude.verificar_login(pronto) == "senha, e-mail pelo SMTP, com o Google"
+    local = Configuracao(_env_file=None, langfuse_ambiente="local")
+    assert saude.verificar_login(local) == "senha, link do e-mail no log, sem o Google"
+
+
+def test_disco_com_pouco_espaco_aparece_na_saude(tmp_path):
+    from types import SimpleNamespace
+
+    from economia.compartilhado.configuracao import Configuracao
+
+    configuracao = Configuracao(
+        _env_file=None, documentos_diretorio_temporario=tmp_path / "nao" / "existe"
+    )
+    medidas = []
+
+    def medir(livre):
+        def _medir(pasta):
+            medidas.append(pasta)
+            return SimpleNamespace(free=livre)
+
+        return _medir
+
+    assert saude.verificar_disco(configuracao, medir(5 * 1024**3)) == "5 GB livres"
+    # a pasta ainda não existe: mede a primeira que existe acima dela
+    assert medidas[0] == tmp_path
+    with pytest.raises(RuntimeError, match="200 MB livres"):
+        saude.verificar_disco(configuracao, medir(200 * 1024**2))
+
+
+def test_login_sem_segredo_gera_o_evento_login_nao_configurado(monkeypatch, caplog):
+    from fastapi import HTTPException
+
+    from economia.api import auth
+    from economia.compartilhado.configuracao import obter_configuracao
+
+    monkeypatch.setenv("LANGFUSE_AMBIENTE", "producao")
+    monkeypatch.setenv("JWT_SEGREDO", "")
+    obter_configuracao.cache_clear()
+    auth.segredo_do_jwt.cache_clear()
+    try:
+        with pytest.raises(HTTPException):
+            auth.segredo_do_jwt()
+    finally:
+        obter_configuracao.cache_clear()
+        auth.segredo_do_jwt.cache_clear()
+    assert "login_nao_configurado" in [getattr(r, "evento", "") for r in caplog.records]
 
 
 def test_postgres_responde():
@@ -199,3 +262,28 @@ def test_prompt_indisponivel_sai_em_problem_details():
     assert resposta.status_code == 503
     assert resposta.headers["content-type"].startswith("application/problem+json")
     assert resposta.json()["detail"] == INDISPONIVEL
+
+
+def test_avaliacao_da_mia_vai_para_o_agente_que_respondeu():
+    from economia.api.conversas import agente_avaliado
+    from economia.conversa.dominio.avaliacao_da_pessoa import AgenteAvaliado
+
+    assert agente_avaliado({"agente": "miauricio"}) is AgenteAvaliado.MIAU_RICIO
+    assert agente_avaliado({"agente": "recibaldo"}) is AgenteAvaliado.MIA
+    assert agente_avaliado(None) is AgenteAvaliado.MIA
+
+
+def test_retreino_na_fila_rq_guarda_o_job_por_24_horas():
+    from economia.api.avaliacoes import RetreinoNaFilaRQ
+
+    class Fila:
+        def enqueue(self, funcao, *argumentos, **opcoes):
+            self.chamada = (funcao, argumentos, opcoes)
+
+    fila = Fila()
+    RetreinoNaFilaRQ(fila).pedir("Tem receita com chuchu?", None)
+
+    funcao, argumentos, opcoes = fila.chamada
+    assert funcao == "economia.worker.retreino.pedir_extracao_de_receitas"
+    assert argumentos == ("Tem receita com chuchu?", None)
+    assert opcoes == {"result_ttl": 86400, "failure_ttl": 86400}

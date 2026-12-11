@@ -1,4 +1,4 @@
-"""Saúde das dependências da API (G5): Ollama, Qdrant, Redis e PostgreSQL.
+"""Saúde das dependências da API (G5): Ollama, Qdrant, Redis, PostgreSQL, login e disco.
 
 O `/saude` continua rápido e sem dependências: é o que o deploy usa para o rollback, e
 reiniciar a API não conserta o Ollama. O `/saude/dependencias` é para a equipe e para o
@@ -7,11 +7,13 @@ monitoramento. A resposta não expõe endereços nem versões internas.
 
 import json
 import logging
+import shutil
 import time
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -76,7 +78,8 @@ def verificar_redis(configuracao: Configuracao, cliente: Any = None) -> str:
     cliente = cliente or _redis(configuracao.redis_url)
     cliente.ping()
     fila = cliente.llen(f"{PREFIXO_DA_FILA_RQ}{configuracao.fila_documentos}")
-    return f"{fila} documentos na fila"
+    retreino = cliente.llen(f"{PREFIXO_DA_FILA_RQ}{configuracao.fila_retreino}")
+    return f"{fila} documentos e {retreino} pedidos de retreino na fila"
 
 
 @cache
@@ -96,6 +99,35 @@ def verificar_postgres(configuracao: Configuracao, engine: Any = None) -> str:
     return "responde"
 
 
+def verificar_login(configuracao: Configuracao) -> str:
+    """O login da conta tem o segredo do JWT e, com o SMTP ligado, a senha dele (spec 180).
+
+    Sem o `JWT_SEGREDO` fora do ambiente local, o login responde 503; sem a senha do SMTP,
+    o cadastro responde 503. Os dois aparecem aqui antes de a primeira pessoa tentar entrar.
+    """
+    if not configuracao.jwt_segredo and configuracao.langfuse_ambiente != "local":
+        raise RuntimeError("falta o JWT_SEGREDO: o login responde 503")
+    if configuracao.smtp_host and not configuracao.smtp_senha:
+        raise RuntimeError("SMTP sem senha: o cadastro responde 503")
+    email = "e-mail pelo SMTP" if configuracao.smtp_host else "link do e-mail no log"
+    google = "com o Google" if configuracao.google_client_id else "sem o Google"
+    return f"senha, {email}, {google}"
+
+
+ESPACO_MINIMO_BYTES = 1024**3
+
+
+def verificar_disco(configuracao: Configuracao, medir=shutil.disk_usage) -> str:
+    """Espaço livre onde os documentos enviados esperam pelo worker (runbook: disco cheio)."""
+    pasta = Path(configuracao.documentos_diretorio_temporario)
+    while not pasta.exists() and pasta != pasta.parent:
+        pasta = pasta.parent
+    livre = medir(pasta).free
+    if livre < ESPACO_MINIMO_BYTES:
+        raise RuntimeError(f"só {livre // 1024**2} MB livres para os documentos")
+    return f"{livre // 1024**3} GB livres"
+
+
 Verificador = Callable[[Configuracao], str]
 
 
@@ -105,6 +137,8 @@ def obter_verificadores() -> Mapping[str, Verificador]:
         "qdrant": verificar_qdrant,
         "redis": verificar_redis,
         "postgres": verificar_postgres,
+        "login": verificar_login,
+        "disco": verificar_disco,
     }
 
 
@@ -147,7 +181,7 @@ def _detalhe_da_falha(erro: Exception) -> str:
 @roteador.get(
     "/saude/dependencias",
     tags=["saúde"],
-    summary="Saúde do Ollama, do Qdrant, do Redis e do PostgreSQL",
+    summary="Saúde do Ollama, do Qdrant, do Redis, do PostgreSQL, do login e do disco",
     responses={503: {"description": "Alguma dependência está fora do ar"}},
 )
 def saude_das_dependencias(

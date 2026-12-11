@@ -1,5 +1,6 @@
 """Rotas HTTP para recebimento e consulta de documentos (#92)."""
 
+import errno
 import logging
 import uuid
 from dataclasses import asdict
@@ -221,7 +222,13 @@ def _salvar_temporario(
         diretorio.mkdir(parents=True, exist_ok=True)
         caminho.write_bytes(conteudo)
     except OSError as erro:
-        logger.exception("Não foi possível salvar o arquivo temporário.")
+        if erro.errno == errno.ENOSPC:
+            logger.exception(
+                "Disco cheio ao salvar o documento",
+                extra={"evento": "disco_cheio", "operacao": "documento.salvar"},
+            )
+        else:
+            logger.exception("Não foi possível salvar o arquivo temporário.")
 
         try:
             caminho.unlink(missing_ok=True)

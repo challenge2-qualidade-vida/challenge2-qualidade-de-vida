@@ -19,10 +19,15 @@ def sem_langfuse_real(request, monkeypatch, tmp_path):
     # o limite de requisições e o consentimento têm testes próprios, que os ligam
     monkeypatch.setenv("LIMITE_DE_REQUISICOES_ATIVO", "false")
     monkeypatch.setenv("CONSENTIMENTO_OBRIGATORIO", "false")
+    # o .env de quem roda os testes não muda o resultado: ambiente local (o login sorteia o
+    # segredo do JWT) e o retreino desligado, sem chamar um Airflow de verdade
+    monkeypatch.setenv("LANGFUSE_AMBIENTE", "local")
+    monkeypatch.setenv("JWT_SEGREDO", "")
+    monkeypatch.setenv("AIRFLOW_URL", "")
     if request.node.get_closest_marker("langfuse") is None:
         monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
         monkeypatch.setenv("LANGFUSE_SECRET_KEY", "")
-    from economia.api import avaliacoes
+    from economia.api import auth, avaliacoes
 
     # as respostas emitidas para a avaliação da pessoa ficam num Redis em memória
     redis_em_memoria = RedisEmMemoria()
@@ -32,6 +37,7 @@ def sem_langfuse_real(request, monkeypatch, tmp_path):
         obter_langfuse,
         _fabrica_do_caso_de_uso,
         avaliacoes.obter_avaliar_resposta,
+        auth.segredo_do_jwt,
     )
     for cache in caches:
         cache.cache_clear()
