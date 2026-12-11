@@ -28,6 +28,9 @@ from economia.api.evidencias import RotaComProblemDetails
 from economia.api.historico import guardar as guardar_no_historico
 from economia.api.historico import obter_historico
 from economia.compartilhado.configuracao import obter_configuracao
+from economia.compartilhado.infraestrutura.incidentes import (
+    registrar_dependencia_indisponivel,
+)
 from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
 from economia.conversa.aplicacao.contas import HistoricoDeConversas
 from economia.conversa.aplicacao.conversar_com_mia import (
@@ -36,6 +39,7 @@ from economia.conversa.aplicacao.conversar_com_mia import (
     ConversarComMia,
 )
 from economia.conversa.dominio.avaliacao_da_pessoa import AgenteAvaliado
+from economia.conversa.dominio.intencao import Agente
 from economia.conversa.infraestrutura.grafo_da_mia import GrafoDaMia
 from economia.conversa.infraestrutura.memoria_redis import MemoriaDaConversaRedis
 
@@ -110,6 +114,15 @@ def obter_conversa() -> ConversarComMia:
         verificador=VerificadorDaApi(),
         recibaldo=RecibaldoDaApi(),
         orquestrador=GrafoDaMia(),
+    )
+
+
+def agente_avaliado(dados: Any) -> AgenteAvaliado:
+    """Quem a pessoa avalia numa resposta da Mia: o Miau-ricio quando a Mia o chamou (o 👎
+    dele vai para o retreino, spec 180 fase 2c); a própria Mia nos outros casos."""
+    agente = dados.get("agente") if isinstance(dados, dict) else None
+    return (
+        AgenteAvaliado.MIAU_RICIO if agente == Agente.MIAURICIO else AgenteAvaliado.MIA
     )
 
 
@@ -189,6 +202,7 @@ async def enviar_mensagem(
     def eventos() -> Iterator[str]:
         textos: list[str] = []
         blocos: Any = None
+        avaliado = AgenteAvaliado.MIA
         try:
             for evento in conversa.responder(
                 conversa_id, texto, anexo, _identificador(identificador_anonimo)
@@ -198,12 +212,14 @@ async def enviar_mensagem(
                     textos.append(str(dados))
                 elif evento.nome == "blocos":
                     blocos = dados
+                elif evento.nome == "agente":
+                    avaliado = agente_avaliado(dados)
                 elif evento.nome == "fim" and texto:
                     # a resposta da Mia pode ser avaliada pela pessoa (G3) e fica no
                     # histórico de 3 dias da pessoa logada (RN41)
                     dados = {
                         **(dados or {}),
-                        "id_da_resposta": emitir(respostas, AgenteAvaliado.MIA, texto),
+                        "id_da_resposta": emitir(respostas, avaliado, texto),
                     }
                     guardar_no_historico(
                         historico,
@@ -214,8 +230,8 @@ async def enviar_mensagem(
                         {"blocos": blocos},
                     )
                 yield _evento(evento.nome, dados)
-        except Exception:  # agente fora do ar no meio da resposta
-            logger.exception("Falha na resposta da Mia")
+        except Exception as erro:  # noqa: BLE001 - agente fora do ar no meio da resposta
+            registrar_dependencia_indisponivel(erro, "mia.conversa")
             yield _evento(
                 "erro",
                 {

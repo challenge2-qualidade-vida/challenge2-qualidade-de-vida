@@ -356,3 +356,147 @@ class _Fixas:
 
     def listar(self, desde):
         return self._avaliacoes
+
+
+# --- fase 2c: o 👎 do Miau-ricio pede o retreino; a curadoria lê o juiz -----------------
+
+
+class RetreinoFalso:
+    def __init__(self, falhar=False):
+        self.pedidos = []
+        self._falhar = falhar
+
+    def pedir(self, pergunta, comentario):
+        if self._falhar:
+            raise ConnectionError("Redis fora do ar")
+        self.pedidos.append((pergunta, comentario))
+
+
+@pytest.mark.parametrize(
+    ("agente", "util", "pedidos"),
+    [
+        (AgenteAvaliado.MIAU_RICIO, False, [("Tem receita com chuchu?", "torta")]),
+        (AgenteAvaliado.MIAU_RICIO, True, []),
+        (AgenteAvaliado.VERIFICACAO, False, []),
+        (AgenteAvaliado.MIA, False, []),
+    ],
+    ids=["miau-ricio-nao-util", "miau-ricio-util", "verificacao", "mia"],
+)
+def test_so_o_nao_util_do_miau_ricio_pede_o_retreino(agente, util, pedidos):
+    registro = RegistroDeRespostasRedis(RedisEmMemoria())
+    emitir_resposta(registro, TRACE, agente, "Tem receita com chuchu?")
+    retreino = RetreinoFalso()
+    caso = AvaliarResposta(registro, Avaliacoes(), retreino=retreino)
+
+    caso.executar(
+        TRACE, PESSOA, util, None if util else "outro", None if util else "torta"
+    )
+
+    assert retreino.pedidos == pedidos
+
+
+def test_falha_ao_pedir_o_retreino_nao_perde_a_avaliacao(caplog):
+    avaliacoes = Avaliacoes()
+    caso = AvaliarResposta(
+        _registro_com_resposta(), avaliacoes, retreino=RetreinoFalso(falhar=True)
+    )
+
+    caso.executar(TRACE, PESSOA, False, "nao_encontrou_receita", "torta de chuchu")
+
+    assert len(avaliacoes.gravadas) == 1
+    assert "retreino_nao_enfileirado" in [
+        getattr(r, "evento", "") for r in caplog.records
+    ]
+
+
+def test_curadoria_junta_o_juiz_e_a_pessoa_na_mesma_pergunta():
+    from economia.conversa.aplicacao.avaliar_resposta import (
+        RespostaComNotaBaixa,
+        curar,
+    )
+
+    avaliacao = AvaliacaoDaPessoa(
+        TRACE,
+        PESSOA,
+        AgenteAvaliado.MIAU_RICIO,
+        "Quanto dura o ovo?",
+        False,
+        MotivoDaAvaliacao.RESPOSTA_ERRADA,
+    )
+    resultado = curar(
+        [avaliacao],
+        [
+            RespostaComNotaBaixa("t1", "Quanto dura o ovo?", 0.6),
+            RespostaComNotaBaixa("t2", "Quanto dura o ovo?", 0.3),
+            RespostaComNotaBaixa("t3", "Meu email é ana@exemplo.com", 0.2),
+            RespostaComNotaBaixa("t4", "Como fazer arroz?", 0.7),
+        ],
+    )
+
+    ovo, email = resultado.candidatos_regressao
+    assert ovo["motivos"] == ["resposta_errada", "fidelidade_baixa"]
+    assert ovo["nota"] == 0.3
+    assert ovo["id_das_respostas"] == [TRACE, "t1", "t2"]
+    assert "ana@exemplo.com" not in email["pergunta"]
+    assert len(resultado.candidatos_regressao) == 2  # 0,7 não é abaixo do limiar
+
+
+def test_comando_curadoria_le_as_notas_baixas_do_langfuse(
+    tmp_path, monkeypatch, capsys
+):
+    from economia.compartilhado.infraestrutura import (
+        notas_langfuse,
+        observabilidade_langfuse,
+    )
+    from economia.conversa.infraestrutura import repositorios_postgres
+    from economia.receitas.cli import criar_parser
+
+    monkeypatch.setattr(
+        repositorios_postgres.RepositorioDeAvaliacoesPostgres,
+        "criar",
+        classmethod(lambda cls, url: _Fixas([])),
+    )
+    monkeypatch.setattr(observabilidade_langfuse, "criar_cliente", lambda c: object())
+    chamadas = []
+
+    def baixas(cliente, avaliador, desde, limiar, observacao, chave, ambiente):
+        chamadas.append((avaliador, desde.date().isoformat(), limiar, ambiente))
+        return [{"trace_id": "t1", "nota": 0.4, "pergunta": "Como guardar alface?"}]
+
+    monkeypatch.setattr(notas_langfuse, "respostas_com_nota_baixa", baixas)
+
+    args = criar_parser().parse_args(
+        ["curadoria", "--desde", "2026-12-01", "--saida", str(tmp_path)]
+    )
+    args.funcao(args)
+
+    assert chamadas == [("fidelidade", "2026-12-01", 0.7, "producao")]
+    [candidato] = json.loads((tmp_path / "candidatos-regressao.json").read_text())
+    assert (candidato["pergunta"], candidato["nota"]) == ("Como guardar alface?", 0.4)
+
+
+def test_comando_curadoria_sem_langfuse_nao_le_o_juiz(tmp_path, monkeypatch):
+    from economia.compartilhado.infraestrutura import observabilidade_langfuse
+    from economia.conversa.infraestrutura import repositorios_postgres
+    from economia.receitas.cli import criar_parser
+
+    monkeypatch.setattr(
+        repositorios_postgres.RepositorioDeAvaliacoesPostgres,
+        "criar",
+        classmethod(lambda cls, url: _Fixas([])),
+    )
+    monkeypatch.setattr(observabilidade_langfuse, "criar_cliente", pytest.fail)
+
+    args = criar_parser().parse_args(
+        [
+            "curadoria",
+            "--desde",
+            "2026-12-01",
+            "--saida",
+            str(tmp_path),
+            "--sem-langfuse",
+        ]
+    )
+    args.funcao(args)
+
+    assert json.loads((tmp_path / "candidatos-regressao.json").read_text()) == []

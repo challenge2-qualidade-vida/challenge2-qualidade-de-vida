@@ -50,6 +50,10 @@ class Configuracao(BaseSettings):
     # trechos usados) e segunda tentativa quando o LLM responde sem citar os trechos.
     # "resposta_com_fontes" lê o rótulo production; "resposta_com_fontes@v2", outro rótulo
     prompt_de_resposta: str = "resposta_com_fontes"
+    # prompt → rótulo lido no lugar do `production` (JSON, ex.:
+    # {"miau-ricio/extrair_ingredientes": "candidato"}). Só o `promover-prompt` usa, para
+    # avaliar uma versão antes de ela receber o `production` (E2, spec 180)
+    prompts_sobrepostos: dict[str, str] = {}
     resposta_estruturada: bool = False
     segunda_tentativa_de_citacao: bool = False
     # perguntas de calorias e nutrientes respondidas pela tabela TACO, sem o LLM (RN12, #22)
@@ -66,10 +70,11 @@ class Configuracao(BaseSettings):
     )
     # fração do tráfego real avaliada pelos evaluators gerenciados, por conta do custo
     langfuse_amostra_juiz: float = Field(default=0.2, ge=0.0, le=1.0)
-    # LLM Connection do Langfuse usada pelo juiz (ex.: deepseek). Vazio: a primeira do Gemini
-    langfuse_provedor_juiz: str | None = None
-    # modelo do juiz nessa conexão (ex.: deepseek-flash, gemini-3.6-flash)
-    langfuse_modelo_juiz: str = "gemini-3.6-flash"
+    # LLM Connection do Langfuse usada pelo juiz: o DeepSeek desde 08/12/2026 (decisões).
+    # Vazio: a primeira conexão do Gemini, o juiz anterior
+    langfuse_provedor_juiz: str | None = "deepseek"
+    # modelo do juiz nessa conexão
+    langfuse_modelo_juiz: str = "deepseek-flash"
     # fração das perguntas do desenvolvimento (ambiente local) avaliada pelo juiz, numa regra
     # própria, separada da produção
     langfuse_amostra_juiz_local: float = Field(default=1.0, ge=0.0, le=1.0)
@@ -77,6 +82,14 @@ class Configuracao(BaseSettings):
     # Redis e processamento assíncrono de documentos
     redis_url: str = "redis://localhost:6379/0"
     fila_documentos: str = "documentos"
+
+    # Retreino do Miau-ricio (#179): o 👎 numa receita põe um job nesta fila, e o worker
+    # dispara a DAG `extracao_de_receitas` do Airflow. Sem `airflow_url`, nada é disparado.
+    fila_retreino: str = "retreino"
+    airflow_url: str | None = None
+    airflow_usuario: str = "admin"
+    airflow_senha: str | None = None
+    airflow_dag_extracao: str = "extracao_de_receitas"
 
     # Entrada e armazenamento temporário de arquivos
     documentos_tamanho_maximo_bytes: int = Field(

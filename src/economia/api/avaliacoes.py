@@ -79,6 +79,39 @@ def emitir(
     return id_da_resposta
 
 
+class RetreinoNaFilaRQ:
+    """Põe o pedido de retreino na fila do worker (spec 180, fase 2c). O job chama a DAG
+    `extracao_de_receitas` do Airflow; a resposta à pessoa não espera por ele."""
+
+    FUNCAO = "economia.worker.retreino.pedir_extracao_de_receitas"
+    VALIDADE_S = 24 * 60 * 60
+
+    def __init__(self, fila: Any) -> None:
+        self._fila = fila
+
+    def pedir(self, pergunta: str, comentario: str | None) -> None:
+        self._fila.enqueue(
+            self.FUNCAO,
+            pergunta,
+            comentario,
+            result_ttl=self.VALIDADE_S,
+            failure_ttl=self.VALIDADE_S,
+        )
+
+
+def obter_retreino() -> RetreinoNaFilaRQ:
+    from redis import Redis
+    from rq import Queue
+
+    configuracao = obter_configuracao()
+    return RetreinoNaFilaRQ(
+        Queue(
+            configuracao.fila_retreino,
+            connection=Redis.from_url(configuracao.redis_url),
+        )
+    )
+
+
 @cache
 def obter_avaliar_resposta() -> AvaliarResposta:
     from economia.api.app import obter_langfuse
@@ -88,6 +121,7 @@ def obter_avaliar_resposta() -> AvaliarResposta:
         RegistroDeRespostasRedis(_cliente_redis()),
         RepositorioDeAvaliacoesPostgres.criar(obter_configuracao().database_url),
         NotasDaPessoaLangfuse(langfuse) if langfuse else None,
+        obter_retreino(),
     )
 
 
