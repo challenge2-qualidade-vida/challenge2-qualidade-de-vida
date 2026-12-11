@@ -48,6 +48,9 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
 }) {
   const conferir = precisaConferir(item);
   const motivos = item.motivos.map(textoDoMotivo).join("; ");
+  // Itens lidos com confiança alta também podem ser editados (spec 180, fase 2c).
+  const editando = decisao?.acao === "corrigir";
+  const editar = () => aoDecidir(editando ? null : { acao: "corrigir", descricao: item.descricao, valor: "" });
   return (
     <>
       <tr data-revisar={conferir} data-indice={item.indice}>
@@ -61,12 +64,17 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
         <td className={conferir ? "confianca-revisar" : "confianca-alta"}>
           {conferir ? "⚠️ conferir" : "ok"}
           {conferir && motivos && <span className="fonte">{motivos}</span>}
+          {!conferir && comRevisao && (
+            <button type="button" className="chip" data-acao="editar" aria-pressed={editando} aria-label={`Editar ${item.descricao}`} onClick={editar}>
+              ✏️ Editar
+            </button>
+          )}
         </td>
       </tr>
-      {conferir && comRevisao && (
+      {comRevisao && (conferir || editando) && (
         <tr className="linha-revisao" data-revisao-de={item.indice}>
           <td colSpan={4}>
-            <div className="revisao-acoes" role="group" aria-label={`O que fazer com ${item.descricao}`}>
+            {conferir && <div className="revisao-acoes" role="group" aria-label={`O que fazer com ${item.descricao}`}>
               {(["confirmar", "corrigir", "remover"] as const).map((acao) => (
                 <button
                   key={acao} type="button" className="chip" data-acao={acao} aria-pressed={decisao?.acao === acao}
@@ -75,7 +83,7 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
                   {acao === "confirmar" ? "✓ Está certo" : acao === "corrigir" ? "✏️ Corrigir" : "🗑️ Remover"}
                 </button>
               ))}
-            </div>
+            </div>}
             {decisao?.acao === "corrigir" && (
               <div className="revisao-correcao">
                 <label className="campo">
@@ -211,6 +219,9 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
           </div>
           {itens.some(precisaConferir) && (
             <p className="nota">Os itens marcados para conferir tiveram algum problema na leitura. Confira na nota e diga se estão certos, corrija ou remova.</p>
+          )}
+          {aoRevisar && itens.some((i) => !precisaConferir(i)) && (
+            <p className="nota">Algum item lido está errado? Use ✏️ Editar para corrigir a descrição ou o valor.</p>
           )}
           {erroDaRevisao && <p id="erro-revisao" className="erro" role="alert">{erroDaRevisao}</p>}
           {aoRevisar && Object.keys(decisoes).length > 0 && (

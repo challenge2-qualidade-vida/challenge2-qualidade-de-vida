@@ -89,7 +89,10 @@ def test_devolve_o_veredito_e_o_historico(cliente):
     )
 
     assert resposta.status_code == 200
-    assert resposta.json() == {
+    corpo = resposta.json()
+    # a resposta pode ser avaliada pela pessoa (G3)
+    assert corpo.pop("id_da_resposta")
+    assert corpo == {
         "veredito": {
             "classificacao": "parcial",
             "mensagem": "Em parte.",

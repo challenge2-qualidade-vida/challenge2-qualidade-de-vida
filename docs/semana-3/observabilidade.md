@@ -38,7 +38,9 @@ No `.env` (modelo em `.env.example`):
 | `LANGFUSE_BASE_URL` | Região do Langfuse Cloud | `https://us.cloud.langfuse.com` |
 | `LANGFUSE_AMBIENTE` | Separa os registros no Langfuse | `local`, `producao` ou `avaliacao` |
 | `LANGFUSE_AMOSTRA_JUIZ` | Fração do tráfego real avaliada pelo juiz, por conta do custo | `0.2` |
-| `LANGFUSE_MODELO_JUIZ` | Modelo do Gemini do juiz; precisa existir na LLM Connection | `gemini-3.6-flash` |
+| `LANGFUSE_PROVEDOR_JUIZ` | Nome da LLM Connection do juiz no Langfuse. Vazio: a primeira conexão do Gemini | `deepseek` |
+| `LANGFUSE_MODELO_JUIZ` | Modelo do juiz; precisa existir na LLM Connection | `deepseek-flash` |
+| `LANGFUSE_AMOSTRA_JUIZ_LOCAL` | Fração das perguntas do ambiente `local` avaliada pela regra do desenvolvimento | `1.0` |
 
 ## 3. Tracing, pessoas e sessões
 
@@ -95,24 +97,17 @@ Scores calculados pelo código (RN01), em todo registro:
 
 A avaliação offline da #69 continua mandando os seus scores (ROUGE, cosseno, Hit@k, comportamento) nos experimentos.
 
-### LLM como juiz (Gemini)
+### LLM como juiz (DeepSeek)
 
-1. **LLM Connection.** Em **Settings > LLM Connections**, uma pessoa com papel Admin cadastra a chave do Gemini (adaptador Google AI Studio). A chave fica só no Langfuse. Hoje o projeto tem a conexão `gemini-student-free`, que oferece os modelos padrão do Google. O juiz usa o `gemini-3.6-flash`: em 15/11/2026, com essa chave, ele respondeu em cerca de 1 s, enquanto o `gemini-3.8-flash` levou quase 6 minutos e não passava na validação do Langfuse (limite de 95 s).
+1. **LLM Connection.** Em **Settings > LLM Connections**, uma pessoa com papel Admin cadastra a chave do provedor do juiz. A chave fica só no Langfuse. Desde 08/12/2026 o juiz usa a conexão `deepseek`, com o modelo `deepseek-flash` (decisão em [decisoes.md](../decisoes.md), #166): a chave gratuita do Gemini parou depois de 19 notas em 04/12/2026. O provedor e o modelo vêm de `LANGFUSE_PROVEDOR_JUIZ` e `LANGFUSE_MODELO_JUIZ`; sem o provedor, o comando usa a primeira conexão do Gemini (`gemini-student-free`), o juiz anterior.
 2. **Evaluators e regra.**
 
    ```bash
    poetry run python -m economia.receitas.cli criar-avaliadores
    ```
 
-   Cria (ou atualiza, pelo nome) os evaluators `fidelidade` e `relevancia`, com os prompts `juiz/fidelidade` e `juiz/relevancia` (rótulo `production`), e a regra `miau-ricio: juiz no tráfego real`: observação `miau-ricio.pergunta`, ambientes `producao` e `local`, sem as que deram erro, amostra de 20%.
-3. **Validação do modelo.** Ao salvar um evaluator, o Langfuse chama o modelo para testar. Se o Gemini não responder (chave inválida, cota esgotada ou modelo inexistente), o comando mostra o erro e o evaluator fica pausado. Teste a conexão no **Playground** do Langfuse com o mesmo modelo e rode o comando de novo.
-
-   Para medir a latência de um modelo com a chave do Gemini, sem passar pelo Langfuse (a chave fica só no terminal):
-
-   ```bash
-   read -s -p "Chave do Gemini: " GEMINI_API_KEY && export GEMINI_API_KEY && echo
-   curl -s -o /dev/null -w 'status %{http_code} em %{time_total}s\n' -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent" -d '{"contents":[{"parts":[{"text":"Responda só: ok"}]}]}'
-   ```
+   Cria (ou atualiza, pelo nome) os evaluators `fidelidade` e `relevancia`, com os prompts `juiz/fidelidade` e `juiz/relevancia` (rótulo `production`), e duas regras na observação `miau-ricio.pergunta`, sem as que deram erro: uma para o ambiente `producao`, com amostra de 20% (`LANGFUSE_AMOSTRA_JUIZ`), e outra para o `local`, com `LANGFUSE_AMOSTRA_JUIZ_LOCAL` (spec 180). O alerta e os painéis olham só o `producao`.
+3. **Validação do modelo.** Ao salvar um evaluator, o Langfuse chama o modelo para testar. Se o provedor não responder (chave inválida, cota esgotada ou modelo inexistente), o comando mostra o erro e o evaluator fica pausado. Teste a conexão no **Playground** do Langfuse com o mesmo modelo e rode o comando de novo.
 
 Os evaluators leem a pergunta (`input.pergunta`), a resposta (`output.texto`) e os trechos usados (`output.trechos`) da própria observação raiz, porque não leem as observações filhas.
 

@@ -4,9 +4,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enviarMensagem, lerEventos, type BlocosDaMia, type EventoDaConversa } from "../api/sse";
 import { ProblemaDaApi } from "../api/problemas";
-import { CorpoDaResposta } from "../telas/Mia";
+import { ProvedorDeNavegacao } from "../estado/navegacao";
+import { CorpoDaResposta, Mia } from "../telas/Mia";
 import {
-  RESPOSTA_INICIAL, aplicarEvento, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta,
+  MENSAGEM_DO_ARRASTE, RESPOSTA_INICIAL, aplicarEvento, arquivoSolto, arrastaArquivo, avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta,
   type RespostaDaMia,
 } from "../util/mia";
 import { documentoFalso } from "./exemplos/documentos";
@@ -48,7 +49,7 @@ describe("SSE do chat da Mia", () => {
       { tipo: "tarefa", id: "doc-1" },
       { tipo: "texto", texto: "Li uma nota." },
       { tipo: "blocos", blocos: { agente: "recibaldo", aviso: null } },
-      { tipo: "fim" },
+      { tipo: "fim", idDaResposta: null },
     ]);
   });
   it("lê o evento de erro como Problem Details", async () => {
@@ -85,7 +86,7 @@ describe("Cada evento muda a resposta na tela", () => {
     const lendo = comEventos([{ tipo: "agente", agente: "recibaldo", intencao: "ler_recibo" }, { tipo: "tarefa", id: "doc-1" }]);
     expect(lendo.documentoId).toBe("doc-1");
     expect(situacaoDaResposta(lendo)).toMatch(/Recibaldo está lendo/);
-    const pronto = comEventos([{ tipo: "texto", texto: "Li." }, { tipo: "blocos", blocos: blocos({}) }, { tipo: "fim" }]);
+    const pronto = comEventos([{ tipo: "texto", texto: "Li." }, { tipo: "blocos", blocos: blocos({}) }, { tipo: "fim", idDaResposta: null }]);
     expect(situacaoDaResposta(pronto)).toBeNull();
     expect(pronto.terminou && !pronto.lendo).toBe(true);
     expect(comEventos([{ tipo: "erro", problema: new ProblemaDaApi({ title: "x", status: 503, detail: "Indisponível." }) }]).erro).toBe("Indisponível.");
@@ -94,7 +95,7 @@ describe("Cada evento muda a resposta na tela", () => {
 
 describe("Pergunta sobre alimentação vai ao Miau-ricio", () => {
   it("mostra o texto com as citações ligadas às fontes", () => {
-    const resposta = comEventos([{ tipo: "texto", texto: receitas.texto }, { tipo: "blocos", blocos: blocos({ receitas }) }, { tipo: "fim" }]);
+    const resposta = comEventos([{ tipo: "texto", texto: receitas.texto }, { tipo: "blocos", blocos: blocos({ receitas }) }, { tipo: "fim", idDaResposta: null }]);
     expect(mostrarReceitasComFontes(resposta.blocos)).toBe(true);
     const lugar = mostrar(resposta);
     expect(lugar.querySelector(".citacao")?.getAttribute("href")).toBe("#fonte-1-1");
@@ -114,7 +115,7 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     sugestoes: [molett],
   };
   it("mostra no cartão o que você tem e o que falta, antes de abrir", () => {
-    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim", idDaResposta: null }]));
     expect(lugar.querySelectorAll(".paragrafo-resposta")).toHaveLength(1);
     expect(lugar.querySelector(".paragrafo-resposta")?.textContent).toMatch(/arroz, bife e ovo juntos/);
     const cartao = lugar.querySelector(".cartao-sugestao");
@@ -123,7 +124,7 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
   it("abre a receita numa janela com o que falta marcado e o modo de preparo, e fecha no Esc", () => {
-    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim" }]));
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: comSugestoes }) }, { tipo: "fim", idDaResposta: null }]));
     act(() => { (lugar.querySelector(".cartao-sugestao") as HTMLElement).click(); });
     const janela = document.querySelector('[role="dialog"]');
     expect(janela?.querySelector("h2")?.textContent).toBe("Ovo molett");
@@ -136,7 +137,7 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
   });
   it("com a lista incompleta na base, não diz que não falta nada", () => {
     const incompleta = { ...molett, titulo: "Batata Recheada", usa: ["batata"], faltam: [], lista_completa: false, receita: "Ingredientes:\n- Purê de Batata\n\nModo de preparo:\nAsse." };
-    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: { ...comSugestoes, sugestoes: [incompleta] } }) }, { tipo: "fim" }]));
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ receitas: { ...comSugestoes, sugestoes: [incompleta] } }) }, { tipo: "fim", idDaResposta: null }]));
     expect(lugar.querySelector(".cartao-sugestao .falta")?.textContent).toMatch(/não separa os ingredientes/);
     act(() => { (lugar.querySelector(".cartao-sugestao") as HTMLElement).click(); });
     expect(document.querySelector('[role="dialog"] .aviso-lista')?.textContent).toMatch(/não dá para contar o que falta/);
@@ -151,7 +152,7 @@ describe("Resposta sem fonte não chega à tela", () => {
     const resposta = comEventos([
       { tipo: "texto", texto: "Não encontrei uma resposta com fonte." },
       { tipo: "blocos", blocos: blocos({ receitas: { ...receitas, fontes: [] }, aviso }) },
-      { tipo: "fim" },
+      { tipo: "fim", idDaResposta: null },
     ]);
     expect(mostrarReceitasComFontes(resposta.blocos)).toBe(false);
     const lugar = mostrar(resposta);
@@ -164,14 +165,14 @@ describe("Resposta sem fonte não chega à tela", () => {
 describe("Alegação vai à verificação", () => {
   it("mostra o veredito da verificação", () => {
     const veredito = verificacaoFalsa("Ovo aumenta o colesterol?", "consumidor_geral");
-    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ agente: "mia", intencao: "verificar_alegacao", veredito }) }, { tipo: "fim" }]));
+    const lugar = mostrar(comEventos([{ tipo: "blocos", blocos: blocos({ agente: "mia", intencao: "verificar_alegacao", veredito }) }, { tipo: "fim", idDaResposta: null }]));
     expect(lugar.textContent).toContain(veredito.veredito.mensagem.slice(0, 40));
   });
   it("não repete o aviso da conferência, que o cartão do veredito já mostra", () => {
     const veredito = verificacaoFalsa("Ovo aumenta o colesterol?", "consumidor_geral");
     const comAviso = blocos({ agente: "mia", intencao: "verificar_alegacao", veredito, aviso: "A verificação não aprovou a análise." });
     expect(avisoParaMostrar(comAviso)).toBeNull();
-    expect(mostrar(comEventos([{ tipo: "blocos", blocos: comAviso }, { tipo: "fim" }])).querySelector(".aviso-mia")).toBeNull();
+    expect(mostrar(comEventos([{ tipo: "blocos", blocos: comAviso }, { tipo: "fim", idDaResposta: null }])).querySelector(".aviso-mia")).toBeNull();
   });
 });
 
@@ -179,7 +180,7 @@ describe("Foto do recibo vai ao Recibaldo", () => {
   it("mostra a nota lida e manda a revisão com o id do documento", async () => {
     const documento = documentoFalso("O que posso cozinhar?", "imagem", "doc-9");
     const aoRevisar = vi.fn(async () => {});
-    const resposta = comEventos([{ tipo: "texto", texto: documento.resposta! }, { tipo: "blocos", blocos: blocos({ agente: "recibaldo", intencao: "ler_recibo", documento, aviso: "Confira os itens marcados antes de usar estes valores." }) }, { tipo: "fim" }]);
+    const resposta = comEventos([{ tipo: "texto", texto: documento.resposta! }, { tipo: "blocos", blocos: blocos({ agente: "recibaldo", intencao: "ler_recibo", documento, aviso: "Confira os itens marcados antes de usar estes valores." }) }, { tipo: "fim", idDaResposta: null }]);
     expect(avisoParaMostrar(resposta.blocos)).toBeNull();
     const lugar = mostrar(resposta, aoRevisar);
     expect(lugar.querySelector("#etapas-documento")).toBeNull();
@@ -201,12 +202,77 @@ describe("Anexo conferido antes do envio", () => {
   });
 });
 
+describe("Anexar a foto arrastando para a conversa", () => {
+  const foto = new File([new Uint8Array(2048)], "recibo.jpg", { type: "image/jpeg" });
+  const arraste = (files: File[]) => ({ types: files.length ? ["Files"] : ["text/plain"], files, dropEffect: "none" });
+
+  function arrastar(alvo: Element, tipo: string, dados: ReturnType<typeof arraste>) {
+    const evento = new Event(tipo, { bubbles: true, cancelable: true });
+    Object.defineProperty(evento, "dataTransfer", { value: dados });
+    act(() => { alvo.dispatchEvent(evento); });
+    return evento;
+  }
+
+  function mostrarMia() {
+    // o jsdom não tem matchMedia; com movimento reduzido, os gatos vivos ficam parados
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const lugar = document.createElement("div");
+    document.body.append(lugar);
+    raiz = createRoot(lugar);
+    act(() => raiz!.render(createElement(ProvedorDeNavegacao, null, createElement(Mia, { visivel: true }))));
+    return lugar;
+  }
+
+  it("reconhece o arraste de arquivos e fica com o primeiro solto", () => {
+    expect(arrastaArquivo({ types: ["Files"] })).toBe(true);
+    expect(arrastaArquivo({ types: ["text/plain"] })).toBe(false);
+    expect(arrastaArquivo(null)).toBe(false);
+    const outra = new File(["x"], "outra.png", { type: "image/png" });
+    expect(arquivoSolto({ types: ["Files"], files: [foto, outra] })).toBe(foto);
+    expect(arquivoSolto({ types: ["Files"], files: [] })).toBeNull();
+  });
+
+  it("mostra o aviso durante o arraste e anexa a foto solta, como o clipe", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const mensagens = lugar.querySelector("#mensagens-mia")!;
+    arrastar(chat, "dragenter", arraste([foto]));
+    // entrar num filho e sair do pai não tira o aviso
+    arrastar(mensagens, "dragenter", arraste([foto]));
+    arrastar(chat, "dragleave", arraste([foto]));
+    expect(lugar.textContent).toContain(MENSAGEM_DO_ARRASTE);
+    const soltar = arrastar(mensagens, "drop", arraste([foto]));
+    expect(soltar.defaultPrevented).toBe(true);
+    expect(lugar.textContent).not.toContain(MENSAGEM_DO_ARRASTE);
+    expect(lugar.querySelector(".anexo-escolhido")?.textContent).toMatch(/recibo\.jpg/);
+    expect(lugar.querySelector<HTMLInputElement>('input[name="mensagem"]')?.placeholder).toMatch(/O que quer saber da nota/);
+  });
+
+  it("recusa o arquivo solto em formato que não é foto", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const texto = new File(["oi"], "notas.txt", { type: "text/plain" });
+    arrastar(chat, "dragenter", arraste([texto]));
+    arrastar(chat, "drop", arraste([texto]));
+    expect(lugar.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(lugar.querySelector(".anexo-escolhido")).toBeNull();
+  });
+
+  it("um arraste de texto não mexe no anexo", () => {
+    const lugar = mostrarMia();
+    const chat = lugar.querySelector(".chat")!;
+    const evento = arrastar(chat, "dragenter", arraste([]));
+    expect(evento.defaultPrevented).toBe(false);
+    expect(lugar.textContent).not.toContain(MENSAGEM_DO_ARRASTE);
+  });
+});
+
 describe("Negrito em Markdown na resposta da Mia", () => {
   it("mostra **texto** em negrito, sem os asteriscos", () => {
     const resposta = comEventos([
       { tipo: "texto", texto: "**Torta de Arroz:** bata os ingredientes." },
       { tipo: "blocos", blocos: blocos({ agente: "recibaldo", intencao: "ler_recibo" }) },
-      { tipo: "fim" },
+      { tipo: "fim", idDaResposta: null },
     ]);
     const lugar = mostrar(resposta);
     expect(lugar.textContent).not.toMatch(/\*\*/);

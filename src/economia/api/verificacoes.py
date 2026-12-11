@@ -11,8 +11,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 
+from economia.api.auth import id_da_conta_logada
+from economia.api.avaliacoes import emitir, obter_registro_de_respostas
+from economia.api.consentimento import exigir_consentimento
 from economia.api.dependencias import obter_verificar_alegacao
 from economia.api.evidencias import RotaComProblemDetails
+from economia.api.historico import guardar as guardar_no_historico
+from economia.api.historico import obter_historico
 from economia.api.modelos import (
     EtapaResposta,
     FonteDoVeredito,
@@ -20,7 +25,13 @@ from economia.api.modelos import (
     RespostaDaAlegacao,
     VereditoResposta,
 )
+from economia.compartilhado.infraestrutura.incidentes import (
+    registrar_dependencia_indisponivel,
+)
 from economia.compartilhado.infraestrutura.prompts_langfuse import PromptIndisponivel
+from economia.conversa.aplicacao.avaliar_resposta import RegistroDeRespostas
+from economia.conversa.aplicacao.contas import HistoricoDeConversas
+from economia.conversa.dominio.avaliacao_da_pessoa import AgenteAvaliado
 from economia.conversa.dominio.identificadores import IdentificadorDaConversa
 from economia.verificacao.aplicacao.verificar_alegacao import (
     ResultadoDaVerificacao,
@@ -120,10 +131,14 @@ def para_a_resposta(resultado: ResultadoDaVerificacao) -> RespostaDaAlegacao:
     tags=["verificação de alegações"],
     summary="Verifica uma alegação sobre alimentação",
     responses={503: {"description": INDISPONIVEL}},
+    dependencies=[Depends(exigir_consentimento)],
 )
 def verificar_alegacao(
     requisicao: RequisicaoDaAlegacao,
     caso_de_uso: Annotated[VerificarAlegacao, Depends(obter_verificar_alegacao)],
+    respostas: Annotated[RegistroDeRespostas, Depends(obter_registro_de_respostas)],
+    historico: Annotated[HistoricoDeConversas, Depends(obter_historico)],
+    conta_id: Annotated[str | None, Depends(id_da_conta_logada)],
     conversa: Annotated[
         str | None,
         Header(alias="X-Conversa", description="UUID v4 da conversa"),
@@ -138,6 +153,18 @@ def verificar_alegacao(
         with na_sessao(conversa):
             resultado = caso_de_uso.executar(requisicao.alegacao, requisicao.perfil)
     except ERROS_DE_INDISPONIBILIDADE as erro:
-        logger.exception("Serviço indisponível na verificação")
+        registrar_dependencia_indisponivel(erro, "verificacao.alegacao")
         raise HTTPException(status_code=503, detail=INDISPONIVEL) from erro
-    return para_a_resposta(resultado)
+    saida = para_a_resposta(resultado)
+    saida.id_da_resposta = emitir(
+        respostas, AgenteAvaliado.VERIFICACAO, requisicao.alegacao
+    )
+    guardar_no_historico(
+        historico,
+        conta_id,
+        AgenteAvaliado.VERIFICACAO.value,
+        requisicao.alegacao,
+        saida.veredito.mensagem,
+        {"veredito": saida.model_dump(mode="json")},
+    )
+    return saida

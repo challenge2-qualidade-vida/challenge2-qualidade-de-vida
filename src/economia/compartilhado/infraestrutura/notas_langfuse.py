@@ -214,3 +214,50 @@ def acrescentar_notas_ao_resultado(
         json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return notas
+
+
+def respostas_com_nota_baixa(
+    cliente: Any,
+    avaliador: str,
+    desde: Any,
+    limiar: float,
+    observacao: str,
+    chave: str,
+    ambiente: str | None = "producao",
+) -> list[dict]:
+    """Respostas que o juiz avaliou abaixo do limiar desde a data (curadoria, G4).
+
+    Lê as notas do avaliador pela API pública, fica com as do ambiente e abaixo do limiar,
+    e busca a pergunta na observação raiz do trace (`observacao`, campo `chave` da entrada).
+    Com mais de uma nota no mesmo trace, vale a menor. Devolve `trace_id`, `nota` e
+    `pergunta`; um trace sem a pergunta fica de fora.
+    """
+    menores: dict[str, float] = {}
+    for s in _paginas(
+        cliente.api.scores.get_many,
+        name=avaliador,
+        from_timestamp=desde,
+        fields="core,details,subject",
+    ):
+        if s.value is None or float(s.value) >= limiar:
+            continue
+        if ambiente and getattr(s, "environment", ambiente) != ambiente:
+            continue
+        trace_id = _trace_da_nota(s)
+        if trace_id:
+            menores[trace_id] = min(float(s.value), menores.get(trace_id, 1.0))
+    respostas = []
+    for trace_id, nota in menores.items():
+        pergunta = None
+        for o in _paginas(
+            cliente.api.observations.get_many,
+            trace_id=trace_id,
+            name=observacao,
+            fields="core,io",
+        ):
+            pergunta = _texto_da_entrada(o.input, chave)
+            if pergunta:
+                break
+        if pergunta:
+            respostas.append({"trace_id": trace_id, "nota": nota, "pergunta": pergunta})
+    return respostas

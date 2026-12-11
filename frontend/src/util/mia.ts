@@ -14,10 +14,12 @@ export interface RespostaDaMia {
   blocos: BlocosDaMia | null;
   erro: string | null;
   terminou: boolean;
+  /** Para a pessoa avaliar a resposta (G3); vem no evento "fim". */
+  idDaResposta: string | null;
 }
 
 export const RESPOSTA_INICIAL: RespostaDaMia = {
-  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false,
+  agente: null, intencao: null, textos: [], lendo: false, documentoId: null, blocos: null, erro: null, terminou: false, idDaResposta: null,
 };
 
 export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa): RespostaDaMia {
@@ -27,7 +29,7 @@ export function aplicarEvento(resposta: RespostaDaMia, evento: EventoDaConversa)
     case "texto": return { ...resposta, textos: [...resposta.textos, evento.texto] };
     case "blocos": return { ...resposta, blocos: evento.blocos, lendo: false };
     case "erro": return { ...resposta, erro: mensagemDoProblema(evento.problema), lendo: false };
-    case "fim": return { ...resposta, lendo: false, terminou: true };
+    case "fim": return { ...resposta, lendo: false, terminou: true, idDaResposta: evento.idDaResposta };
   }
 }
 
@@ -62,6 +64,19 @@ export function problemaDoAnexo(arquivo: ArquivoEscolhido | null): string | null
   if (arquivo.size > TAMANHO_MAXIMO_DO_ARQUIVO) return "O arquivo pode ter até 10 MB.";
   return null;
 }
+
+/** O que um arraste carrega: os tipos (durante o arraste) e os arquivos (ao soltar). */
+export interface ArrasteDeArquivos { types: ArrayLike<string> | readonly string[]; files?: ArrayLike<File> | null }
+
+/** Durante o arraste o navegador só mostra os tipos: "Files" quando vem um arquivo do aparelho. */
+export const arrastaArquivo = (arraste: ArrasteDeArquivos | null): boolean =>
+  !!arraste && Array.from(arraste.types).includes("Files");
+
+/** O arquivo solto na conversa: com mais de um, vale o primeiro (spec 180, fase 2c). */
+export const arquivoSolto = (arraste: ArrasteDeArquivos | null): File | null =>
+  arraste?.files && arraste.files.length > 0 ? arraste.files[0] : null;
+
+export const MENSAGEM_DO_ARRASTE = "📎 Solte a foto do recibo para anexar";
 
 /** "Como funciona" da tela Mia (#144), no mesmo formato das telas Recibo e Verificar. */
 export const PASSOS_DA_MIA = [

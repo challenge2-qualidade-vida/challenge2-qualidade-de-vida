@@ -36,7 +36,7 @@ Se a tarefa for uma funcionalidade e não houver spec, escreva a spec e os cená
 - Versionamento do conjunto do benchmark de OCR (fotos anonimizadas): DVC com remoto no DagsHub (decisão de 29/11/2026)
 - LLMOps: Langfuse Cloud
 - Frontend: React + Vite com TypeScript, na pasta `frontend/`
-- Login: e-mail e senha próprios, com JWT
+- Login: e-mail e senha próprios, com JWT, verificação do e-mail e login pelo Google (decisão de 10/12/2026, `docs/decisoes.md`)
 - Implantação: servidor da equipe (um computador local) com Kubernetes (k3s de nó único, manifests em `k8s/`, decisão de 30/11/2026), publicado pelo Cloudflare Tunnel, sem Caddy (decisão de 29/11/2026). O Docker Compose fica para o ambiente local
 - Testes: pytest e pytest-bdd
 - Lint e formatação: Ruff

@@ -1,6 +1,7 @@
 """Worker RQ responsável pelo ciclo de vida dos documentos enviados."""
 
 import logging
+import time
 from dataclasses import asdict
 from functools import cache
 
@@ -263,6 +264,20 @@ def executar_tarefa_documento(
     return documento_id
 
 
+@cache
+def _configurar_logs_do_worker() -> None:
+    """Logs em JSON no processo do job (G10), quando ligados. Uma vez por processo."""
+    configuracao = obter_configuracao()
+    if configuracao.logs_em_json:
+        from economia.compartilhado.infraestrutura.logs import configurar_logs
+
+        configurar_logs(
+            configuracao.langfuse_ambiente,
+            configuracao.versao,
+            configuracao.nivel_de_log,
+        )
+
+
 def processar_documento(
     arquivo: ArquivoParaProcessamento,
 ) -> str:
@@ -270,14 +285,41 @@ def processar_documento(
 
     documento_id = arquivo["documento_id"]
     caminho = arquivo["caminho_arquivo"]
+    _configurar_logs_do_worker()
+    inicio = time.perf_counter()
+    logger.info(
+        "Documento em processamento",
+        extra={"evento": "job_iniciado", "id_do_documento": documento_id},
+    )
 
     try:
         repositorio = _obter_repositorio()
 
-        return executar_tarefa_documento(
+        resultado = executar_tarefa_documento(
             arquivo=arquivo,
             repositorio=repositorio,
         )
+        logger.info(
+            "Documento processado",
+            extra={
+                "evento": "job_concluido",
+                "id_do_documento": documento_id,
+                "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+            },
+        )
+        return resultado
+
+    except Exception as erro:
+        logger.error(
+            "Falha no job do documento",
+            extra={
+                "evento": "job_falhou",
+                "id_do_documento": documento_id,
+                "tipo_do_erro": type(erro).__name__,
+                "duracao_ms": round((time.perf_counter() - inicio) * 1000),
+            },
+        )
+        raise
 
     finally:
         try:

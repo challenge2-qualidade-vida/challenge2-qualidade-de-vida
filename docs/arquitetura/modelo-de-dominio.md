@@ -63,6 +63,11 @@ flowchart LR
 | Conversa | Sequência de pedidos e respostas entre a pessoa e a Mia. A memória da conversa vale por 24 horas | `Conversa` |
 | Identificador anônimo | Código aleatório (UUID v4) gerado no navegador, que reconhece a mesma pessoa entre conversas enquanto não existe login. Não contém nem deriva de dado pessoal (RN30). Com o login, dá lugar ao id da conta | `IdentificadorAnonimo` |
 | Notificação | Aviso à pessoa de que uma tarefa terminou (leitura de documento, busca de receitas, conta perto do vencimento), guardado até ela ler | `Notificacao` |
+| Avaliação da pessoa | O que a pessoa achou de uma resposta da Mia, do Miau-ricio ou da verificação: útil ou não útil, com um motivo e um comentário opcionais. Vale a última avaliação da pessoa para cada resposta (aprovado em 10/12/2026) | `AvaliacaoDaPessoa` |
+| Conta | **Proposto (10/12/2026).** Cadastro da pessoa: nome, e-mail, se o e-mail foi verificado, como ela entra (senha ou Google) e o identificador anônimo dela, que liga os gastos, o consentimento e as avaliações feitas antes do login | `Conta` |
+| Sessão | **Proposto (10/12/2026).** Acesso aberto de uma conta: token de acesso de 15 minutos e token de renovação de 7 dias | `Sessao` |
+| Histórico de conversas | **Proposto (10/12/2026).** As perguntas e respostas da pessoa logada nos últimos 3 dias (RN41) | `HistoricoDeConversas` |
+| Motivo da avaliação | Por que a resposta não foi útil: `nao_encontrou_receita`, `resposta_errada`, `nao_respondeu` ou `outro` | `MotivoDaAvaliacao` |
 
 ### Verificação
 
@@ -124,7 +129,7 @@ flowchart LR
 | Situação do item extraído | `confirmado` ou `a_confirmar` | `SituacaoDoItem` |
 | Categoria do estabelecimento | Mercado, farmácia ou outro, atribuída a cada recibo (RN32) | `CategoriaDoEstabelecimento` |
 | Recorte de correção | Trecho da foto com a linha de um item corrigido pela pessoa, guardado só com o aceite, sem ligação com ela (RN35) | `RecorteDeCorrecao` |
-| Termo de consentimento | Texto que a pessoa aceita antes de enviar o primeiro documento, com os dados guardados e a finalidade de cada um (RN25) | `TermoDeConsentimento` |
+| Termo de consentimento | Texto com versão que a pessoa aceita antes do primeiro uso do EconoMIA (revisão proposta em 10/12/2026; antes, só antes do primeiro documento), com os dados guardados, a finalidade, onde ficam, por quanto tempo e com quem são compartilhados (RN25) | `TermoDeConsentimento` |
 
 ### Finanças
 
@@ -200,7 +205,7 @@ flowchart LR
 | RN14 | Toda recomendação informa os critérios usados e as limitações conhecidas. A Mia confere o resultado de cada agente antes de a resposta ser redigida, e nada que não passou por ela chega à tela | Verificação |
 | RN15 | Dados pessoais não são guardados sem necessidade. O CPF do recibo é descartado na leitura. A chave de acesso é usada só durante a leitura e também é descartada: o banco guarda apenas um código derivado dela (HMAC-SHA256 com uma chave secreta do sistema), que serve para detectar recibo enviado duas vezes. Se o recibo já foi enviado, o sistema avisa e não o registra de novo. A imagem do documento é descartada depois da leitura, e os dados dos documentos são apagados quando a pessoa exclui a conta. **Exceção proposta (29/11/2026, RN35):** com o aceite da pessoa, guardam-se os recortes das linhas de itens corrigidos, nunca a imagem inteira | Leitura de documentos |
 | RN21 | O sistema não mantém despensa. Quando a pessoa pede receitas com os recibos recentes, os alimentos confirmados desses recibos viram ingredientes disponíveis. A pessoa pode tirar ou acrescentar itens antes da sugestão (princípio de usabilidade, seção 1) | Leitura de documentos, Receitas e nutrição |
-| RN25 | Antes de enviar o primeiro documento, a pessoa aceita o termo de consentimento. O termo informa que o sistema guarda os gastos, as contas a pagar e um código derivado da chave de acesso de cada recibo, para detectar recibos repetidos, e que tudo é apagado quando a pessoa exclui a conta | Leitura de documentos, Finanças |
+| RN25 | Antes de enviar o primeiro documento, a pessoa aceita o termo de consentimento. O termo informa que o sistema guarda os gastos, as contas a pagar e um código derivado da chave de acesso de cada recibo, para detectar recibos repetidos, e que tudo é apagado quando a pessoa exclui a conta. **Revisão proposta (10/12/2026, spec 180-feedback-e-llmops):** antes do primeiro uso do EconoMIA, e não só do primeiro documento, a pessoa aceita o termo. O termo tem versão e informa os dados guardados, a finalidade, onde ficam, por quanto tempo e com quem são compartilhados, inclusive fora do Brasil (Langfuse e o LLM juiz, LGPD art. 33). O aceite fica registrado com a versão e a data e pode ser revogado. Uma versão nova do termo pede um aceite novo | Leitura de documentos, Finanças, Conversa |
 | RN26 | **A definir (05/11/2026): sem fonte para a busca sob demanda, ver "Fonte de receitas"; enquanto isso vale a RN11.** Quando a base não tem receitas para os ingredientes pedidos, o sistema avisa que vai buscar novas receitas, dispara a busca de receitas na fonte e notifica a pessoa quando ela termina. Se a busca não encontrar receitas, o sistema explica que não encontrou, sem inventar receita (RN11) | Receitas e nutrição, Conversa |
 | RN27 | Receitas com ingrediente que viola uma restrição alimentar da pessoa (alergia, dieta) não aparecem. O sistema informa quantas receitas ficaram de fora e por qual restrição, e a pessoa pode pedir para vê-las mesmo assim, com o ingrediente restrito destacado | Receitas e nutrição |
 | RN28 | Uma receita pode ser sugerida quando faltam até 2 ingredientes, ou quando os ingredientes que faltam podem ser substituídos por outros disponíveis. A sugestão informa quais ingredientes faltam e quais substituições foram consideradas. Receitas sem nada faltando aparecem primeiro | Receitas e nutrição |
@@ -215,6 +220,7 @@ flowchart LR
 | RN38 | **Proposta (30/11/2026, #122).** Renda e orçamento são opcionais e informados pela pessoa. Com eles, o Cifrão mostra o comprometimento da renda (gastos e contas a pagar do mês sobre a renda) e o quanto resta do orçamento, no total e por categoria. Sem eles, mostra só os gastos | Finanças |
 | RN39 | **Proposta (30/11/2026, #122).** A tendência de uma categoria compara o gasto do mês com os meses anteriores da própria pessoa. Sem histórico suficiente (número mínimo de meses a definir), o Cifrão mostra só os valores, sem afirmar tendência. Meses com gasto presumido ou com documentos a confirmar aparecem marcados | Finanças |
 | RN40 | **Proposta (30/11/2026, #122).** O diagnóstico financeiro em texto é redigido pelo LLM só a partir dos números calculados pelo código. A Mia confere que todo valor citado no texto existe nos dados calculados (RN01, RN14). O diagnóstico informa os critérios e as limitações (documentos a confirmar fora do total, meses presumidos, renda não informada) e não faz recomendação de investimento | Finanças, Verificação |
+| RN41 | **Proposta (10/12/2026, spec 180-feedback-e-llmops).** O histórico de conversas da pessoa logada vale por 3 dias. Depois disso, as mensagens são apagadas. A pessoa pode apagar o histórico antes. Sem login, nada é guardado | Conversa |
 
 As specs citam as regras pelo número (ex.: "Atende RN02 e RN03"). Os números não são reaproveitados.
 

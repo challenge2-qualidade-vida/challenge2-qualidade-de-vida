@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cria a conta e já abre a sessão */
+        /** Cria a conta não verificada e manda o link de verificação por e-mail */
         post: {
             parameters: {
                 query?: never;
@@ -27,7 +27,91 @@ export interface paths {
                 };
             };
             responses: {
-                201: components["responses"]["Sessao"];
+                /** @description Conta criada; falta confirmar o e-mail */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CadastroFeito"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reenviar-verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manda o link de verificação de novo (responde igual com ou sem conta) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Pedido recebido */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Entra ou cria a conta com o ID token do Google */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id_token: string;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["Sessao"];
                 default: components["responses"]["Problema"];
             };
         };
@@ -436,6 +520,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As conversas dos últimos 3 dias da pessoa logada (RN41) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Da mais nova para a mais antiga */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MensagemDoHistorico"][];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Apaga o histórico */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Histórico apagado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/termo-de-consentimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Texto e versão do termo de consentimento (público, H6) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description O termo atual */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TermoDeConsentimento"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/consentimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Se a pessoa aceitou a versão atual do termo */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A situação do consentimento */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SituacaoDoConsentimento"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        put?: never;
+        /** Registra o aceite da versão atual do termo */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AceiteDoTermo"];
+                };
+            };
+            responses: {
+                /** @description Aceite registrado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        /** Revoga o consentimento */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consentimento revogado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/respostas/{id_da_resposta}/avaliacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A pessoa diz se a resposta foi útil (G3) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path: {
+                    id_da_resposta: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AvaliacaoDaPessoa"];
+                };
+            };
+            responses: {
+                /** @description Avaliação registrada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -465,6 +770,26 @@ export interface components {
             pessoa: {
                 nome: string;
                 email: string;
+                /** @description Identificador anônimo da conta, que o navegador adota */
+                identificador: string;
+            };
+        };
+        CadastroFeito: {
+            verificacao_pendente: boolean;
+            email: string;
+        };
+        MensagemDoHistorico: {
+            id?: string | null;
+            /** @enum {string} */
+            agente: "miau-ricio" | "verificacao" | "mia";
+            pergunta: string;
+            resposta: string;
+            /** Format: date-time */
+            criada_em: string;
+            /** Format: date-time */
+            expira_em: string;
+            dados: {
+                receitas?: components["schemas"]["RespostaDaPergunta"] | null;
             };
         };
         /** @enum {string} */
@@ -504,6 +829,8 @@ export interface components {
             /** @description Quantas vezes o Validation mandou voltar */
             retornos: number;
             historico: components["schemas"]["PassoDoAgente"][];
+            /** @description Para a pessoa avaliar a resposta */
+            id_da_resposta?: string | null;
         };
         EnvioDeDocumento: {
             pergunta: string;
@@ -643,6 +970,28 @@ export interface components {
             segundos: number;
             /** @description Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso) */
             sugestoes: components["schemas"]["SugestaoDeReceita"][];
+            /** @description Para a pessoa avaliar a resposta */
+            id_da_resposta?: string | null;
+        };
+        TermoDeConsentimento: {
+            versao: string;
+            /** @description Markdown */
+            texto: string;
+        };
+        SituacaoDoConsentimento: {
+            aceito: boolean;
+            versao_atual: string;
+            versao_aceita?: string | null;
+        };
+        AceiteDoTermo: {
+            versao: string;
+        };
+        /** @enum {string} */
+        MotivoDaAvaliacao: "nao_encontrou_receita" | "resposta_errada" | "nao_respondeu" | "outro";
+        AvaliacaoDaPessoa: {
+            util: boolean;
+            motivo?: components["schemas"]["MotivoDaAvaliacao"] | null;
+            comentario?: string | null;
         };
         ConversaAberta: {
             id: string;

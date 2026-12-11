@@ -33,7 +33,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos"]
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "documentos", "retreino"]
     # o worker lê as fotos (OCR), pede a receita ao Miau-ricio e soma o gasto do mês
     environment:
       QDRANT_URL: http://qdrant:6333

@@ -11,6 +11,8 @@ from sqlalchemy import (
     String,
     Table,
     create_engine,
+    delete,
+    func,
     or_,
     select,
 )
@@ -152,3 +154,48 @@ class RepositorioDeGastosPostgres:
             valor=Dinheiro(linha["valor_centavos"]),
             mes_presumido=linha["mes_presumido"],
         )
+
+
+# o acumulado da V1 continua no banco (V2 não o migrou) e também é da pessoa
+gasto_do_mes = Table(
+    "gasto_do_mes",
+    metadados,
+    Column("identificador_anonimo", UUID(as_uuid=True), nullable=False),
+    Column("ano_mes", String(7), nullable=False),
+    Column("categoria", String(20), nullable=False),
+)
+
+
+class GastosDaPessoaPostgres:
+    """Os gastos da pessoa (V2) e o acumulado antigo (V1), para a exclusão (H1, spec 180)."""
+
+    nome = "gastos"
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @classmethod
+    def criar(cls, url: str) -> "GastosDaPessoaPostgres":
+        return cls(create_engine(url, pool_pre_ping=True))
+
+    def contar(self, identificador: str) -> int:
+        pessoa = uuid.UUID(identificador)
+        with self._engine.connect() as conexao:
+            return sum(
+                conexao.execute(
+                    select(func.count())
+                    .select_from(tabela)
+                    .where(tabela.c.identificador_anonimo == pessoa)
+                ).scalar_one()
+                for tabela in (gasto, gasto_do_mes)
+            )
+
+    def apagar(self, identificador: str) -> int:
+        pessoa = uuid.UUID(identificador)
+        with self._engine.begin() as conexao:
+            return sum(
+                conexao.execute(
+                    delete(tabela).where(tabela.c.identificador_anonimo == pessoa)
+                ).rowcount
+                for tabela in (gasto, gasto_do_mes)
+            )

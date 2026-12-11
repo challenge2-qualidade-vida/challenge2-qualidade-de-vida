@@ -123,7 +123,7 @@ Ao fim de cada execução, o comando mostra o link do run no Langfuse. Conferir 
 
 ### Fase 6: juiz, anotação e comparação
 
-1. Esperar o juiz terminar nos runs. Os evaluators usam o `gemini-3.6-flash`; se ele ficar lento, ver a seção 5 de `docs/semana-3/observabilidade.md`.
+1. Esperar o juiz terminar nos runs. Os evaluators usam o `deepseek-flash` (conexão `deepseek`, desde 08/12/2026); se ele ficar lento, ver a seção 5 de `docs/semana-3/observabilidade.md`.
 2. Rodar `criar-fila-de-anotacao` e fazer a anotação humana na interface do Langfuse (**Annotation Queues**), dividindo os itens entre a equipe.
 3. Comparar as execuções:
 

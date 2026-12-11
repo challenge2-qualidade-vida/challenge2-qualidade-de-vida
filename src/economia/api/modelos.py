@@ -114,3 +114,7 @@ class RespostaDaAlegacao(BaseModel):
     veredito: VereditoResposta
     retornos: int
     historico: list[EtapaResposta]
+    id_da_resposta: str | None = Field(
+        default=None,
+        description="Identificador da resposta, para a pessoa avaliar se ela foi útil",
+    )

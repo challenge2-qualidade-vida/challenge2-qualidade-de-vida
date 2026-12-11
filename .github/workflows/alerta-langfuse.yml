@@ -4,8 +4,10 @@ name: Alerta do Langfuse
 # No Langfuse, a automação "GitHub Actions" usa a URL
 # https://api.github.com/repos/challenge2-qualidade-vida/challenge2-qualidade-de-vida/dispatches,
 # o event type "langfuse-alerta" e um token com permissão de Contents (leitura e escrita).
-# O workflow abre uma issue com o alerta. O conteúdo vem de fora: só passa por variáveis de
-# ambiente e pelo jq, nunca direto no script.
+# O workflow abre uma issue com o alerta e dispara a reavaliação (workflow Avaliação na main, G2
+# da spec 180), no máximo uma vez por hora, com o link da execução comentado na issue. Assim a
+# issue já responde se a produção piorou ou se foi só o tráfego. O conteúdo vem de fora: só
+# passa por variáveis de ambiente e pelo jq, nunca direto no script.
 
 on:
   repository_dispatch:
@@ -20,6 +22,8 @@ on:
 permissions:
   contents: read
   issues: write
+  # disparar o workflow Avaliação (workflow_dispatch) e ler as execuções dele
+  actions: write
 
 jobs:
   abrir-issue:
@@ -27,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Abrir issue
+        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -49,4 +54,38 @@ jobs:
             jq . <<<"$PAYLOAD"
             echo '```'
           } > corpo.md
-          gh issue create --title "${titulo:0:200}" --body-file corpo.md --label llmops
+          url=$(gh issue create --title "${titulo:0:200}" --body-file corpo.md --label llmops)
+          echo "issue=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Disparar a reavaliação
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.issue.outputs.issue }}
+          NO_SERVIDOR: ${{ vars.AVALIACAO_NO_SERVIDOR }}
+        run: |
+          set -euo pipefail
+          # no máximo uma reavaliação por hora: um alerta repetido não enche a fila do runner
+          desde=$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)
+          recente=$(gh run list --workflow avaliacao.yml --event workflow_dispatch --limit 20 \
+            --json createdAt,url --jq "[.[] | select(.createdAt >= \"$desde\")] | first | .url // empty")
+          if [ -n "$recente" ]; then
+            gh issue comment "$ISSUE" --body "A reavaliação já foi disparada na última hora: $recente"
+            exit 0
+          fi
+          gh workflow run avaliacao.yml --ref main
+          # a execução nova leva alguns segundos para aparecer na lista
+          for _ in 1 2 3 4 5 6; do
+            sleep 5
+            url=$(gh run list --workflow avaliacao.yml --event workflow_dispatch --limit 1 \
+              --json createdAt,url --jq ".[] | select(.createdAt >= \"$desde\") | .url")
+            [ -n "$url" ] && break
+          done
+          {
+            echo "Reavaliação disparada na \`main\` (workflow **Avaliação**, com aprovação contra a linha de base): ${url:-veja a aba Actions}."
+            if [ "$NO_SERVIDOR" != "true" ]; then
+              echo
+              echo "Atenção: a variável \`AVALIACAO_NO_SERVIDOR\` não está ligada, então o job no servidor é pulado e a reavaliação não roda de fato (item B3 da maturidade)."
+            fi
+          } > comentario.md
+          gh issue comment "$ISSUE" --body-file comentario.md
