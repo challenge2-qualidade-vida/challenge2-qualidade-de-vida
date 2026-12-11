@@ -66,3 +66,16 @@ describe("Como funciona nas telas de chat (#144)", () => {
     expect(comecaAberta("fechada", false)).toBe(false);
   });
 });
+
+describe("Sugestões clicáveis de Verificar e Recibo", () => {
+  it("as frases de Verificar começam pelos exemplos e passam na conferência", async () => {
+    const { SUGESTOES_DE_ALEGACAO } = await import("../util/verificacao");
+    expect(SUGESTOES_DE_ALEGACAO.slice(0, EXEMPLOS_DE_ALEGACAO.length)).toEqual(EXEMPLOS_DE_ALEGACAO);
+    for (const frase of SUGESTOES_DE_ALEGACAO) expect(problemaDaAlegacao(frase)).toBeNull();
+  });
+  it("as perguntas do Recibo não se repetem e cabem num botão", async () => {
+    const { SUGESTOES_DO_RECIBO } = await import("../util/documentos");
+    expect(new Set(SUGESTOES_DO_RECIBO).size).toBe(SUGESTOES_DO_RECIBO.length);
+    for (const pergunta of SUGESTOES_DO_RECIBO) expect(pergunta.length).toBeLessThanOrEqual(45);
+  });
+});

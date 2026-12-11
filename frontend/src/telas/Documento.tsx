@@ -12,7 +12,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
-  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, simboloDaEtapa, acompanharDocumento, alimentosParaConfirmar,
+  ACEITA, PDF_DISPONIVEL, SUGESTOES_DO_RECIBO, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, simboloDaEtapa, acompanharDocumento, alimentosParaConfirmar,
   avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -325,6 +325,13 @@ export function Documento({ visivel }: { visivel: boolean }) {
             <span className="rotulo">O que você quer saber sobre a nota?</span>
             <input type="text" name="pergunta" placeholder="Ex.: o que posso cozinhar com isso e arroz?" value={pergunta} onChange={(e) => setPergunta(e.target.value)} />
           </label>
+          {estado.tipo !== "pronto" && (
+            <div id="exemplos-recibo" className="sugestoes" aria-label="Exemplos de perguntas sobre a nota">
+              {SUGESTOES_DO_RECIBO.map((s) => (
+                <button type="button" className="sugestao" key={s} aria-pressed={pergunta === s} onClick={() => setPergunta(s)}>{s}</button>
+              ))}
+            </div>
+          )}
           <button type="submit" className="botao largo" disabled={estado.tipo === "enviando"}>Enviar</button>
         </form>
       </div>

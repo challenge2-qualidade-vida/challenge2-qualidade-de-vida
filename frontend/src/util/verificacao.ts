@@ -32,6 +32,14 @@ export const EXEMPLOS_DE_ALEGACAO = [
   "O feijão tem fibra e por isso cura o diabetes",
 ];
 
+/** Sugestões clicáveis da tela Verificar, como as de Receitas: os exemplos e mais algumas frases. */
+export const SUGESTOES_DE_ALEGACAO = [
+  ...EXEMPLOS_DE_ALEGACAO,
+  "Comer ovo todo dia faz mal ao coração",
+  "Arroz com feijão é uma combinação saudável",
+  "Suco de caixinha é tão saudável quanto a fruta",
+];
+
 export const PERFIS: { valor: Perfil; rotulo: string }[] = [
   { valor: "consumidor_geral", rotulo: "Explicação completa" },
   { valor: "consumidor_rapido", rotulo: "Resposta rápida" },

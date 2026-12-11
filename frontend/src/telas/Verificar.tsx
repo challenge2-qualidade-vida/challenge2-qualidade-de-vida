@@ -8,7 +8,7 @@ import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import {
-  AGENTES, CLASSIFICACOES, EXEMPLOS_DE_ALEGACAO, PASSOS_DA_VERIFICACAO, PERFIS, TAMANHO_MAXIMO_DA_ALEGACAO,
+  AGENTES, CLASSIFICACOES, SUGESTOES_DE_ALEGACAO, PASSOS_DA_VERIFICACAO, PERFIS, TAMANHO_MAXIMO_DA_ALEGACAO,
   destinoDoRetorno, problemaDaAlegacao, resumirPasso, segundos,
   type Perfil, type ResultadoDaVerificacao,
 } from "../util/verificacao";
@@ -108,6 +108,13 @@ export function Verificar({ visivel }: { visivel: boolean }) {
             <span className="rotulo">O que você ouviu sobre alimentação?</span>
             <input type="text" name="alegacao" maxLength={TAMANHO_MAXIMO_DA_ALEGACAO} placeholder="Ex.: alimentos ultraprocessados devem ser evitados" value={alegacao} onChange={(e) => setAlegacao(e.target.value)} />
           </label>
+          {estado.tipo === "vazio" && (
+            <div id="exemplos-verificar" className="sugestoes" aria-label="Exemplos de frases para verificar">
+              {SUGESTOES_DE_ALEGACAO.map((exemplo) => (
+                <button type="button" className="sugestao" key={exemplo} onClick={() => { setAlegacao(exemplo); void verificar(undefined, exemplo); }}>{exemplo}</button>
+              ))}
+            </div>
+          )}
           <fieldset className="campo">
             <legend className="rotulo">Como quer a resposta?</legend>
             <div className="chips">
@@ -118,17 +125,6 @@ export function Verificar({ visivel }: { visivel: boolean }) {
           </fieldset>
           <button type="submit" className="botao largo" disabled={estado.tipo === "carregando"}>Verificar</button>
         </form>
-        {estado.tipo === "vazio" && (
-          <p id="exemplos-verificar" className="nota exemplos">
-            Não sabe o que perguntar? Teste com um exemplo:{" "}
-            {EXEMPLOS_DE_ALEGACAO.map((exemplo, i) => (
-              <span key={exemplo}>
-                {i > 0 && " ou "}
-                <button type="button" className="link" onClick={() => { setAlegacao(exemplo); void verificar(undefined, exemplo); }}>{`“${exemplo}”`}</button>
-              </span>
-            ))}
-          </p>
-        )}
       </div>
       {estado.tipo === "carregando" && <div className="carregando" role="status">Os agentes estão verificando…</div>}
       {estado.tipo === "erro" && <div id="erro-verificar" className="erro" role="alert">{estado.texto}</div>}

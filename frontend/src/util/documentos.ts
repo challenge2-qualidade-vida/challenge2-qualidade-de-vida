@@ -78,6 +78,18 @@ export function tamanhoDoArquivo(bytes: number): string {
 }
 
 /** Passos do "Como funciona" da tela. */
+/**
+ * Perguntas de exemplo da tela Recibo. O Recibaldo responde a dois tipos: receita com o que foi
+ * comprado e o resumo da nota com o gasto do mês (resposta.py no backend).
+ */
+export const SUGESTOES_DO_RECIBO = [
+  "O que posso cozinhar com isso?",
+  "Que receita dá para fazer com essa compra?",
+  "O que faço no jantar com isso e arroz?",
+  "Quanto gastei nesta compra?",
+  "Quanto já gastei este mês?",
+];
+
 export const PASSOS_DO_DOCUMENTO = [
   { figura: "passos/camera", titulo: "Envie o recibo", texto: "Foto da nota fiscal, reta e bem iluminada, até 10 MB." },
   { figura: "passos/pergunta", titulo: "Faça uma pergunta", texto: "Por exemplo: o que posso cozinhar com isso e arroz?" },
