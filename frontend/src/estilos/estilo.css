@@ -1097,3 +1097,6 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .janela-aviso h2 { margin: 0 0 8px; font-size: 1.25rem; }
 .janela-aviso p { margin: 0 0 16px; }
 .janela-aviso .icone-janela { font-size: 2.4rem; margin-bottom: 6px; }
+
+/* Cronômetro discreto da espera (pedido do Guilherme): pequeno, apagado e sem itálico. */
+.cronometro { margin-left: 8px; font-size: 0.75em; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--suave); opacity: 0.75; white-space: nowrap; }

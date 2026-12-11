@@ -3,6 +3,7 @@
 // (RN14) e manda tudo por SSE. Cada resposta mostra o que o gato devolveu: a receita com as
 // fontes, o veredito ou a nota lida, que a pessoa revisa ali mesmo (RN09).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { Cronometro } from "../componentes/Cronometro";
 import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
@@ -39,7 +40,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
   const documento = blocos?.documento as ResultadoDoDocumento | null | undefined;
   return (
     <>
-      {situacao && <span className="situacao-mia">{situacao}</span>}
+      {situacao && <span className="situacao-mia">{situacao}<Cronometro /></span>}
       {blocos?.veredito
         ? <VereditoDaVerificacao resultado={blocos.veredito} />
         : mostrarReceitasComFontes(blocos)

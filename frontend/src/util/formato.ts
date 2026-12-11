@@ -22,3 +22,9 @@ export function proximoValorRedondo(atual: number, passo: number, sentido: 1 | -
     : Math.ceil(atual / passo - 1e-9) * passo - passo;
   return Math.max(minimo, proximo);
 }
+
+/** Tempo de espera em m:ss (ex.: 0:07, 1:32), para o cronômetro discreto das telas. */
+export function tempoDecorrido(milissegundos: number): string {
+  const segundos = Math.max(0, Math.floor(milissegundos / 1000));
+  return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+}

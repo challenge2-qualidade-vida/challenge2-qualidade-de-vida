@@ -2,6 +2,7 @@
 // Mostra o veredito e o caminho dos agentes (Research → Analysis → Validation → Communication,
 // com os retornos do Validation). A tela só formata: tudo vem da rota POST /verificacoes (#82).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { Cronometro } from "../componentes/Cronometro";
 import { useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema } from "../api/problemas";
@@ -126,7 +127,7 @@ export function Verificar({ visivel }: { visivel: boolean }) {
           <button type="submit" className="botao largo" disabled={estado.tipo === "carregando"}>Verificar</button>
         </form>
       </div>
-      {estado.tipo === "carregando" && <div className="carregando" role="status">Os agentes estão verificando…</div>}
+      {estado.tipo === "carregando" && <div className="carregando" role="status">Os agentes estão verificando…<Cronometro /></div>}
       {estado.tipo === "erro" && <div id="erro-verificar" className="erro" role="alert">{estado.texto}</div>}
       {estado.tipo === "pronto" && <>
         <VereditoDaVerificacao resultado={estado.resultado} />

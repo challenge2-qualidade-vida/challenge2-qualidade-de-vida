@@ -79,3 +79,13 @@ describe("Sugestões clicáveis de Verificar e Recibo", () => {
     for (const pergunta of SUGESTOES_DO_RECIBO) expect(pergunta.length).toBeLessThanOrEqual(45);
   });
 });
+
+describe("Cronômetro da espera", () => {
+  it("mostra minutos e segundos com dois dígitos", async () => {
+    const { tempoDecorrido } = await import("../util/formato");
+    expect(tempoDecorrido(0)).toBe("0:00");
+    expect(tempoDecorrido(7_400)).toBe("0:07");
+    expect(tempoDecorrido(92_000)).toBe("1:32");
+    expect(tempoDecorrido(-500)).toBe("0:00");
+  });
+});

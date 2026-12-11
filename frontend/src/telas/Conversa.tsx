@@ -3,6 +3,7 @@
 // pergunta vai direto a POST /receitas/perguntas. A resposta cita as fontes [n] (RN10) e, quando
 // a base não tem a informação, diz que não encontrou (RN11).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
+import { Cronometro } from "../componentes/Cronometro";
 import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
@@ -97,6 +98,7 @@ function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null
       <img src="img/miauricio.webp" alt="" className="avatar" />
       <div className={`msg assistente${m.pensando ? " pensando" : ""}`} data-encontrou={m.resposta?.encontrou}>
         {m.resposta ? <TextoComFontes resposta={m.resposta} id={m.id} /> : m.texto}
+        {m.pensando && <Cronometro />}
         {m.resposta && <span className="meta-msg">{`Respondido em ${m.resposta.segundos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`}</span>}
         {m.resposta && <BaixarReceita pergunta={m.pergunta ?? ""} resposta={m.resposta} />}
         {m.resposta?.id_da_resposta && <AvaliacaoDaResposta idDaResposta={m.resposta.id_da_resposta} />}

@@ -10,10 +10,11 @@ import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
+import { Cronometro } from "../componentes/Cronometro";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
   ACEITA, PDF_DISPONIVEL, SUGESTOES_DO_RECIBO, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, simboloDaEtapa, acompanharDocumento, alimentosParaConfirmar,
-  avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
+  avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio, terminou,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
 } from "../util/documentos";
@@ -41,6 +42,8 @@ interface PropsDoResultado {
   aoTrocarFoto?: () => void;
   /** No chat da Mia: sem a lista de etapas (a leitura já terminou) e sem repetir a resposta. */
   noChat?: boolean;
+  /** Quando o envio começou (Date.now()), para o cronômetro da leitura seguir o do envio. */
+  inicio?: number;
 }
 
 function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
@@ -103,7 +106,7 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
   );
 }
 
-export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTrocarFoto, noChat = false }: PropsDoResultado) {
+export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTrocarFoto, noChat = false, inicio }: PropsDoResultado) {
   const alcancadas = etapasAlcancadas(resultado.status);
   const aviso = demorou ? MENSAGEM_DE_DEMORA : avisoDaEtapa(resultado);
   const alerta = demorou || avisoEhAlerta(resultado.status);
@@ -149,7 +152,7 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
   return (
     <>
       {noChat ? (aviso && resultado.status !== "foto_ilegivel" && <p className={alerta ? "erro" : "nota"} role={alerta ? "alert" : "status"}>{aviso}</p>) : <div id="etapas-documento" className="cartao">
-        <h3 className="mercado-titulo">Processamento</h3>
+        <h3 className="mercado-titulo">Processamento{!terminou(resultado.status) && !demorou && <Cronometro desde={inicio} />}</h3>
         <ol className="itens-lista">
           {ETAPAS.map(({ etapa, texto }) => (
             <li key={etapa} className="item" data-etapa={etapa} data-alcancada={alcancadas.includes(etapa)}>
@@ -251,6 +254,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
   const campoDoArquivo = useRef<HTMLInputElement>(null);
   // Cada envio ganha um número: a consulta de um envio antigo para quando a pessoa envia outro ou sai.
   const envioAtual = useRef(0);
+  const inicioDoEnvio = useRef(0);
   useEffect(() => () => { envioAtual.current += 1; }, []);
 
   async function enviar(evento?: FormEvent, texto = pergunta, doc = arquivo) {
@@ -262,6 +266,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
     }
     const envio = ++envioAtual.current;
     const cancelado = () => envio !== envioAtual.current;
+    inicioDoEnvio.current = Date.now();
     setEstado({ tipo: "enviando" });
     try {
       const resultado = await exigir(api.POST("/documentos", {
@@ -335,7 +340,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
           <button type="submit" className="botao largo" disabled={estado.tipo === "enviando"}>Enviar</button>
         </form>
       </div>
-      {estado.tipo === "enviando" && <div className="carregando" role="status">Enviando o documento…</div>}
+      {estado.tipo === "enviando" && <div className="carregando" role="status">Enviando o documento…<Cronometro desde={inicioDoEnvio.current} /></div>}
       {estado.tipo === "erro" && <div id="erro-documento" className="erro" role="alert">{estado.texto}</div>}
       {estado.tipo === "pronto" && (
         <ResultadoDoEnvio
@@ -343,6 +348,7 @@ export function Documento({ visivel }: { visivel: boolean }) {
           demorou={estado.demorou}
           aoRevisar={(acoes) => revisar(estado.resultado.documento_id, acoes)}
           aoTrocarFoto={trocarFoto}
+          inicio={inicioDoEnvio.current}
         />
       )}
     </section>
