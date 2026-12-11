@@ -161,7 +161,7 @@ export function Conversa({ visivel }: { visivel: boolean }) {
           <div className="linha-msg"><img src="img/miauricio.webp" alt="" className="avatar" /><div className="msg assistente">Oi! Me diga os ingredientes que você tem e eu sugiro uma receita, ou pergunte sobre alimentação, aproveitamento e conservação dos alimentos.</div></div>
           {mensagens.map((m, i) => <LinhaDaMensagem key={m.id} m={m} fim={i === mensagens.length - 1 ? rolarAteOFim : () => {}} />)}
         </div>
-        <div className="sugestoes" id="sugestoes">
+        <div className="sugestoes" id="sugestoes" hidden={mensagens.length > 0}>
           {SUGESTOES.map((s) => (
             <button type="button" className="sugestao" key={s} disabled={enviando} onClick={() => void enviar(s)}>{s}</button>
           ))}

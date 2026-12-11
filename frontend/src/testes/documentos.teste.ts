@@ -6,7 +6,7 @@ import { conferirEnvioFalso, consultaFalsa, documentoFalso, envioFalso, revisaoF
 import { ResultadoDoEnvio } from "../telas/Documento";
 import {
   ACEITA, AVISO_DO_PDF, MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, PDF_DISPONIVEL, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar, avisoDaEtapa,
-  centavosDoTexto, etapasAlcancadas, itensDaNota, mimeDoArquivo, nomeDoMes, problemaDoEnvio, quantidade, terminou,
+  centavosDoTexto, etapasAlcancadas, itensDaNota, mimeDoArquivo, nomeDoMes, problemaDoEnvio, quantidade, simboloDaEtapa, terminou,
   textoDoGasto, textoDoMotivo,
   type AcaoNaRevisao, type ItemDaNota, type ResultadoDoDocumento,
 } from "../util/documentos";
@@ -182,6 +182,12 @@ describe("Leitura que falhou", () => {
   });
   it("marca só as etapas que o POST confirmou", () => {
     expect(etapasAlcancadas("falhou")).toEqual(["recebido", "validado", "encaminhado"]);
+  });
+  it("na foto ilegível a última etapa ganha ⚠️, não ✅", () => {
+    expect(simboloDaEtapa("lido", "foto_ilegivel")).toBe("⚠️");
+    expect(simboloDaEtapa("processando", "foto_ilegivel")).toBe("✅");
+    expect(simboloDaEtapa("lido", "concluido")).toBe("✅");
+    expect(simboloDaEtapa("lido", "falhou")).toBe("⏳");
   });
   it("para de consultar quando a API diz que falhou", async () => {
     const consultar = vi.fn(async () => falhou);

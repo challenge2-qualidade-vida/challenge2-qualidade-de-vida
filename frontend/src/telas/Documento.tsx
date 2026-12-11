@@ -12,7 +12,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
-  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
+  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, simboloDaEtapa, acompanharDocumento, alimentosParaConfirmar,
   avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -153,7 +153,7 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
         <ol className="itens-lista">
           {ETAPAS.map(({ etapa, texto }) => (
             <li key={etapa} className="item" data-etapa={etapa} data-alcancada={alcancadas.includes(etapa)}>
-              <span className="item-emoji" aria-hidden="true">{alcancadas.includes(etapa) ? "✅" : "⏳"}</span>
+              <span className="item-emoji" aria-hidden="true">{simboloDaEtapa(etapa, resultado.status)}</span>
               <div><span className="item-nome">{texto}</span></div>
               <span />
             </li>

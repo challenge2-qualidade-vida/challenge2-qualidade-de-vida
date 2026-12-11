@@ -198,7 +198,7 @@ export function Mia({ visivel }: { visivel: boolean }) {
             </div>
           ))}
         </div>
-        <div className="sugestoes">
+        <div className="sugestoes" hidden={mensagens.length > 0}>
           {SUGESTOES_DA_MIA.map((s) => (
             <button type="button" className="sugestao" key={s} disabled={enviando} onClick={() => aoEnviar(undefined, s)}>{s}</button>
           ))}

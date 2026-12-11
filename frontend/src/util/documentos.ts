@@ -112,6 +112,15 @@ export function etapasAlcancadas(atual: StatusDoDocumento): string[] {
   return ETAPAS.slice(0, fim + 1).map((e) => e.etapa);
 }
 
+/**
+ * Símbolo de cada etapa na tela. A foto ilegível chega ao fim da leitura, mas sem resposta útil:
+ * a última etapa ganha ⚠️ em vez de ✅, para não parecer que deu tudo certo.
+ */
+export function simboloDaEtapa(etapa: string, atual: StatusDoDocumento): string {
+  if (!etapasAlcancadas(atual).includes(etapa)) return "⏳";
+  return etapa === "lido" && atual === "foto_ilegivel" ? "⚠️" : "✅";
+}
+
 export const MENSAGEM_DE_FALHA = "Não foi possível ler o documento. Tente de novo com outra foto ou outro PDF.";
 export const MENSAGEM_DE_DEMORA = "A leitura está demorando mais que o normal. Tente de novo em alguns minutos.";
 export const MENSAGEM_DE_REVISAO = "Confira os itens marcados com ⚠️ antes de usar estes valores.";
