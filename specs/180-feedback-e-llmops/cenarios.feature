@@ -111,6 +111,63 @@ Funcionalidade: Avaliação da pessoa, consentimento e melhorias de LLMOps (fase
     Então os pedidos de receita trazem "torta de chuchu" com 2 pedidos
     E os candidatos à regressão trazem só "Quanto tempo dura o ovo?"
 
+  Cenário: A curadoria inclui as respostas com fidelidade baixa no juiz
+    Dado as avaliações gravadas:
+      | pergunta                   | util | motivo          | comentario |
+      | Quanto tempo dura o ovo?   | não  | resposta_errada |            |
+    E as notas de fidelidade do juiz no Langfuse:
+      | pergunta                   | nota |
+      | Quanto tempo dura o ovo?   | 0.4  |
+      | Como guardar alface?       | 0.5  |
+      | Como fazer arroz?          | 0.9  |
+    Quando a curadoria roda com as notas do juiz
+    Então os candidatos à regressão trazem "Quanto tempo dura o ovo?" e "Como guardar alface?"
+    E o candidato "Como guardar alface?" tem o motivo "fidelidade_baixa" com a nota 0.5
+
+  # --- fase 2c: 👎 dispara o retreino do Miau-ricio (#179) -----------------------------
+
+  Cenário: O 👎 numa resposta do Miau-ricio põe o retreino na fila do worker
+    Dado uma pessoa que aceitou a versão atual do termo
+    E o retreino ligado
+    E uma resposta do Miau-ricio à pergunta "Tem receita com chuchu?"
+    Quando a pessoa avalia a resposta como não útil, com o motivo "nao_encontrou_receita" e o comentário "torta de chuchu"
+    Então a fila de retreino recebe a pergunta "Tem receita com chuchu?" com o comentário "torta de chuchu"
+
+  Cenário: O 👍 não põe nada na fila de retreino
+    Dado uma pessoa que aceitou a versão atual do termo
+    E o retreino ligado
+    E uma resposta do Miau-ricio à pergunta "Tem receita com chuchu?"
+    Quando a pessoa avalia a resposta como útil
+    Então a fila de retreino está vazia
+
+  Cenário: O pedido de extração leva os alimentos da pergunta para a DAG
+    Dado o Airflow com a DAG "extracao_de_receitas"
+    Quando o worker pede a extração para a pergunta "Tem receita com chuchu e abobrinha?"
+    Então a DAG é disparada com a lacuna "abobrinha, chuchu" e o motivo "avaliacao_negativa"
+    E o pedido não leva o identificador da pessoa
+
+  Cenário: O mesmo pedido no mesmo dia não dispara a DAG de novo
+    Dado o Airflow com a DAG "extracao_de_receitas"
+    Quando o worker pede a extração para a pergunta "Tem receita com chuchu?"
+    E o worker pede a extração para a pergunta "Quero uma receita de chuchu"
+    Então a DAG foi disparada 1 vez
+
+  Cenário: Sem alimento reconhecido, a DAG não é disparada
+    Dado o Airflow com a DAG "extracao_de_receitas"
+    Quando o worker pede a extração para a pergunta "Me dá uma receita"
+    Então a DAG foi disparada 0 vezes
+
+  # --- fase 2c: editar itens confirmados da nota -------------------------------------
+
+  Cenário: A pessoa corrige um item lido com confiança alta
+    Dado uma nota lida com os itens:
+      | descricao     | valor_centavos | situacao   |
+      | ARROZ TIPO 1  | 2390           | confirmado |
+      | FEIJAO CARIOC | 899            | confirmado |
+    Quando a pessoa corrige o item de índice 1 para "FEIJAO CARIOCA" com o valor 999
+    Então o item de índice 1 fica "FEIJAO CARIOCA" com 999 centavos informados pela pessoa
+    E o total da nota passa a ser 3389 centavos
+
   # --- fase 2b: conta, e-mail, Google e histórico --------------------------------------
 
   Cenário: O cadastro cria a conta não verificada e manda o link por e-mail
@@ -167,3 +224,44 @@ Funcionalidade: Avaliação da pessoa, consentimento e melhorias de LLMOps (fase
   Cenário: Sem login, não há histórico
     Quando alguém consulta o histórico sem estar logado
     Então a resposta é 401 em Problem Details
+
+  # --- runbook: cada incidente tem um evento no log (H3) ------------------------------
+
+  Cenário: O Ollama fora numa pergunta gera o evento da dependência
+    Dado uma pessoa que aceitou a versão atual do termo
+    E o Ollama fora do ar
+    Quando a pessoa faz uma pergunta ao Miau-ricio
+    Então a resposta é 503 em Problem Details
+    E o log tem o evento "dependencia_indisponivel" com a dependência "ollama"
+
+  Cenário: Sem o JWT_SEGREDO na produção, a saúde aponta o login
+    Dado a API na produção sem o JWT_SEGREDO
+    Quando a equipe consulta a saúde das dependências
+    Então a resposta é 503
+    E a dependência "login" aparece com falha
+
+  # --- exclusão dos dados da pessoa (H1) ----------------------------------------------
+
+  Cenário: Sem confirmar, a exclusão só mostra o que seria apagado
+    Dado os dados de uma pessoa em 3 lugares
+    Quando a equipe pede a exclusão sem confirmar
+    Então nada é apagado e a contagem aparece
+
+  Cenário: A exclusão confirmada apaga tudo e registra sem o identificador
+    Dado os dados de uma pessoa em 3 lugares
+    Quando a equipe pede a exclusão confirmada
+    Então os 3 lugares ficam sem os dados da pessoa
+    E o log tem o evento "dados_da_pessoa_excluidos" sem o identificador
+
+  # --- promoção controlada de prompt (E2) ---------------------------------------------
+
+  Cenário: Uma versão reprovada na avaliação não recebe o production
+    Dado o prompt "miau-ricio/extrair_ingredientes" com a production na versão 2
+    Quando a equipe promove a versão 3 e a avaliação reprova
+    Então a production continua na versão 2
+    E nenhuma versão fica com o rótulo "candidato"
+
+  Cenário: Voltar move o production para a versão anterior sem avaliação
+    Dado o prompt "miau-ricio/extrair_ingredientes" com a production na versão 3
+    Quando a equipe volta o prompt
+    Então a production fica na versão 2

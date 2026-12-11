@@ -285,6 +285,19 @@ A coluna "Hoje" diz o que já sai no log da branch `feat/180-feedback-e-llmops` 
 | `prompt_da_copia_local` | WARNING | nome do prompt (o Langfuse não respondeu) | P4, A8 |
 | `prompt_indisponivel` | ERROR | nome do prompt | P4, A8 |
 | `registro_langfuse_falhou` | WARNING | – | P4 |
+| `disco_cheio` | ERROR | operação (`documento.salvar`) | P4, A5 |
+| `login_nao_configurado` | ERROR | – (falta o `JWT_SEGREDO` fora do ambiente local) | P6, A10 |
+
+Já saem no log da branch `feat/180-feedback-e-llmops`: `dependencia_indisponivel` (no ponto da falha das rotas do Miau-ricio, da verificação e da Mia, com a `dependencia` classificada pela exceção, e em `/saude/dependencias`), `prompt_da_copia_local`, `prompt_indisponivel`, `registro_langfuse_falhou`, `disco_cheio` e `login_nao_configurado`. Cada um tem o caso dele no [runbook](../../docs/processo/runbook.md).
+
+### Retreino do Miau-ricio (worker)
+
+| Evento | Nível | Campos | Para |
+| --- | --- | --- | --- |
+| `retreino_pedido` | INFO | `disparado`, `motivo` (`disparado`, `ja_disparado`, `sem_alimentos`), `id_da_execucao` | P2 |
+| `retreino_desligado` | INFO | – (sem `AIRFLOW_URL`) | P4 |
+| `retreino_falhou` | ERROR | tipo da exceção (Airflow fora ou recusou) | P4, A5 |
+| `retreino_nao_enfileirado` | WARNING | – (a API não pôs o job na fila) | P4 |
 
 ### Frontend (nginx)
 

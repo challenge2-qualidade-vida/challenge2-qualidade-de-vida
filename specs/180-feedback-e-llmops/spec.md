@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Issue | #180 |
-| Status | Em implementação: fases 1 e 2 feitas na branch; fases 3, 4 e governança a fazer |
+| Status | Em implementação: fases 1, 2 e 2c, E2, G2, H1 e H3 feitos na branch; E1 e as decisões pendentes a fazer |
 | Contexto delimitado | Receitas e nutrição / Verificação / Conversa (avaliação da pessoa); compartilhado e infraestrutura (LLMOps) |
 | Agente | Miau-ricio e Mia |
 
@@ -24,17 +24,26 @@ Duas lacunas aparecem juntas:
 | G5. Saúde das dependências | ✅ `GET /saude/dependencias` | `api/saude.py` |
 | H6. Termo de consentimento | ✅ API (`/termo-de-consentimento`, `/consentimentos`), migração V4, 403 nas rotas dos agentes, tela de aceite, "Como usamos seus dados" no rodapé e revogação nas Configurações. Falta a revisão do texto por alguém com conhecimento de LGPD | `api/consentimento.py`, `frontend/` |
 | G3. Avaliação da pessoa | ✅ `id_da_resposta` nas respostas do Miau-ricio, da verificação e da Mia; `POST /api/v1/respostas/{id}/avaliacao`; migração V3; score no Langfuse; 👍/👎 nas três telas | `api/avaliacoes.py`, `frontend/` |
-| G4. Curadoria | 🟡 `receitas.cli curadoria` com as avaliações da pessoa; falta incluir as respostas com fidelidade abaixo de 0,7 no Langfuse | `conversa/aplicacao/avaliar_resposta.py` |
+| G4. Curadoria | ✅ `receitas.cli curadoria` com as avaliações da pessoa e as respostas com fidelidade abaixo de 0,7 no Langfuse (`--sem-langfuse` pula a leitura) | `conversa/aplicacao/avaliar_resposta.py`, `compartilhado/infraestrutura/notas_langfuse.py` |
+| 2c. 👎 dispara o retreino (#179) | ✅ o 👎 numa resposta do Miau-ricio (direto ou pela Mia) põe um job na fila `retreino` do worker, que monta o pedido de extração com os alimentos da TACO e dispara a DAG `extracao_de_receitas`. Falta configurar `AIRFLOW_URL` e `AIRFLOW_SENHA` no k3s quando o Airflow da #179 estiver no ar | `receitas/aplicacao/pedir_extracao.py`, `worker/retreino.py` |
+| 2c. Editar itens confirmados da nota | ✅ todo item lido ganha "✏️ Editar" na tela, mesmo com confiança alta; a API já aceitava `corrigir` em qualquer item | `frontend/src/telas/Documento.tsx` |
+| 2c. Anexar arrastando | ✅ a foto do recibo pode ser arrastada e solta na conversa da Mia, além do clipe | `frontend/src/telas/Mia.tsx` |
 | 2b. Conta, e-mail e Google | ✅ cadastro, verificação por link, login por senha e pelo Google, renovação com troca do cookie e saída (`api/auth.py`, migração V5); login falso só com `VITE_LOGIN_FALSO=1`. Falta o client ID do Google, o SMTP e os segredos da produção | `conversa/aplicacao/contas.py` |
 | 2b. Histórico de 3 dias e baixar receita | ✅ `GET/DELETE /api/v1/historico` (migração V6), guardado nas rotas do Miau-ricio, da verificação e da Mia com login; card nas Configurações e "Baixar receita" nas respostas e no histórico | `api/historico.py`, `frontend/` |
 | 1. Avaliação com aprovação | ⬜ precisa do servidor (nova linha de base com o `gemma3:12b`) e de Admin (variável e check obrigatório) | – |
-| Fases 3 e 4, governança | ⬜ | – |
+| Login na produção | ✅ o deploy passa ao k3s o `JWT_SEGREDO`, o SMTP, o Google e a `AIRFLOW_SENHA` do ambiente `producao` (sem um deles, fica o valor do cluster) e avisa quando falta o `JWT_SEGREDO`; `URL_DO_FRONTEND` no ConfigMap; log `login_nao_configurado`; `login` e `disco` em `/saude/dependencias`. Falta criar o secret `JWT_SEGREDO` no GitHub | `scripts/servidor/configuracao-deploy.sh`, `api/saude.py` |
+| H3. Runbook e eventos dos incidentes | ✅ [runbook](../../docs/processo/runbook.md) com 12 incidentes, cada um com o evento do log; `dependencia_indisponivel` no ponto da falha (dependência classificada pela exceção), `prompt_da_copia_local`, `registro_langfuse_falhou`, `disco_cheio` e `login_nao_configurado` | `compartilhado/infraestrutura/incidentes.py` |
+| H1. Exclusão dos dados (LGPD) | ✅ `conversa.cli excluir-dados` (por identificador ou e-mail; sem `--confirmar`, só conta): conta e histórico, consentimento, avaliações, gastos e traces no Langfuse; [passo a passo](../../docs/processo/exclusao-de-dados.md). Os traces da verificação e da Mia não levam o identificador e ficam de fora | `conversa/aplicacao/excluir_dados.py` |
+| E2. Promoção do prompt | ✅ `receitas.cli promover-prompt <nome> <versão>`: contrato, rótulo `candidato`, avaliação com aprovação lendo o candidato (`PROMPTS_SOBREPOSTOS`) e só então o `production`; `--voltar` sem avaliação; registro em `data/avaliacao/promocoes-de-prompt.jsonl`. Ainda não rodou contra o Langfuse de verdade | `compartilhado/promocao_de_prompt.py` |
+| G2. Alerta dispara a reavaliação | ✅ o workflow `Alerta do Langfuse` dispara o `Avaliação` na `main` (no máximo uma vez por hora) e comenta o link na issue. Só reavalia de fato com a variável `AVALIACAO_NO_SERVIDOR` (B3) | `.github/workflows/alerta-langfuse.yml` |
+| Fases 3 e 4, governança | 🟡 C1–C3 (índice com alias), D1–D2 (pipeline) e o canário passaram para a #179 (Airflow); G1 (deriva) e a captura das lacunas, para a #178. Ficam aqui o E1 (perfil versionado, decisão do formato) e as decisões pendentes do item 14 | – |
 
 Notas da implementação:
 
 - Os erros HTTP das rotas que não usam a `RotaComProblemDetails` (a pergunta ao Miau-ricio) passaram a sair em Problem Details por um handler global, com o mesmo campo `detail`.
 - A API de teste da avaliação de ponta a ponta roda com `CONSENTIMENTO_OBRIGATORIO=false` e `LIMITE_DE_REQUISICOES_ATIVO=false`. O script da demonstração de degradação (#172, em outra branch) precisa das mesmas variáveis quando as duas branches se juntarem.
 - Os pedidos de receita são agrupados pelo comentário normalizado (ou pela pergunta). Agrupar pelos ingredientes fica para o script de extração de receitas.
+- O 👎 numa resposta da Mia é gravado com o agente que respondeu de fato: `miau-ricio` quando a Mia chamou o Miau-ricio, `mia` nos outros casos. O histórico continua guardando `mia`.
 - O frontend usa só classes que já existem no CSS. O visual dos elementos novos (termo, 👍/👎, revogação) precisa da revisão do Guilherme (regra do `frontend/AGENTS.md`).
 
 ## Decisões da equipe (10/12/2026)
@@ -281,7 +290,7 @@ A API guarda por 24 horas no Redis a pergunta e o agente de cada `id_da_resposta
 
 Comando `poetry run python -m economia.receitas.cli curadoria --desde <data> --saida <pasta>`, que gera dois arquivos para revisão humana:
 
-- `candidatos-regressao.json`: respostas com 👎 ou com fidelidade abaixo de 0,7, no formato das perguntas de avaliação, sem gabarito. Uma pessoa revisa e escreve o gabarito antes de entrar no conjunto de avaliação.
+- `candidatos-regressao.json`: respostas com 👎 ou com fidelidade abaixo de 0,7, no formato das perguntas de avaliação, sem gabarito. A fidelidade vem das notas do juiz no Langfuse (ambiente `producao`, desde a mesma data); cada candidato diz de onde veio (`motivos` com `fidelidade_baixa` e a `nota`). Com `--sem-langfuse`, ou sem as chaves, a curadoria usa só as avaliações da pessoa. Uma pessoa revisa e escreve o gabarito antes de entrar no conjunto de avaliação.
 - `pedidos-de-receita.json`: as perguntas e comentários com motivo `nao_encontrou_receita`, agrupados pelos ingredientes. É a entrada do futuro script de extração de receitas (RN26), que fica fora desta spec.
 
 ### Regras de negócio
@@ -292,6 +301,47 @@ Comando `poetry run python -m economia.receitas.cli curadoria --desde <data> --s
 - Uma avaliação por pessoa e resposta; a nova substitui a anterior.
 - A rota nova segue o limite de requisições da fase 1 (60 por minuto, por pessoa e por IP).
 - Só avalia quem tem o consentimento válido (H6).
+
+## Fase 2c: integrações pedidas em 10/12/2026
+
+### 👎 do Miau-ricio dispara o retreino (#179)
+
+**Problema.** A avaliação da pessoa ia só para a curadoria, revisada à mão. A #179 criou a DAG `extracao_de_receitas` no Airflow, que recebe um **pedido de extração** com as lacunas da base. Falta ligar os dois: um 👎 numa receita é o sinal mais direto de uma lacuna.
+
+**Comportamento esperado.**
+
+1. Quando a pessoa marca 👎 numa resposta do Miau-ricio (pela tela de receitas ou pela Mia, quando ela chamou o Miau-ricio), a API grava a avaliação como antes e põe um job na fila `retreino` do worker RQ. A resposta da API não espera o job.
+2. O job procura na pergunta e no comentário os alimentos da TACO (a função determinística `encontrar_alimentos`, a mesma da consulta nutricional) e monta o pedido de extração no formato da #179:
+
+   ```json
+   {"modo": "extrair", "motivo": ["avaliacao_negativa"],
+    "lacunas": [{"alimentos": ["abobrinha", "chuchu"], "perguntas": 1,
+                 "exemplos": ["Tem receita com chuchu e abobrinha?"]}]}
+   ```
+
+3. O job dispara a DAG pela API do Airflow 3 (`POST /auth/token` e `POST /api/v2/dags/extracao_de_receitas/dagRuns`) com o `dag_run_id` `avaliacao-<AAAAMMDD>-<hash dos alimentos>`. O mesmo grupo de alimentos no mesmo dia dá o mesmo id, e o Airflow responde 409: a DAG não roda duas vezes.
+4. Sem alimento reconhecido, sem `AIRFLOW_URL` ou com o 👍, nada é disparado. O 👎 na verificação também não dispara.
+
+**Regras.**
+
+- **RN30:** a pergunta e o comentário já chegam mascarados (como estão gravados). O pedido não leva a pessoa, a conversa nem o `id_da_resposta`.
+- **RN01:** a escolha dos alimentos e o id da execução são do código, nunca do LLM.
+- **RN10:** o pedido só abre a busca. A receita só entra na base depois do PR de revisão da #179.
+- O Airflow fora do ar não afeta a avaliação: o job falha no worker, com o log `retreino_falhou`, e a avaliação já está gravada.
+
+**Configuração:** `AIRFLOW_URL` (ex.: `http://airflow:8080` no k3s), `AIRFLOW_USUARIO` (padrão `admin`), `AIRFLOW_SENHA` e `FILA_RETREINO` (padrão `retreino`). O worker passa a ouvir as filas `documentos` e `retreino`.
+
+### Editar itens confirmados da nota
+
+**Problema.** Na leitura do recibo, só os itens marcados ⚠️ (situação `a_confirmar`) mostravam as ações de revisão. Um item lido com confiança alta, mas com a descrição ou o valor errados, não tinha como ser corrigido.
+
+**Comportamento esperado.** Todo item lido mostra o botão "✏️ Editar". Ele abre os mesmos campos da correção (descrição e valor). A revisão vai pela rota que já existe, `POST /api/v1/documentos/{id}/revisao`, com a ação `corrigir`. Os itens ⚠️ continuam com "Está certo", "Corrigir" e "Remover".
+
+**Regras.** RN03: o valor corrigido passa a ter a origem `informado_pela_pessoa`. RN01: o total da nota é recalculado pelo código a partir dos itens. Uma nota já concluída pode ser revisada de novo: o gasto do mês é atualizado pelo `documento_id`, sem duplicar.
+
+### Anexar a foto arrastando para a conversa
+
+Na conversa da Mia, a pessoa pode arrastar a foto do recibo e soltar em qualquer ponto do chat, além de usar o clipe. Durante o arraste, o chat mostra "Solte a foto do recibo para anexar". A foto solta passa pelas mesmas conferências do clipe (formato e até 10 MB) e só é enviada quando a pessoa manda a mensagem. Com mais de um arquivo, vale o primeiro.
 
 ---
 
@@ -434,7 +484,7 @@ A `Sessao` passa a trazer `pessoa.identificador`, que o frontend adota como iden
 
 ## Fora do escopo
 
-- O script de extração de receitas a partir dos pedidos (RN26): esta spec só entrega os pedidos organizados.
+- O script de extração de receitas a partir dos pedidos (RN26): fica na DAG da #179. Esta spec entrega os pedidos organizados e o disparo pelo 👎 (fase 2c).
 - Teste em produção (shadow ou canário), custo do juiz no Langfuse, calibração do juiz contra avaliação humana e o CD com pergunta de teste: os outros pontos de melhoria, para depois.
 - Promoção automática de prompt ou índice sem uma pessoa.
 
