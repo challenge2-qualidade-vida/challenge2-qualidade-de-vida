@@ -11,6 +11,7 @@ from enum import StrEnum
 
 class Intencao(StrEnum):
     LER_RECIBO = "ler_recibo"
+    VER_RECIBO = "ver_recibo"
     VERIFICAR_ALEGACAO = "verificar_alegacao"
     VER_GASTOS = "ver_gastos"
     RECEITAS_E_ALIMENTACAO = "receitas_e_alimentacao"
@@ -25,6 +26,7 @@ class Agente(StrEnum):
 
 AGENTE_DA_INTENCAO = {
     Intencao.LER_RECIBO: Agente.RECIBALDO,
+    Intencao.VER_RECIBO: Agente.RECIBALDO,
     Intencao.VERIFICAR_ALEGACAO: Agente.MIA,
     Intencao.VER_GASTOS: Agente.CIFRAO,
     Intencao.RECEITAS_E_ALIMENTACAO: Agente.MIAURICIO,
@@ -40,10 +42,20 @@ _GASTOS = re.compile(
     r"\b(GASTEI|GASTO\w*|GASTAMOS|DESPESA\w*|ORCAMENTO\w*|RENDA|SALARIO|BOLETO\w*|"
     r"CONTAS? A PAGAR|QUANTO PAGUEI|FATURA\w*|DIAGNOSTICO FINANCEIRO)\b"
 )
-# receita "com o que comprei": usa os alimentos do último recibo da conversa
+# receita "com o que comprei": usa os alimentos do último recibo da conversa. "Na nota
+# fiscal anexada" entrou na spec 186, depois do teste da produção.
 _COM_O_RECIBO = re.compile(
     r"\b(COM ISSO|COM ESSES?|COM ESTES?|COM O QUE (EU )?COMPREI|COM AS? COMPRAS?|"
-    r"COM A NOTA|DA NOTA|DO RECIBO|COM O RECIBO|QUE COMPREI)\b"
+    r"COM A NOTA|DA NOTA|NA NOTA|NOTA FISCAL|DO RECIBO|NO RECIBO|COM O RECIBO|QUE COMPREI|"
+    r"DO CUPOM|NO CUPOM|DA COMPRA|NA COMPRA|ANEXAD[OA]S?|QUE (EU )?(ANEXEI|ENVIEI|MANDEI))\b"
+)
+# "quais itens estavam na nota?": o Recibaldo lista o que leu, sem receita (spec 186)
+_O_QUE_TINHA = re.compile(
+    r"\b(QUAIS|QUE|O QUE|LISTA\w*|MOSTR\w*|ME (DIGA|DIZ|FALA|FALE))\b.*"
+    r"\b(ITENS|ITEM|INGREDIENTES?|PRODUTOS?|ALIMENTOS?|COISAS|TINHA|ESTAVAM?|COMPREI|VEIO|VIERAM)\b"
+)
+_PEDE_RECEITA = re.compile(
+    r"\b(RECEITAS?|FAZER|COZINHAR|PREPARAR|PREPARO|CONSIGO FAZER|DA PRA FAZER)\b"
 )
 
 
@@ -53,7 +65,8 @@ def _normalizar(texto: str) -> str:
 
 
 def identificar_intencao(texto: str, tem_anexo: bool) -> Intencao:
-    """Anexo vai ao Recibaldo; depois, alegação, gastos e, no resto, o Miau-ricio."""
+    """Anexo vai ao Recibaldo; depois, alegação, gastos, os itens do último recibo e, no
+    resto, o Miau-ricio."""
     if tem_anexo:
         return Intencao.LER_RECIBO
     normalizado = _normalizar(texto)
@@ -61,7 +74,19 @@ def identificar_intencao(texto: str, tem_anexo: bool) -> Intencao:
         return Intencao.VERIFICAR_ALEGACAO
     if _GASTOS.search(normalizado):
         return Intencao.VER_GASTOS
+    if pede_os_itens_do_recibo(texto):
+        return Intencao.VER_RECIBO
     return Intencao.RECEITAS_E_ALIMENTACAO
+
+
+def pede_os_itens_do_recibo(texto: str) -> bool:
+    """A pessoa quer saber o que tinha no último recibo, sem pedir receita."""
+    normalizado = _normalizar(texto)
+    return bool(
+        _COM_O_RECIBO.search(normalizado)
+        and _O_QUE_TINHA.search(normalizado)
+        and not _PEDE_RECEITA.search(normalizado)
+    )
 
 
 def usa_o_ultimo_recibo(texto: str) -> bool:

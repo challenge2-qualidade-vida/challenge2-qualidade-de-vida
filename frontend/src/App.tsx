@@ -6,6 +6,7 @@ import { iniciarCena3d } from "./efeitos/cena3d";
 import { ProvedorDeNavegacao, useNavegacao } from "./estado/navegacao";
 import { consultarConsentimento } from "./api/consentimento";
 import { AceiteDoTermo } from "./componentes/TermoDeConsentimento";
+import { AvisosDeBusca } from "./componentes/AvisosDeBusca";
 import { identificadorAnonimo } from "./util/identificadores";
 import { Acesso } from "./telas/Acesso";
 import { Configuracoes } from "./telas/Configuracoes";
@@ -49,6 +50,7 @@ function Telas() {
         <Rodape />
       </main>
       <NavegacaoPrincipal />
+      <AvisosDeBusca />
     </>
   );
 }

@@ -98,6 +98,32 @@ describe("Avaliação da pessoa", () => {
     await act(async () => { (lugar.querySelector('[aria-label="Sim, ajudou"]') as HTMLButtonElement).click(); });
     expect(lugar.querySelector('[role="alert"]')?.textContent).toBe("Esta resposta não pode mais ser avaliada.");
   });
+  // specs/186-receitas-e-recibos: o 👎 que abre a busca avisa a pessoa e chama o aviso global
+  it("o 👎 que abre uma busca diz que o Miau-ricio vai procurar na web", async () => {
+    vi.mocked(avaliarResposta).mockResolvedValueOnce({ id: "b-1", alimentos: ["banana", "manga", "melão"], situacao: "buscando" });
+    const aberta = vi.fn();
+    window.addEventListener("economia:busca-aberta", aberta);
+    const lugar = mostrar(createElement(AvaliacaoDaResposta, { idDaResposta: "trace-1" }));
+    act(() => { (lugar.querySelector('[aria-label="Não ajudou"]') as HTMLButtonElement).click(); });
+    await act(async () => { (lugar.querySelector("form") as HTMLFormElement).requestSubmit(); });
+    expect(lugar.textContent).toContain("O Miau-ricio vai procurar receitas com banana, manga e melão na web");
+    expect(aberta).toHaveBeenCalledOnce();
+    window.removeEventListener("economia:busca-aberta", aberta);
+  });
+  it("as buscas que terminaram e a pessoa não viu viram aviso", async () => {
+    const { buscasParaAvisar, tituloDoAviso } = await import("../util/buscas");
+    const base = { alimentos: ["melão"], criada_em: "2026-12-11T19:00:00Z", concluida_em: null, aviso: "", receitas: [] };
+    const receita = { titulo: "Salada de melão", usa: [], faltam: [], fonte: "Vitat", url: null, licenca: "a conferir", receita: "", lista_completa: true, comparada: false };
+    const buscas = [
+      { ...base, id: "1", situacao: "buscando" as const, vista: false },
+      { ...base, id: "2", situacao: "concluida" as const, vista: false, receitas: [receita] },
+      { ...base, id: "3", situacao: "sem_resultado" as const, vista: true },
+      { ...base, id: "4", situacao: "sem_resultado" as const, vista: false },
+    ];
+    expect(buscasParaAvisar(buscas).map((b) => b.id)).toEqual(["2", "4"]);
+    expect(tituloDoAviso(buscas[1])).toBe("🐾 O Miau-ricio achou 1 receita com melão");
+    expect(tituloDoAviso(buscas[3])).toBe("🐾 O Miau-ricio não achou receitas com melão na web");
+  });
   it("o 👎 abre os motivos", () => {
     const lugar = mostrar(createElement(AvaliacaoDaResposta, { idDaResposta: "trace-1" }));
     act(() => { (lugar.querySelector('[aria-label="Não ajudou"]') as HTMLButtonElement).click(); });
@@ -117,16 +143,52 @@ describe("Conta e receita", () => {
     limiar: 0.845,
     segundos: 3,
     sugestoes: [],
+    receitas: [{
+      numero: 1, titulo: "Torta de Chuchu", usa: ["chuchu"], faltam: ["ovo", "farinha"], fonte: "Torta de Chuchu. afrodite.json https://exemplo.test/t",
+      url: "https://exemplo.test/t", licenca: null, lista_completa: true, comparada: true,
+      receita: "Ingredientes:\n- 2 chuchus\n- ovo\n- farinha\n\nModo de preparo:\nMisture e asse.",
+    }],
   };
 
-  it("monta o arquivo da receita com a pergunta, o que falta e as fontes", async () => {
-    const { receitaEmTexto, nomeDoArquivo, temReceita } = await import("../util/receita");
-    const texto = receitaEmTexto("Tem receita com chuchu?", resposta, new Date(2026, 11, 10));
-    expect(texto).toContain("Pergunta: Tem receita com chuchu?");
-    expect(texto).toContain("- Torta de Chuchu: ovo, farinha");
-    expect(texto).toContain("[1] Torta de Chuchu. afrodite.json (https://exemplo.test/t)");
-    expect(nomeDoArquivo("Tem receita?", resposta)).toBe("receita-torta-de-chuchu.txt");
-    expect(temReceita({ ...resposta, encontrou: false })).toBe(false);
+  // specs/186-receitas-e-recibos: a receita citada abre a janela com a receita completa
+  it("a receita citada vira um cartão que abre a janela da receita", async () => {
+    const { TextoComFontes } = await import("../componentes/RespostaDoMiauricio");
+    const lugar = mostrar(createElement(TextoComFontes, { resposta, id: 1 }));
+    const cartao = lugar.querySelector(".cartao-sugestao") as HTMLButtonElement;
+    expect(cartao.textContent).toContain("[1] Torta de Chuchu");
+    expect(cartao.textContent).toContain("Faltam 2 ingredientes: ovo, farinha");
+    // com os cartões, o bloco "Ingredientes que faltam" não se repete
+    expect(lugar.querySelector(".faltando")).toBeNull();
+    act(() => cartao.click());
+    const janela = document.querySelector(".janela-receita")!;
+    expect(janela.textContent).toContain("Misture e asse.");
+    expect(janela.textContent).toContain("Baixar imagem da receita");
+  });
+
+  it("a citação [n] de uma receita também abre a janela", async () => {
+    const { TextoComFontes } = await import("../componentes/RespostaDoMiauricio");
+    const lugar = mostrar(createElement(TextoComFontes, { resposta, id: 2 }));
+    act(() => (lugar.querySelector("a.citacao") as HTMLAnchorElement).click());
+    expect(document.querySelector(".janela-receita h2")?.textContent).toBe("Torta de Chuchu");
+  });
+
+  it("a imagem da receita tem o título, o que falta, os ingredientes e a fonte", async () => {
+    const { conteudoDaImagem, nomeDaImagem, quebrarLinhas } = await import("../util/imagemDaReceita");
+    const linhas = conteudoDaImagem(resposta.receitas[0], new Date(2026, 11, 11));
+    expect(linhas[1]).toEqual({ tipo: "titulo", texto: "Torta de Chuchu" });
+    expect(linhas).toContainEqual({ tipo: "falta", texto: "🛒 Falta: ovo, farinha" });
+    expect(linhas).toContainEqual({ tipo: "falta", texto: "🛒 ovo" });
+    expect(linhas).toContainEqual({ tipo: "corpo", texto: "• 2 chuchus" });
+    expect(linhas).toContainEqual({ tipo: "nota", texto: "Torta de Chuchu. afrodite.json · https://exemplo.test/t" });
+    expect(nomeDaImagem("Torta de Chuchu")).toBe("receita-torta-de-chuchu.png");
+    expect(quebrarLinhas("um dois tres quatro", 9, (t) => t.length)).toEqual(["um dois", "tres", "quatro"]);
+  });
+
+  it("o histórico mostra o negrito sem os asteriscos", async () => {
+    const { TextoComNegrito } = await import("../componentes/HistoricoDeConversas");
+    const lugar = mostrar(createElement(TextoComNegrito, { texto: "**Loucura de Manga:** bata tudo." }));
+    expect(lugar.textContent).toBe("Loucura de Manga: bata tudo.");
+    expect(lugar.querySelector("b")?.textContent).toBe("Loucura de Manga:");
   });
 
   it("o link do e-mail volta com o aviso certo", async () => {

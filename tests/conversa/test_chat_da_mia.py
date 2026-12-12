@@ -10,11 +10,14 @@ from economia.conversa.aplicacao.conversar_com_mia import (
     AVISO_SEM_FONTE,
     TEXTO_DA_LEITURA_DEMORADA,
     TEXTO_DO_CIFRAO,
+    TEXTO_RECIBO_SEM_ITENS,
     TEXTO_SEM_FONTE,
+    TEXTO_SEM_RECIBO,
     ConversaInexistente,
     ConversarComMia,
     EstadoDaMia,
     conferir,
+    texto_dos_itens,
 )
 from economia.conversa.dominio.intencao import (
     Intencao,
@@ -256,3 +259,60 @@ def test_memoria_no_redis_com_validade_de_24_horas():
     )
     assert redis.validades[PREFIXO + conversa] == VALIDADE_S == 86400
     assert memoria.ler("outra") is None
+
+
+# --- itens do último recibo (spec 186) ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "quais sao os ingredientes que estavam na nota fiscal anexada?",
+        "quais itens estavam na nota?",
+        "o que tinha no recibo que enviei",
+    ],
+)
+def test_pedir_os_itens_da_nota(texto):
+    assert identificar_intencao(texto, False) is Intencao.VER_RECIBO
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "o que consigo fazer de receita com os itens da nota fiscal anteriormente anexada",
+        "me de receitas dos itens da nota anterior sem banana e sem manga",
+    ],
+)
+def test_receita_com_a_nota_anexada_usa_o_recibo(texto):
+    assert identificar_intencao(texto, False) is Intencao.RECEITAS_E_ALIMENTACAO
+    assert usa_o_ultimo_recibo(texto)
+
+
+def test_mia_lista_os_itens_do_ultimo_recibo_sem_llm():
+    itens = [
+        {"descricao": "BANANA CATURRA KG", "alimento": True},
+        {"descricao": "AGUA SANTA CATARINA", "alimento": False},
+    ]
+    mia, agentes = _mia(recibaldo=Recibaldo(itens=itens))
+    conversa = mia.criar_conversa()
+    _eventos(mia, conversa, "", anexo={})
+    eventos = _eventos(
+        mia, conversa, "quais sao os ingredientes que estavam na nota fiscal anexada?"
+    )
+    assert eventos[0].dados == {"agente": "recibaldo", "intencao": "ver_recibo"}
+    texto = next(e.dados for e in eventos if e.nome == "texto")
+    assert "li 2 itens, 1 deles alimento" in texto
+    assert "- 🍽️ BANANA CATURRA KG" in texto and "- AGUA SANTA CATARINA" in texto
+    blocos = next(e.dados for e in eventos if e.nome == "blocos")
+    assert blocos["documento"]["nota"]["itens"] == itens
+    assert agentes["miauricio"].perguntas == []
+
+
+def test_sem_recibo_na_conversa_a_mia_pede_a_foto():
+    mia, _ = _mia()
+    eventos = _eventos(mia, mia.criar_conversa(), "quais itens estavam na nota?")
+    assert [e.dados for e in eventos if e.nome == "texto"] == [TEXTO_SEM_RECIBO]
+
+
+def test_recibo_sem_itens_lidos():
+    assert texto_dos_itens({"nota": {"itens": []}}) == TEXTO_RECIBO_SEM_ITENS

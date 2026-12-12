@@ -138,6 +138,7 @@ class RedisDoLimite:
 @pytest.fixture
 def cenario(monkeypatch):
     from economia.api import avaliacoes
+    from economia.api.buscas_de_receitas import obter_buscar_receitas
 
     consentimentos = ConsentimentosEmMemoria()
     avaliacoes_gravadas = AvaliacoesEmMemoria()
@@ -164,6 +165,8 @@ def cenario(monkeypatch):
         )
 
     app.dependency_overrides[obter_avaliar_resposta] = avaliar
+    # a busca de receitas do 👎 (spec 186) fica de fora destes cenários
+    app.dependency_overrides[obter_buscar_receitas] = lambda: None
     _contas_em_memoria(estado)
     estado["cliente"] = TestClient(app)
     yield estado
@@ -467,7 +470,7 @@ def avalia_nao_util(cenario, motivo, comentario):
 @when("a pessoa avalia a resposta como útil")
 def avalia_util(cenario):
     _avaliar(cenario, cenario["id"], {"util": True})
-    assert cenario["http"].status_code == 204
+    assert cenario["http"].status_code == 200
 
 
 @when(parsers.parse('a pessoa avalia como útil a resposta "{id_da_resposta}"'))
@@ -482,7 +485,7 @@ def _gravada(cenario) -> AvaliacaoDaPessoa:
 
 @then("a avaliação é gravada com a pergunta, o motivo e o comentário")
 def gravada(cenario):
-    assert cenario["http"].status_code == 204
+    assert cenario["http"].status_code == 200
     avaliacao = _gravada(cenario)
     assert (avaliacao.pergunta, avaliacao.motivo, avaliacao.comentario) == (
         cenario["pergunta"],
@@ -518,7 +521,7 @@ def uma_so(cenario):
 
 @then("o comentário gravado não traz o telefone")
 def sem_telefone(cenario):
-    assert cenario["http"].status_code == 204
+    assert cenario["http"].status_code == 200
     assert "99999-0000" not in (_gravada(cenario).comentario or "")
 
 
@@ -625,7 +628,7 @@ def retreino_ligado(cenario):
     )
 )
 def fila_recebe(cenario, pergunta, comentario):
-    assert cenario["http"].status_code == 204
+    assert cenario["http"].status_code == 200
     assert cenario["fila_retreino"].jobs == [
         (RetreinoNaFilaRQ.FUNCAO, pergunta, comentario)
     ]

@@ -11,6 +11,7 @@ from economia.conversa.infraestrutura.repositorios_postgres import (
     conta,
     historico_de_conversas,
 )
+from economia.receitas.infraestrutura.buscas_postgres import busca_de_receitas
 
 
 class TabelaDaPessoa:
@@ -84,4 +85,5 @@ def lugares_da_conversa(engine: Engine) -> list:
         ContaEHistorico(engine),
         TabelaDaPessoa("consentimento", engine, consentimento),
         TabelaDaPessoa("avaliações da pessoa", engine, avaliacao_da_pessoa),
+        TabelaDaPessoa("buscas de receitas", engine, busca_de_receitas),
     ]
