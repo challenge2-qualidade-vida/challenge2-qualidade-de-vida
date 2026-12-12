@@ -26,7 +26,11 @@ from economia.leitura_documentos.aplicacao.portas_leitura import (
     ResponderDeReceitas,
 )
 from economia.leitura_documentos.dominio import resposta as regras_de_resposta
-from economia.leitura_documentos.dominio.classificacao import classificar
+from economia.leitura_documentos.dominio.classificacao import (
+    alimentos_excluidos,
+    classificar,
+    nome_generico,
+)
 from economia.leitura_documentos.dominio.interpretacao import interpretar
 from economia.leitura_documentos.dominio.nota_fiscal import (
     CategoriaDoEstabelecimento,
@@ -303,6 +307,8 @@ class AcaoDeRevisaoInvalida(ValueError):
 def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     """Aplica confirmar, corrigir ou remover; devolve a nota e se aprovou alimentos.
 
+    Com `alimento` na ação, a pessoa marca ou desmarca o item como alimento (spec 186).
+
     Quando a pessoa corrige o valor, a origem passa a ser `informado_pela_pessoa` (RN03).
     Confirmações sem alteração do valor preservam a origem original.
     Depois da revisão, os motivos do documento saem quando todos os itens foram resolvidos.
@@ -315,6 +321,7 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
     é a soma dos itens. Se algum item não tem valor, a soma é None e o total é mantido.
     """
     alimentos_aprovados = False
+    mudou_alimento = False
     remover: set[int] = set()
 
     for acao in acoes:
@@ -344,6 +351,14 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
         elif tipo != "confirmar":
             raise AcaoDeRevisaoInvalida(f"ação desconhecida: {tipo}")
 
+        # a pessoa marca ou desmarca o item como alimento (spec 186); vale mais que a regra
+        if acao.get("alimento") is not None:
+            if not isinstance(acao["alimento"], bool):
+                raise AcaoDeRevisaoInvalida("alimento deve ser verdadeiro ou falso")
+            if item.alimento != acao["alimento"]:
+                mudou_alimento = True
+            item.alimento = acao["alimento"]
+
         item.situacao = SituacaoDoItem.CONFIRMADO
         item.motivos = []
 
@@ -351,6 +366,9 @@ def aplicar_revisao(nota: NotaLida, acoes: list[dict]) -> tuple[NotaLida, bool]:
             alimentos_aprovados = True
 
     nota.itens = [i for n, i in enumerate(nota.itens) if n not in remover]
+    if mudou_alimento:
+        # com a marcação mudada, a receita é refeita com os alimentos que ficaram na nota
+        alimentos_aprovados = any(i.alimento for i in nota.itens)
 
     soma = nota.soma_dos_itens_centavos
     if soma is not None:
@@ -388,7 +406,10 @@ def perguntas_de_receita_do_recibo(pergunta: str, alimentos: list[str]) -> list[
     na resposta da própria leitura. Serviço da aplicação para outros contextos: a conversa
     não importa o domínio daqui.
     """
+    excluidos = set(alimentos_excluidos(pergunta))
+    restantes = [a for a in alimentos if nome_generico(a) not in excluidos]
     return [
         regras_de_resposta.pergunta_para_o_miau_ricio(pergunta, lista)
-        for lista in combinacoes_para_receita(alimentos)
+        for lista in combinacoes_para_receita(restantes)
+        if regras_de_resposta.nomes_genericos(pergunta, lista)
     ]

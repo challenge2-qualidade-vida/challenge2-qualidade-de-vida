@@ -63,13 +63,14 @@ class Recibaldo:
     """Fila e estado do documento: a leitura termina depois de `consultas_ate_ler`."""
 
     def __init__(
-        self, status_final="concluido", consultas_ate_ler=2, alimentos=None
+        self, status_final="concluido", consultas_ate_ler=2, alimentos=None, itens=None
     ) -> None:
         self.encaminhados: list[tuple] = []
         self.consultas = 0
         self.status_final = status_final
         self.consultas_ate_ler = consultas_ate_ler
         self.alimentos = alimentos or []
+        self.itens = itens or []
 
     def encaminhar(self, anexo, pergunta, identificador):
         self.encaminhados.append((anexo, pergunta, identificador))
@@ -84,6 +85,7 @@ class Recibaldo:
             "status": self.status_final,
             "resposta": "Li uma nota fiscal de mercado, com 6 itens.",
             "alimentos": self.alimentos,
+            "nota": {"itens": self.itens},
         }
 
     def perguntas_de_receita(self, documento_id, texto):

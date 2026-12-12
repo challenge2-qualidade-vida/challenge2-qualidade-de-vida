@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { conferirEnvioFalso, consultaFalsa, documentoFalso, envioFalso, revisaoFalsa } from "./exemplos/documentos";
 import { ResultadoDoEnvio } from "../telas/Documento";
 import {
-  ACEITA, AVISO_DO_PDF, MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, PDF_DISPONIVEL, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar, avisoDaEtapa,
+  ACEITA, AVISO_DO_PDF, MENSAGEM_DE_DEMORA, MENSAGEM_DE_REVISAO, PDF_DISPONIVEL, acoesDaRevisao, acompanharDocumento, alimentoNaTela, alimentosParaConfirmar, alternarAlimento, avisoDaEtapa,
   centavosDoTexto, etapasAlcancadas, itensDaNota, mimeDoArquivo, nomeDoMes, problemaDoEnvio, quantidade, terminou,
   textoDoGasto, textoDoMotivo,
   type AcaoNaRevisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -399,5 +399,30 @@ describe("Erro da API", () => {
   });
   it("recusa arquivo vazio com 422, como a #92", () => {
     expect(enviar("Quanto gastei?", arquivo("vazio.png", "image/png", 0)).status).toBe(422);
+  });
+});
+
+// specs/186-receitas-e-recibos: a pessoa marca ou desmarca um item como alimento na revisão.
+describe("marcar alimento na revisão", () => {
+  const melao = { indice: 0, descricao: "MELAO VALENCIANO KG", alimento: false } as ItemDaNota;
+  const banana = { indice: 1, descricao: "BANANA KG", alimento: true } as ItemDaNota;
+
+  it("marca um item que a leitura não reconheceu e manda a marcação na revisão", () => {
+    const decisao = alternarAlimento(melao);
+    expect(decisao).toEqual({ acao: "confirmar", alimento: true });
+    expect(alimentoNaTela(melao, decisao!)).toBe(true);
+    expect(acoesDaRevisao({ 0: decisao! })).toEqual({ acoes: [{ indice: 0, acao: "confirmar", alimento: true }] });
+  });
+
+  it("desmarca um alimento e, tocando de novo, desfaz a decisão", () => {
+    const decisao = alternarAlimento(banana);
+    expect(decisao).toEqual({ acao: "confirmar", alimento: false });
+    expect(alternarAlimento(banana, decisao!)).toBeNull();
+  });
+
+  it("junta a marcação com a correção do item", () => {
+    const corrigindo = { acao: "corrigir" as const, descricao: "MELAO", valor: "" };
+    const decisao = alternarAlimento(melao, corrigindo);
+    expect(acoesDaRevisao({ 0: decisao! })).toEqual({ acoes: [{ indice: 0, acao: "corrigir", descricao: "MELAO", alimento: true }] });
   });
 });

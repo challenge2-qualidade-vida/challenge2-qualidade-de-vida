@@ -140,14 +140,19 @@ def pergunta_para_o_miau_ricio(pergunta: str, alimentos: list[str]) -> str:
 
 
 def nomes_genericos(pergunta: str, alimentos: list[str]) -> list[str]:
-    """Nomes genéricos dos alimentos da nota mais os citados na pergunta, sem repetir."""
+    """Nomes genéricos dos alimentos da nota mais os citados na pergunta, sem repetir.
+
+    Os que a pessoa tirou ("sem banana") ficam de fora (spec 186).
+    """
     from economia.leitura_documentos.dominio.classificacao import (
         alimentos_citados,
+        alimentos_excluidos,
         nome_generico,
     )
 
+    excluidos = set(alimentos_excluidos(pergunta))
     nomes: list[str] = []
     for nome in [nome_generico(a) for a in alimentos] + alimentos_citados(pergunta):
-        if nome not in nomes:
+        if nome not in nomes and nome not in excluidos:
             nomes.append(nome)
     return nomes

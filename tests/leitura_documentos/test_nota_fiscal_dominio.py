@@ -278,7 +278,7 @@ def test_nome_generico(descricao, generico):
 def test_alimentos_citados_na_pergunta():
     assert alimentos_citados("O que posso cozinhar com isso e arroz e FEIJÃO?") == [
         "arroz",
-        "feijao",
+        "feijão",
     ]
 
 

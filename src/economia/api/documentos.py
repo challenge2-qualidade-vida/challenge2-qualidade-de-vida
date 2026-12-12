@@ -409,6 +409,10 @@ class AcaoNaRevisao(BaseModel):
     acao: Literal["confirmar", "corrigir", "remover"]
     valor_total_centavos: int | None = Field(default=None, ge=0)
     descricao: str | None = None
+    alimento: bool | None = Field(
+        default=None,
+        description="Marca (true) ou desmarca (false) o item como alimento (spec 186)",
+    )
 
 
 class RevisaoDaNota(BaseModel):

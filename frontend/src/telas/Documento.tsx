@@ -12,7 +12,7 @@ import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
 import { GatoVivo } from "../componentes/GatoVivo";
 import {
-  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentosParaConfirmar,
+  ACEITA, PDF_DISPONIVEL, ETAPAS, MENSAGEM_DE_DEMORA, PASSOS_DO_DOCUMENTO, acoesDaRevisao, acompanharDocumento, alimentoNaTela, alimentosParaConfirmar, alternarAlimento,
   avisoDaEtapa, avisoEhAlerta, etapasAlcancadas, itensDaNota, lido, mimeDoArquivo, precisaConferir, problemaDoEnvio,
   quantidade, rotuloDaCategoria, tamanhoDoArquivo, textoDoGasto, textoDoMotivo, tipoDoArquivo,
   type AcaoNaRevisao, type Decisao, type ItemDaNota, type ResultadoDoDocumento,
@@ -51,11 +51,21 @@ function LinhaDoItem({ item, decisao, aoDecidir, comRevisao }: {
   // Itens lidos com confiança alta também podem ser editados (spec 180, fase 2c).
   const editando = decisao?.acao === "corrigir";
   const editar = () => aoDecidir(editando ? null : { acao: "corrigir", descricao: item.descricao, valor: "" });
+  const alimento = alimentoNaTela(item, decisao);
+  // Item a conferir: a marcação vale depois de a pessoa dizer que ele está certo ou corrigi-lo.
+  const podeMarcar = comRevisao && (!conferir || decisao?.acao === "confirmar" || decisao?.acao === "corrigir");
   return (
     <>
-      <tr data-revisar={conferir} data-indice={item.indice}>
+      <tr data-revisar={conferir} data-indice={item.indice} data-alimento={alimento}>
         <td>
-          {item.alimento && <span title="alimento" aria-label="alimento">🍽️ </span>}
+          {podeMarcar ? (
+            <button type="button" className="chip chip-alimento" data-acao="alimento" aria-pressed={alimento}
+              aria-label={alimento ? `${item.descricao} é alimento: toque para desmarcar` : `Marcar ${item.descricao} como alimento`}
+              title={alimento ? "Alimento: vai para a receita. Toque para desmarcar." : "Não é alimento. Toque para marcar."}
+              onClick={() => aoDecidir(alternarAlimento(item, decisao))}>
+              {alimento ? "🍽️" : "➕"}
+            </button>
+          ) : alimento && <span title="alimento" aria-label="alimento">🍽️ </span>}
           {item.descricao}
           {item.desconto_centavos > 0 && <span className="fonte">{`desconto de ${reais(item.desconto_centavos)}`}</span>}
         </td>
@@ -221,7 +231,7 @@ export function ResultadoDoEnvio({ resultado, demorou = false, aoRevisar, aoTroc
             <p className="nota">Os itens marcados para conferir tiveram algum problema na leitura. Confira na nota e diga se estão certos, corrija ou remova.</p>
           )}
           {aoRevisar && itens.some((i) => !precisaConferir(i)) && (
-            <p className="nota">Algum item lido está errado? Use ✏️ Editar para corrigir a descrição ou o valor.</p>
+            <p className="nota">Algum item lido está errado? Use ✏️ Editar para corrigir a descrição ou o valor. Toque em 🍽️ ou ➕ para marcar o que é alimento e vai para a receita.</p>
           )}
           {erroDaRevisao && <p id="erro-revisao" className="erro" role="alert">{erroDaRevisao}</p>}
           {aoRevisar && Object.keys(decisoes).length > 0 && (

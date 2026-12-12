@@ -242,6 +242,12 @@ def test_empate_vem_primeiro_a_receita_com_menos_ingredientes_faltando(trecho):
     assert "Ingredientes que faltam:" in resposta.texto
     assert "- Título torta [2]: farinha, leite" in resposta.texto
     assert "- Título omelete [1]: nenhum" in resposta.texto
+    # spec 186: cada receita citada vai com o que a pessoa tem e o que falta
+    citadas = {s.receita.trecho.id: s for s in resposta.receitas_citadas}
+    assert citadas["omelete"].usa == ("ovo", "cenoura")
+    assert citadas["omelete"].faltam == ()
+    assert citadas["torta"].faltam == ("farinha", "leite")
+    assert all(s.comparada for s in resposta.receitas_citadas)
 
 
 def test_fora_da_tolerancia_vale_o_score(trecho):
@@ -727,3 +733,14 @@ def test_lista_incompleta_vai_por_ultimo_e_sai_marcada(trecho):
         ("frita", True),
         ("batata", False),
     ]
+
+
+def test_receita_citada_sem_ingredientes_da_pessoa_nao_e_comparada(trecho):
+    recuperados = [recuperado(trecho, "omelete", 0.9, ingredientes=("ovo", "sal"))]
+    caso, _ = criar_com_desempate(
+        recuperados, {"ingredientes_pt": [], "ingredientes_en": []}, resposta="[1]"
+    )
+    resposta = caso.responder("como faço uma omelete?")
+    assert [s.receita.trecho.id for s in resposta.receitas_citadas] == ["omelete"]
+    assert resposta.receitas_citadas[0].comparada is False
+    assert resposta.receitas_citadas[0].usa == ()

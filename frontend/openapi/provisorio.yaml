@@ -281,7 +281,34 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/AvaliacaoDaPessoa" }
       responses:
-        "204": { description: Avaliação registrada }
+        "200":
+          description: Avaliação registrada; o 👎 numa receita pode abrir uma busca na web (spec 186)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoDaAvaliacao" }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /buscas-de-receitas:
+    get:
+      summary: As buscas de receitas da pessoa nos últimos 3 dias (RN26, spec 186)
+      parameters:
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Da mais nova para a mais antiga
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/BuscaDeReceitas" } }
+        default: { $ref: "#/components/responses/Problema" }
+
+  /buscas-de-receitas/{busca_id}/vista:
+    post:
+      summary: A pessoa viu o resultado da busca
+      parameters:
+        - { name: busca_id, in: path, required: true, schema: { type: string } }
+        - { name: X-Identificador-Anonimo, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Busca marcada como vista }
         default: { $ref: "#/components/responses/Problema" }
 
 components:
@@ -362,6 +389,7 @@ components:
           type: object
           properties:
             receitas: { oneOf: [{ $ref: "#/components/schemas/RespostaDaPergunta" }, { type: "null" }] }
+            blocos: { oneOf: [{ $ref: "#/components/schemas/BlocosDaMia" }, { type: "null" }], description: "Resposta da Mia (spec 186: o histórico mostra como no chat)" }
 
     PerfilDeLeitura:
       type: string
@@ -495,6 +523,7 @@ components:
         acao: { type: string, enum: [confirmar, corrigir, remover] }
         descricao: { type: string }
         valor_total_centavos: { type: integer, minimum: 0 }
+        alimento: { type: [boolean, "null"], description: "Marca (true) ou desmarca (false) o item como alimento (spec 186)" }
 
     RevisaoDaNota:
       type: object
@@ -555,6 +584,36 @@ components:
         fonte: { type: [integer, "null"] }
         resumo: { type: string }
 
+    BuscaAberta:
+      type: object
+      required: [id, alimentos, situacao]
+      properties:
+        id: { type: string }
+        alimentos: { type: array, items: { type: string } }
+        situacao: { $ref: "#/components/schemas/SituacaoDaBusca" }
+
+    SituacaoDaBusca:
+      type: string
+      enum: [buscando, concluida, sem_resultado]
+
+    ResultadoDaAvaliacao:
+      type: object
+      properties:
+        busca_de_receitas: { oneOf: [{ $ref: "#/components/schemas/BuscaAberta" }, { type: "null" }] }
+
+    BuscaDeReceitas:
+      type: object
+      required: [id, alimentos, situacao, criada_em, concluida_em, vista, receitas, aviso]
+      properties:
+        id: { type: string }
+        alimentos: { type: array, items: { type: string } }
+        situacao: { $ref: "#/components/schemas/SituacaoDaBusca" }
+        criada_em: { type: string, format: date-time }
+        concluida_em: { type: [string, "null"], format: date-time }
+        vista: { type: boolean }
+        receitas: { type: array, items: { $ref: "#/components/schemas/SugestaoDeReceita" } }
+        aviso: { type: string, description: "Receita da web, ainda não revisada pela equipe" }
+
     SugestaoDeReceita:
       type: object
       required: [titulo, usa, faltam, fonte, url, licenca, receita, lista_completa]
@@ -567,6 +626,8 @@ components:
         licenca: { type: [string, "null"] }
         receita: { type: string, description: "Texto da receita na base: ingredientes e modo de preparo" }
         lista_completa: { type: boolean, description: "Falso quando a lista de ingredientes da base não permite contar o que falta" }
+        comparada: { type: boolean, description: "Falso quando a pessoa não disse quais ingredientes tem (spec 186)" }
+        numero: { type: [integer, "null"], description: "Número da fonte da receita na resposta, se citada (spec 186)" }
 
     RespostaDaPergunta:
       type: object
@@ -584,6 +645,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SugestaoDeReceita" }
           description: "Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso)"
+        receitas:
+          type: array
+          items: { $ref: "#/components/schemas/SugestaoDeReceita" }
+          description: "As receitas citadas na resposta, com o texto completo (spec 186)"
         id_da_resposta: { type: [string, "null"], description: "Para a pessoa avaliar a resposta" }
 
     TermoDeConsentimento:
@@ -637,7 +702,7 @@ components:
 
     IntencaoDaMia:
       type: string
-      enum: [ler_recibo, verificar_alegacao, ver_gastos, receitas_e_alimentacao]
+      enum: [ler_recibo, ver_recibo, verificar_alegacao, ver_gastos, receitas_e_alimentacao]
 
     BlocosDaMia:
       type: object

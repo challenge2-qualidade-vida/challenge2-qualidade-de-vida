@@ -725,7 +725,87 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Avaliação registrada */
+                /** @description Avaliação registrada; o 👎 numa receita pode abrir uma busca na web (spec 186) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultadoDaAvaliacao"];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buscas-de-receitas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** As buscas de receitas da pessoa nos últimos 3 dias (RN26, spec 186) */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Da mais nova para a mais antiga */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BuscaDeReceitas"][];
+                    };
+                };
+                default: components["responses"]["Problema"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/buscas-de-receitas/{busca_id}/vista": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A pessoa viu o resultado da busca */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Identificador-Anonimo": string;
+                };
+                path: {
+                    busca_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Busca marcada como vista */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -790,6 +870,8 @@ export interface components {
             expira_em: string;
             dados: {
                 receitas?: components["schemas"]["RespostaDaPergunta"] | null;
+                /** @description Resposta da Mia (spec 186: o histórico mostra como no chat) */
+                blocos?: components["schemas"]["BlocosDaMia"] | null;
             };
         };
         /** @enum {string} */
@@ -893,6 +975,8 @@ export interface components {
             acao: "confirmar" | "corrigir" | "remover";
             descricao?: string;
             valor_total_centavos?: number;
+            /** @description Marca (true) ou desmarca (false) o item como alimento (spec 186) */
+            alimento?: boolean | null;
         };
         RevisaoDaNota: {
             itens: components["schemas"]["AcaoNaRevisao"][];
@@ -943,6 +1027,29 @@ export interface components {
             fonte: number | null;
             resumo: string;
         };
+        BuscaAberta: {
+            id: string;
+            alimentos: string[];
+            situacao: components["schemas"]["SituacaoDaBusca"];
+        };
+        /** @enum {string} */
+        SituacaoDaBusca: "buscando" | "concluida" | "sem_resultado";
+        ResultadoDaAvaliacao: {
+            busca_de_receitas?: components["schemas"]["BuscaAberta"] | null;
+        };
+        BuscaDeReceitas: {
+            id: string;
+            alimentos: string[];
+            situacao: components["schemas"]["SituacaoDaBusca"];
+            /** Format: date-time */
+            criada_em: string;
+            /** Format: date-time */
+            concluida_em: string | null;
+            vista: boolean;
+            receitas: components["schemas"]["SugestaoDeReceita"][];
+            /** @description Receita da web, ainda não revisada pela equipe */
+            aviso: string;
+        };
         SugestaoDeReceita: {
             titulo: string;
             /** @description Ingredientes da pessoa que a receita usa */
@@ -957,6 +1064,10 @@ export interface components {
             receita: string;
             /** @description Falso quando a lista de ingredientes da base não permite contar o que falta */
             lista_completa: boolean;
+            /** @description Falso quando a pessoa não disse quais ingredientes tem (spec 186) */
+            comparada?: boolean;
+            /** @description Número da fonte da receita na resposta, se citada (spec 186) */
+            numero?: number | null;
         };
         RespostaDaPergunta: {
             texto: string;
@@ -970,6 +1081,8 @@ export interface components {
             segundos: number;
             /** @description Receitas mais próximas quando nenhuma usa todos os ingredientes (só com encontrou falso) */
             sugestoes: components["schemas"]["SugestaoDeReceita"][];
+            /** @description As receitas citadas na resposta, com o texto completo (spec 186) */
+            receitas?: components["schemas"]["SugestaoDeReceita"][];
             /** @description Para a pessoa avaliar a resposta */
             id_da_resposta?: string | null;
         };
@@ -1007,7 +1120,7 @@ export interface components {
         /** @enum {string} */
         AgenteDaMia: "mia" | "miauricio" | "recibaldo" | "cifrao";
         /** @enum {string} */
-        IntencaoDaMia: "ler_recibo" | "verificar_alegacao" | "ver_gastos" | "receitas_e_alimentacao";
+        IntencaoDaMia: "ler_recibo" | "ver_recibo" | "verificar_alegacao" | "ver_gastos" | "receitas_e_alimentacao";
         BlocosDaMia: {
             agente: components["schemas"]["AgenteDaMia"];
             intencao: components["schemas"]["IntencaoDaMia"];
