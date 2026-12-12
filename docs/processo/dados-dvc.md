@@ -9,8 +9,11 @@ Os arquivos grandes de dados ficam no DagsHub, versionados pelo [DVC](https://dv
 | `data/raw/` (receitas e orientação usadas na indexação do Miau-ricio) | DVC | `data/raw.dvc` |
 | PDFs da base de conhecimento: `artigos-cientificos/`, `composicao-nutricional/`, `orientacao-alimentar/` e `seguranca-alimentar/` | DVC | `data/base-conhecimento/<pasta>.dvc` |
 | Conjunto anonimizado do benchmark de OCR | DVC | `data/benchmark_ocr_anonimizado.dvc` |
+| Receitas da web da esteira do retreino (`data/base-conhecimento/receitas-web/`) | DVC, gravadas pelo `worker-retreino` (decisão de 11/12/2026) | `data/base-conhecimento/receitas-web.dvc`, levado ao Git pelo PR do `promover-colecao` |
 | `fontes.json`, `FONTES.md` e `evidencias-licencas/` da base de conhecimento | Git | — |
 | `data/avaliacao/` (conjuntos de perguntas e casos, resultados e linha de base) | Git | — |
+
+As receitas da web não passam por revisão humana: a esteira do retreino grava cada versão com `dvc add` no servidor, envia ao DagsHub quando a coleção passa na avaliação e vai para o canário, e abre o PR do ponteiro quando alguém promove a coleção à produção. Para ter na sua máquina a versão da produção, basta `git pull` e `dvc pull data/base-conhecimento/receitas-web.dvc`. O fluxo completo está no [guia do Airflow](airflow.md).
 
 `data/avaliacao/` fica no Git porque os testes de unidade, o workflow Avaliação e a documentação leem os JSONs direto do repositório. As fotos originais de notas fiscais não vão para nenhum remoto (RN30).
 

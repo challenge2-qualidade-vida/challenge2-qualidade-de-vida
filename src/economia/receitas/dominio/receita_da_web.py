@@ -4,7 +4,9 @@ A extração lê os dados no formato `schema.org/Recipe`: o JSON-LD que a págin
 sites sem ele, as seções "Ingredientes" e "Modo de preparo" do texto, lidas pela infraestrutura.
 O LLM nunca escreve a receita. Uma página sem esses dados, ou com a receita incompleta, é
 descartada com o motivo. A licença declarada pela página é guardada como veio; sem ela, fica
-"a conferir", e a receita só entra na base depois que uma pessoa conferir (RN10).
+"não declarada". Desde 11/12/2026 nenhuma pessoa confere a licença: a receita entra na base
+candidata, e quem decide se ela fica é a avaliação e o canário (spec 179). A fonte vai sempre
+junto (RN10).
 """
 
 import re
@@ -13,7 +15,9 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-LICENCA_A_CONFERIR = "a conferir"
+LICENCA_NAO_DECLARADA = "não declarada"
+# arquivos gravados antes de 11/12/2026, quando a licença era conferida por uma pessoa
+LICENCA_ANTIGA_SEM_CONFERENCIA = "a conferir"
 MAXIMO_DE_PASSOS = 40
 MAXIMO_DE_INGREDIENTES = 60
 
@@ -29,7 +33,7 @@ class ReceitaDaWeb:
     modo_de_preparo: tuple[str, ...]
     url: str
     site: str
-    licenca: str = LICENCA_A_CONFERIR
+    licenca: str = LICENCA_NAO_DECLARADA
     lacuna: tuple[str, ...] = ()
     extraida_em: str = ""
     autor: str | None = field(default=None, compare=False)
@@ -43,8 +47,12 @@ class ReceitaDaWeb:
         return f"{slug(self.site)}--{slug(self.titulo)}.json"
 
     @property
-    def licenca_conferida(self) -> bool:
-        return bool(self.licenca.strip()) and self.licenca != LICENCA_A_CONFERIR
+    def licenca_declarada(self) -> bool:
+        """Se a página declarou uma licença. Só informa: não decide se a receita entra."""
+        return bool(self.licenca.strip()) and self.licenca not in (
+            LICENCA_NAO_DECLARADA,
+            LICENCA_ANTIGA_SEM_CONFERENCIA,
+        )
 
     def para_dict(self) -> dict:
         return {
@@ -72,7 +80,11 @@ class ReceitaDaWeb:
             modo_de_preparo=tuple(dados["modo_de_preparo"]),
             url=fonte["url"],
             site=fonte["instituicao"],
-            licenca=fonte.get("licenca") or LICENCA_A_CONFERIR,
+            licenca=(
+                LICENCA_NAO_DECLARADA
+                if fonte.get("licenca") in (None, "", LICENCA_ANTIGA_SEM_CONFERENCIA)
+                else fonte["licenca"]
+            ),
             lacuna=tuple(dados.get("lacuna", ())),
             extraida_em=dados.get("extraida_em", ""),
             autor=fonte.get("autor"),
@@ -133,7 +145,7 @@ def _licenca(objeto: dict, licenca_da_pagina: str | None) -> str:
     licenca = objeto.get("license") or licenca_da_pagina
     if isinstance(licenca, dict):
         licenca = licenca.get("url") or licenca.get("name")
-    return _limpar(licenca) or LICENCA_A_CONFERIR
+    return _limpar(licenca) or LICENCA_NAO_DECLARADA
 
 
 def _autor(objeto: dict) -> str | None:

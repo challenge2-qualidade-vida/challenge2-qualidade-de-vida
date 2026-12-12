@@ -133,7 +133,8 @@ def test_postgres_da_conversa_apaga_historico_antes_da_conta():
     from economia.conversa.infraestrutura.exclusao_postgres import lugares_da_conversa
 
     engine = Engine()
-    conta_e_historico, consentimento, avaliacoes = lugares_da_conversa(engine)
+    conta_e_historico, consentimento, avaliacoes, buscas = lugares_da_conversa(engine)
+    assert buscas.nome == "buscas de receitas"
 
     assert conta_e_historico.apagar(PESSOA) == 4
     assert consentimento.apagar(PESSOA) == 2

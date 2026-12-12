@@ -1,4 +1,4 @@
-"""Issue e PR de revisão das receitas da web pela API REST do GitHub (spec 179).
+"""Issues e o PR do ponteiro do DVC da esteira do retreino pela API REST do GitHub (spec 179).
 
 O commit sai de uma vez, pela API de dados do Git (árvore, commit e ramo), a partir da
 `develop`. Usa só a biblioteca padrão. O token fica no Secret `retreino-segredos` do k3s e
@@ -51,13 +51,6 @@ class RevisaoNoGitHub:
                 return json.loads(resposta.read() or b"null")
         except urllib.error.HTTPError as erro:
             raise FalhaNoGitHub(f"{metodo} {caminho}: {erro.code}") from erro
-
-    def pr_aberto(self, final_do_ramo: str) -> str | None:
-        prs = self._pedir("GET", f"/pulls?state=open&base={self._base}&per_page=100")
-        for pr in prs or []:
-            if pr["head"]["ref"].endswith(final_do_ramo):
-                return pr["html_url"]
-        return None
 
     def abrir_issue(self, titulo: str, corpo: str, rotulos: Sequence[str]) -> int:
         issue = self._pedir(

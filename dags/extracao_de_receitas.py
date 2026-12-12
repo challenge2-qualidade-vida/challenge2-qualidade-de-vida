@@ -3,11 +3,16 @@
 A captura no Langfuse (#178), o 👎 de uma receita (spec 180) ou uma pessoa disparam a DAG com
 um **pedido de extração** no `conf`. Ela tem dois modos:
 
-- `extrair`: ler_pedido → buscar_na_web → extrair_receitas → abrir_revisao. Termina com um PR
-  para a `develop` com as receitas, que uma pessoa confere (licença e receita, RN10).
-- `indexar` (disparado pela DAG `base_de_receitas` quando a base muda, depois do merge):
-  ler_pedido → reindexar → avaliar_e_promover. A base vai para uma coleção nova; aprovada na
-  avaliação, ela vai para o alias do canário; reprovada, abre uma issue.
+- `extrair`: ler_pedido → buscar_na_web → extrair_receitas → gravar_na_base →
+  tem_receitas_novas → reindexar_receitas_novas → avaliar_receitas_novas. Sem revisão humana
+  (decisão de 11/12/2026): as receitas entram na pasta da base, a versão fica no DVC, e a
+  avaliação e o canário decidem se ela fica. Sem receita nova, para no tem_receitas_novas.
+- `indexar` (disparado pela DAG `base_de_receitas` quando a base do servidor muda):
+  ler_pedido → reindexar → avaliar_e_promover.
+
+Nos dois modos, a base vai para uma coleção nova; aprovada na avaliação, ela vai para o alias
+do canário e a versão dos dados para o DagsHub; reprovada, a pasta volta à versão em uso e
+abre uma issue. A promoção para a produção é manual (`promover-colecao`).
 
 Cada etapa roda no `worker-retreino` (fila `retreino`), por `esteira_no_worker.no_worker`.
 
@@ -58,14 +63,30 @@ def extracao_de_receitas():
         return no_worker("etapa_extrair", busca["candidatas"], tempo_limite_s=900)
 
     @task
-    def abrir_revisao(extracao: dict) -> dict:
+    def gravar_na_base(extracao: dict) -> dict:
         from esteira_no_worker import no_worker
 
         return no_worker(
-            "etapa_abrir_revisao",
-            extracao["receitas"],
-            extracao["descartes"],
-            tempo_limite_s=300,
+            "etapa_gravar_na_base", extracao["receitas"], tempo_limite_s=600
+        )
+
+    @task.short_circuit
+    def tem_receitas_novas(gravacao: dict) -> bool:
+        print(f"Receitas novas na base: {len(gravacao['novas'])}")
+        return bool(gravacao["novas"])
+
+    @task(task_id="reindexar_receitas_novas")
+    def reindexar_receitas_novas() -> dict:
+        from esteira_no_worker import no_worker
+
+        return no_worker("etapa_reindexar", tempo_limite_s=4 * 3600)
+
+    @task(task_id="avaliar_receitas_novas")
+    def avaliar_receitas_novas(reindexacao: dict) -> dict:
+        from esteira_no_worker import no_worker
+
+        return no_worker(
+            "etapa_avaliar_e_promover", reindexacao["colecao"], tempo_limite_s=2 * 3600
         )
 
     @task
@@ -86,7 +107,10 @@ def extracao_de_receitas():
     modo = escolher_modo(pedido)
     busca = buscar_na_web(pedido)
     modo >> busca
-    abrir_revisao(extrair_receitas(busca))
+    novas = tem_receitas_novas(gravar_na_base(extrair_receitas(busca)))
+    reindexacao_das_novas = reindexar_receitas_novas()
+    novas >> reindexacao_das_novas
+    avaliar_receitas_novas(reindexacao_das_novas)
     reindexacao = reindexar()
     modo >> reindexacao
     avaliar_e_promover(reindexacao)

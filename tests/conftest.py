@@ -78,3 +78,22 @@ class PromptsFalsos:
 @pytest.fixture
 def prompts_falsos():
     return PromptsFalsos()
+
+
+@pytest.fixture(autouse=True)
+def sem_dvc_real(monkeypatch, tmp_path):
+    """Nenhum teste roda o DVC de verdade nem grava receitas e manifestos no repositório.
+
+    A esteira do retreino usa o DVC na pasta de dados (spec 179); aqui ela fica num diretório
+    temporário, e o versionamento só funciona onde o teste passa um falso.
+    """
+    from economia.worker import esteira_de_receitas as etapas
+
+    def sem_versionamento():
+        raise AssertionError("Este teste não passou um versionamento falso do DVC.")
+
+    monkeypatch.setattr(etapas, "_versionamento", sem_versionamento)
+    monkeypatch.setattr(
+        etapas, "_pasta_das_receitas", lambda: tmp_path / "receitas-web"
+    )
+    monkeypatch.setattr(etapas, "PASTA_DOS_MANIFESTOS", tmp_path / "manifestos")

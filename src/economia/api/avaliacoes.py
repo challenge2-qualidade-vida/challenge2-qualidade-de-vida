@@ -9,9 +9,14 @@ import uuid
 from functools import cache
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from economia.api.buscas_de_receitas import (
+    BuscaAberta,
+    abrir_busca,
+    obter_buscar_receitas,
+)
 from economia.api.consentimento import SEM_IDENTIFICADOR, exigir_consentimento
 from economia.api.evidencias import RotaComProblemDetails
 from economia.compartilhado.configuracao import obter_configuracao
@@ -20,6 +25,7 @@ from economia.conversa.aplicacao.avaliar_resposta import (
     RegistroDeRespostas,
     RespostaDesconhecida,
     emitir_resposta,
+    pede_retreino,
 )
 from economia.conversa.dominio.avaliacao_da_pessoa import (
     TAMANHO_MAXIMO_DO_COMENTARIO,
@@ -133,21 +139,28 @@ class AvaliacaoEnviada(BaseModel):
     )
 
 
+class ResultadoDaAvaliacao(BaseModel):
+    busca_de_receitas: BuscaAberta | None = Field(
+        default=None,
+        description="A busca de receitas aberta pelo 👎 (RN26, spec 186), se houver",
+    )
+
+
 @roteador.post(
     "/api/v1/respostas/{id_da_resposta}/avaliacao",
     tags=["avaliação da pessoa"],
     summary="A pessoa diz se a resposta foi útil",
-    status_code=204,
     dependencies=[Depends(exigir_consentimento)],
 )
 def avaliar(
     id_da_resposta: str,
     avaliacao: AvaliacaoEnviada,
     caso: Annotated[Any, Depends(obter_avaliar_resposta)],
+    buscas: Annotated[Any, Depends(obter_buscar_receitas)],
     identificador_anonimo: Annotated[
         str | None, Header(alias="X-Identificador-Anonimo")
     ] = None,
-) -> Response:
+) -> ResultadoDaAvaliacao:
     pessoa = IdentificadorAnonimo.ler(identificador_anonimo)
     if pessoa is None:
         raise HTTPException(status_code=422, detail=SEM_IDENTIFICADOR)
@@ -172,4 +185,8 @@ def avaliar(
             "motivo": gravada.motivo.value if gravada.motivo else None,
         },
     )
-    return Response(status_code=204)
+    busca = None
+    if pede_retreino(gravada):
+        # o 👎 numa resposta do Miau-ricio também abre a busca na web para a pessoa
+        busca = abrir_busca(buscas, pessoa.valor, gravada.pergunta, gravada.comentario)
+    return ResultadoDaAvaliacao(busca_de_receitas=busca)

@@ -412,6 +412,38 @@ class ResponderPergunta:
                 if r.trecho.id in faltando
             ),
             recuperados=tuple(recuperados),
+            receitas_citadas=self.detalhar(usados, disponiveis, faltando),
+        )
+
+    def detalhar(
+        self,
+        usados: Sequence[TrechoRecuperado],
+        disponiveis: IngredientesDaPergunta,
+        faltando: dict[str, tuple[str, ...]],
+    ) -> tuple[SugestaoDeReceita, ...]:
+        """Cada receita citada com o que a pessoa tem e o que falta (spec 186, RN01).
+
+        Sem os ingredientes da pessoa na pergunta, a receita vai sem a comparação.
+        """
+        comparada = bool(disponiveis.ingredientes_pt or disponiveis.ingredientes_en)
+        return tuple(
+            SugestaoDeReceita(
+                r,
+                tuple(
+                    ingredientes_usados(
+                        r.trecho.ingredientes,
+                        disponiveis.no_idioma(r.trecho.idioma),
+                        r.trecho.idioma,
+                    )
+                )
+                if comparada
+                else (),
+                tuple(faltando.get(r.trecho.id, ())),
+                lista_confiavel(r.trecho.ingredientes),
+                comparada,
+            )
+            for r in usados
+            if r.trecho.tipo is TipoDeTrecho.RECEITA
         )
 
     def sugerir(

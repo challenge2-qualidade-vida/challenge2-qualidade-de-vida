@@ -3,22 +3,21 @@
 // (RN14) e manda tudo por SSE. Cada resposta mostra o que o gato devolveu: a receita com as
 // fontes, o veredito ou a nota lida, que a pessoa revisa ali mesmo (RN09).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
-import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, exigir } from "../api/cliente";
 import { mensagemDoProblema, ProblemaDaApi } from "../api/problemas";
 import { enviarMensagem } from "../api/sse";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
+import { TextoComFontes } from "../componentes/RespostaDoMiauricio";
 import { useNavegacao } from "../estado/navegacao";
 import { ACEITA, mimeDoArquivo, tamanhoDoArquivo, type AcaoNaRevisao, type ResultadoDoDocumento } from "../util/documentos";
-import { separarNegrito } from "../util/citacoes";
+import { paragrafos, separarNegrito } from "../util/citacoes";
 import { identificadorAnonimo } from "../util/identificadores";
 import {
   MENSAGEM_DO_ARRASTE, NOMES_DOS_AGENTES, PASSOS_DA_MIA, RESPOSTA_INICIAL, SUGESTOES_DA_MIA, aplicarEvento, arquivoSolto, arrastaArquivo,
   avisoParaMostrar, fotoDoAgente, mostrarReceitasComFontes, problemaDoAnexo, situacaoDaResposta, type RespostaDaMia,
 } from "../util/mia";
-import { TextoComFontes } from "./Conversa";
 import { ResultadoDoEnvio, revisarDocumento } from "./Documento";
 import { VereditoDaVerificacao } from "./Verificar";
 
@@ -30,7 +29,7 @@ interface Mensagem {
 }
 
 /** O que o gato devolveu, já conferido pela Mia. */
-export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
+export function CorpoDaResposta({ resposta, id, aoRevisar }: {
   resposta: RespostaDaMia; id: number; aoRevisar?: (documentoId: string, acoes: AcaoNaRevisao[]) => Promise<void>; pergunta?: string;
 }) {
   const { blocos } = resposta;
@@ -43,7 +42,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
       {blocos?.veredito
         ? <VereditoDaVerificacao resultado={blocos.veredito} />
         : mostrarReceitasComFontes(blocos)
-          ? <><TextoComFontes resposta={blocos!.receitas!} id={id} /><BaixarReceita pergunta={pergunta} resposta={blocos!.receitas} /></>
+          ? <TextoComFontes resposta={blocos!.receitas!} id={id} />
           // O negrito em Markdown (**texto**) que o LLM usa aparece em negrito, sem asteriscos.
           : resposta.textos.map((t, i) => (
             <p key={i} className="paragrafo-resposta">
@@ -63,7 +62,7 @@ export function CorpoDaResposta({ resposta, id, aoRevisar, pergunta = "" }: {
 }
 
 export function Mia({ visivel }: { visivel: boolean }) {
-  const { perguntaPendente, limparPergunta } = useNavegacao();
+  const { perguntaPendente, limparPergunta, retomada, limparRetomada } = useNavegacao();
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [texto, setTexto] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -83,6 +82,19 @@ export function Mia({ visivel }: { visivel: boolean }) {
     campo.current?.focus();
     limparPergunta();
   }, [perguntaPendente, visivel, limparPergunta]);
+
+  // "Continuar a conversa" do histórico (spec 186): a pergunta e a resposta voltam para o chat.
+  useEffect(() => {
+    if (!retomada || retomada.agente !== "mia" || !visivel) return;
+    const id = ++contador.current;
+    const blocos = retomada.dados.blocos ?? null;
+    setMensagens((ms) => [...ms, {
+      id, texto: retomada.pergunta, anexo: null,
+      resposta: { ...RESPOSTA_INICIAL, agente: blocos?.agente ?? "mia", intencao: blocos?.intencao ?? null, textos: paragrafos(retomada.resposta), blocos, terminou: true },
+    }]);
+    limparRetomada();
+    campo.current?.focus();
+  }, [retomada, visivel, limparRetomada]);
 
   const atualizar = (id: number, mudar: (r: RespostaDaMia) => RespostaDaMia) =>
     setMensagens((ms) => ms.map((m) => (m.id === id ? { ...m, resposta: mudar(m.resposta) } : m)));

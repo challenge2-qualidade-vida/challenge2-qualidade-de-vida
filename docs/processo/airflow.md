@@ -8,15 +8,25 @@ São três DAGs, em [dags/](../../dags/):
 
 | DAG | Quando roda | O que faz |
 | --- | --- | --- |
-| `extracao_de_receitas` | Disparada (captura #178, 👎 da spec 180, a `base_de_receitas` ou à mão) | Modo `extrair`: `ler_pedido` → `escolher_modo` → `buscar_na_web` → `extrair_receitas` → `abrir_revisao` (issue e PR para a `develop`). Modo `indexar`: `ler_pedido` → `escolher_modo` → `reindexar` → `avaliar_e_promover` |
-| `base_de_receitas` | De hora em hora | Se o hash da base mudou (um PR de revisão chegou à `main` e ao servidor), dispara a `extracao_de_receitas` com `{"modo": "indexar"}` |
-| `canario_de_receitas` | Todo dia | Compara o canário com a produção no Langfuse (7 dias); pior além do limite, tira o alias do canário e abre uma issue |
+| `extracao_de_receitas` | Disparada (captura #178, 👎 da spec 180, a `base_de_receitas` ou à mão) | Modo `extrair`: `ler_pedido` → `escolher_modo` → `buscar_na_web` → `extrair_receitas` → `gravar_na_base` → `tem_receitas_novas` → `reindexar_receitas_novas` → `avaliar_receitas_novas`. Modo `indexar`: `ler_pedido` → `escolher_modo` → `reindexar` → `avaliar_e_promover` |
+| `base_de_receitas` | De hora em hora | Se o hash da base do servidor mudou sem coleção para ela (por exemplo, uma receita apagada à mão), dispara a `extracao_de_receitas` com `{"modo": "indexar"}` |
+| `canario_de_receitas` | Todo dia | Compara o canário com a produção no Langfuse (7 dias); pior além do limite, tira o alias do canário, volta as receitas da web à versão da produção e abre uma issue |
 
-**As DAGs só orquestram.** Cada tarefa põe a etapa (`economia.worker.esteira_de_receitas.<etapa>`) na fila `retreino` do RQ e espera ([esteira_no_worker.py](../../dags/esteira_no_worker.py)). Quem executa é o Deployment `worker-retreino` ([k8s/app/worker-retreino.yaml](../../k8s/app/worker-retreino.yaml)), com a imagem da aplicação, o Qdrant da produção, o Ollama, o e5 e a pasta `/srv/economia/dados` do servidor em `/app/data` (somente leitura). Ele é separado do worker dos recibos (decisão de 10/12/2026: isolamento). A lógica fica em `src/`, testada pelo pytest.
+**As DAGs só orquestram.** Cada tarefa põe a etapa (`economia.worker.esteira_de_receitas.<etapa>`) na fila `retreino` do RQ e espera ([esteira_no_worker.py](../../dags/esteira_no_worker.py)). Quem executa é o Deployment `worker-retreino` ([k8s/app/worker-retreino.yaml](../../k8s/app/worker-retreino.yaml)), com a imagem da aplicação, o Qdrant da produção, o Ollama, o e5 e a pasta `/srv/economia/dados` do servidor em `/app/data`, com escrita (receitas da web, cache do DVC e manifestos). Ele é separado do worker dos recibos (decisão de 10/12/2026: isolamento). A lógica fica em `src/`, testada pelo pytest.
 
-**A receita só entra depois de uma pessoa** (RN10): a etapa `abrir_revisao` abre um PR com um JSON por receita em `data/base-conhecimento/receitas-web/`, com a licença "a conferir". Quem revisa abre cada link, confere a receita e a licença do site e troca `"licenca": "a conferir"` pela licença conferida, ou apaga o arquivo. Receita "a conferir" nunca é indexada.
+**Sem revisão humana, com DVC** (decisões de 11/12/2026): a etapa `gravar_na_base` grava um JSON por receita nova em `data/base-conhecimento/receitas-web/` (com a fonte e a licença declarada pela página, ou "não declarada") e registra a versão com `dvc add`, só no cache do servidor (`data/.dvc-cache`). Quem decide se as receitas ficam é a avaliação e o canário:
 
-**Canário e produção** são aliases do Qdrant: `base_conhecimento_e5_canario` e `base_conhecimento_e5_producao`. A API manda 10% das pessoas (`FRACAO_CANARIO`) para o canário, quando ele existe, e marca o trace com `variante:canario`. Promover à produção é sempre manual, depois de o canário ter perguntas suficientes:
+| Momento | O que acontece com os dados |
+| --- | --- |
+| `reindexar` | `dvc pull` do `data/raw` (ponteiro da `main`) e manifesto da coleção em `data/manifestos/<coleção>.json`: hash da base, md5 do DVC das receitas da web e do `data/raw`, ponteiro e lista das receitas |
+| Avaliação aprovada | Coleção no canário e `dvc push` da versão para o DagsHub |
+| Avaliação reprovada | A pasta volta à versão em uso (canário ou produção) com `dvc checkout`; nada vai ao DagsHub; issue com o relatório |
+| Canário pior | Alias do canário removido e a pasta volta à versão da produção |
+| `promover-colecao` (manual) | Alias da produção trocado e um PR para a `develop` só com o ponteiro `data/base-conhecimento/receitas-web.dvc` da coleção promovida |
+
+O Git só guarda os ponteiros das versões que chegaram à produção. No servidor, a versão mais nova é a da esteira: o deploy só copia o ponteiro das receitas da web da `main` quando o servidor ainda não tem um.
+
+**Canário e produção** são aliases do Qdrant: `base_conhecimento_e5_canario` e `base_conhecimento_e5_producao`. A API manda 10% das pessoas (`FRACAO_CANARIO`) para o canário, quando ele existe, e marca o trace com `variante:canario`. Promover à produção é sempre manual, depois de o canário ter perguntas suficientes; o comando também abre o PR do ponteiro do DVC:
 
 ```bash
 kubectl -n economia exec deploy/worker-retreino -- python -m economia.receitas.cli promover-colecao base_conhecimento_e5_<hash>
@@ -26,8 +36,8 @@ Antes da primeira promoção não há alias da produção, e a API lê a coleç�
 
 ## Antes da primeira execução
 
-1. **Pasta de dados:** `sudo scripts/servidor/preparar.sh dados` cria `/srv/economia/dados`. Copie para `/srv/economia/dados/raw` a base que fica fora do git (`receitas/afrodite.json`, `receitas/recipenlg_0000.parquet` e `orientacao/*.pdf`, do DVC). O deploy da `main` mantém `base-conhecimento/receitas-web/` e `avaliacao/` em dia ([sincronizar-dados.sh](../../scripts/servidor/sincronizar-dados.sh)).
-2. **Token do GitHub** para a issue e o PR de revisão: um token fino com conteúdo, issues e pull requests de leitura e escrita neste repositório, passado uma vez a `GITHUB_TOKEN_RETREINO=... scripts/servidor/airflow.sh`, que cria o Secret `retreino-segredos`.
+1. **Pasta de dados:** `sudo scripts/servidor/preparar.sh dados` cria `/srv/economia/dados`. Não há cópia à mão: o deploy da `main` leva a `avaliacao/` e os ponteiros do DVC ([sincronizar-dados.sh](../../scripts/servidor/sincronizar-dados.sh)), e o worker traz o `data/raw` com `dvc pull` no primeiro `reindexar`.
+2. **Segredos do worker:** um token fino do GitHub (conteúdo, issues e pull requests de leitura e escrita neste repositório) para as issues e o PR do ponteiro, e o remoto do DVC no DagsHub (o endereço do `.dvc/config`, o usuário e um token do DagsHub). Passe uma vez a `GITHUB_TOKEN_RETREINO=... DVC_REMOTO_URL=... DVC_USUARIO=... DVC_TOKEN=... scripts/servidor/airflow.sh`, que cria o Secret `retreino-segredos`.
 3. **Deploy da aplicação** com o `worker-retreino` (vem no `k8s/app`).
 
 ## Conceitos, aplicados a este projeto

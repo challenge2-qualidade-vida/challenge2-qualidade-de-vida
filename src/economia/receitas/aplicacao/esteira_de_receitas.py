@@ -4,15 +4,17 @@ Etapas, cada uma chamada pela DAG `extracao_de_receitas` por meio do worker:
 
 1. `buscar`: páginas candidatas para cada lacuna (até 3), da busca nos sites de receitas.
 2. `extrair`: a receita estruturada de cada página, ou o motivo do descarte.
-3. `abrir_revisao`: um PR para a `develop` com as receitas, para uma pessoa conferir a
-   licença e a receita (RN10). A receita só entra na base depois do merge.
-4. `reindexar`: a base inteira numa coleção nova, com o hash dos arquivos no nome. A coleção
-   da produção não muda.
+3. `gravar_na_base`: as receitas novas na pasta da base e a versão candidata no DVC, sem
+   revisão humana (decisão de 11/12/2026). Quem decide se elas ficam é a avaliação e o canário.
+4. `reindexar`: a base inteira numa coleção nova, com o hash dos arquivos no nome e um
+   manifesto com as versões do DVC. A coleção da produção não muda.
 5. `avaliar_e_promover`: a avaliação com aprovação contra a coleção nova; aprovada, ela vai
-   para o alias do canário; reprovada, uma issue é aberta com o relatório.
+   para o alias do canário e a versão dos dados vai ao DagsHub; reprovada, a pasta volta à
+   versão anterior e uma issue é aberta com o relatório.
 
 O canário (`variante_da_pessoa` e `decidir_canario`) manda uma fração fixa das pessoas para a
-coleção do canário e compara as duas variantes. A promoção para a produção é sempre manual.
+coleção do canário e compara as duas variantes. A promoção para a produção é sempre manual,
+e é ela que abre o PR do ponteiro do DVC (`abrir_pr_do_ponteiro`).
 Tudo aqui é determinístico (RN01); a rede, o GitHub, o Qdrant e o LLM entram por portas.
 """
 
@@ -124,14 +126,108 @@ def extrair(
     return resultado
 
 
-# --- 3. abrir_revisao -----------------------------------------------------------------
+# --- 3. gravar_na_base ---------------------------------------------------------------
 
 
-class RepositorioDeRevisao(Protocol):
-    def pr_aberto(self, final_do_ramo: str) -> str | None:
-        """O link de um PR aberto cujo ramo termina assim, se existe."""
+class VersionamentoDasReceitas(Protocol):
+    """As versões da pasta das receitas da web no DVC (decisão de 11/12/2026)."""
+
+    def ponteiro(self) -> str | None:
+        """O texto do ponteiro `.dvc` da versão atual da pasta, se existe."""
         ...
 
+    def registrar(self) -> str:
+        """Registra a pasta como uma versão nova (`dvc add`, só no cache local) e devolve o
+        texto do ponteiro."""
+        ...
+
+    def voltar_para(self, ponteiro: str | None) -> None:
+        """Deixa a pasta como na versão desse ponteiro; sem ponteiro, sem receitas da web."""
+        ...
+
+    def enviar(self) -> None:
+        """Envia a versão atual ao remoto (`dvc push`)."""
+        ...
+
+    def puxar_base(self) -> dict[str, str | None]:
+        """Traz do remoto a base fixa (`data/raw`) e, se a pasta não está no servidor, as
+        receitas da web do ponteiro; devolve o md5 de cada uma."""
+        ...
+
+
+@dataclass(frozen=True)
+class Gravacao:
+    novas: tuple[str, ...]
+    ponteiro: str | None
+
+
+def gravar_na_base(
+    receitas: Sequence[dict], pasta, versionamento: VersionamentoDasReceitas
+) -> Gravacao:
+    """Grava cada receita nova em um JSON na pasta da base e registra a versão no DVC.
+
+    Sem revisão humana (decisão de 11/12/2026): a receita entra na base candidata, e a
+    avaliação e o canário decidem se ela fica. Uma receita que já está na pasta (mesmo arquivo)
+    não é gravada de novo; sem receita nova, a versão não muda e nada é registrado.
+    """
+    from pathlib import Path
+
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    novas = []
+    for dados in receitas:
+        receita = ReceitaDaWeb.de_dict(dados)
+        arquivo = pasta / receita.arquivo
+        if arquivo.exists():
+            continue
+        arquivo.write_text(
+            json.dumps(receita.para_dict(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        novas.append(receita.arquivo)
+    if not novas:
+        return Gravacao((), versionamento.ponteiro())
+    return Gravacao(tuple(novas), versionamento.registrar())
+
+
+def md5_do_ponteiro(ponteiro: str | None) -> str | None:
+    """O md5 da versão num ponteiro `.dvc` (a linha `- md5: <hash>.dir`)."""
+    if not ponteiro:
+        return None
+    for linha in ponteiro.splitlines():
+        chave, _, valor = linha.strip().lstrip("- ").partition(":")
+        if chave.strip() == "md5" and valor.strip():
+            return valor.strip().removesuffix(".dir")
+    return None
+
+
+def manifesto_da_colecao(
+    colecao: str,
+    hash_da_base: str,
+    ponteiro_das_receitas: str | None,
+    md5_da_base_fixa: str | None,
+    criada_em: str,
+    arquivos_das_receitas: Sequence[str] = (),
+) -> dict:
+    """O que formou a coleção: o hash da base, as versões do DVC e o ponteiro das receitas
+    da web, para voltar a pasta a essa versão e para o PR do ponteiro (C2 e C4)."""
+    return {
+        "colecao": colecao,
+        "hash_da_base": hash_da_base,
+        "receitas_web": {
+            "md5": md5_do_ponteiro(ponteiro_das_receitas),
+            "ponteiro": ponteiro_das_receitas,
+            "arquivos": sorted(arquivos_das_receitas),
+        },
+        "base_fixa": {"md5": md5_da_base_fixa},
+        "criada_em": criada_em,
+    }
+
+
+# --- PR do ponteiro (no promover-colecao) ---------------------------------------------
+
+
+class RepositorioDoGit(Protocol):
     def abrir_issue(self, titulo: str, corpo: str, rotulos: Sequence[str]) -> int: ...
 
     def abrir_pr(
@@ -145,88 +241,53 @@ class RepositorioDeRevisao(Protocol):
     ) -> str: ...
 
 
-@dataclass(frozen=True)
-class Revisao:
-    aberta: bool
-    motivo: str
-    link: str | None = None
+ARQUIVO_DO_PONTEIRO = f"{PASTA_DAS_RECEITAS}.dvc"
 
 
-def resumo_das_lacunas(receitas: Sequence[dict]) -> str:
-    """O hash curto dos grupos de alimentos: o mesmo pedido dá o mesmo ramo (idempotência)."""
-    grupos = sorted({",".join(sorted(r.get("lacuna", []))) for r in receitas})
-    return hashlib.sha256("|".join(grupos).encode()).hexdigest()[:10]
-
-
-def ramo_da_revisao(issue: int, receitas: Sequence[dict]) -> str:
-    """No padrão das branches do projeto (`tipo/N-descricao`), ligado à issue da revisão."""
-    return f"feat/{issue}-receitas-web-{resumo_das_lacunas(receitas)}"
-
-
-def arquivos_da_revisao(receitas: Sequence[dict]) -> dict[str, str]:
-    """Um JSON por receita em `receitas-web/`, com a licença como veio ("a conferir")."""
-    return {
-        f"{PASTA_DAS_RECEITAS}/{ReceitaDaWeb.de_dict(r).arquivo}": json.dumps(
-            r, ensure_ascii=False, indent=2
-        )
-        + "\n"
-        for r in receitas
-    }
-
-
-def _linhas_das_receitas(receitas: Sequence[dict]) -> str:
-    return "\n".join(
-        f"- [ ] [{r['titulo']}]({r['fonte']['url']}) ({r['fonte']['instituicao']}), "
-        f"lacuna: {', '.join(r.get('lacuna', []))}; licença: {r['fonte']['licenca']}"
-        for r in receitas
-    )
-
-
-def abrir_revisao(
-    receitas: Sequence[dict],
-    descartes: Sequence[dict],
-    repositorio: RepositorioDeRevisao,
+def abrir_pr_do_ponteiro(
+    manifesto: dict,
+    repositorio: RepositorioDoGit,
     issue_de_origem: int = 179,
-) -> Revisao:
-    """Abre a issue e o PR de revisão; um pedido repetido não abre um segundo PR."""
-    if not receitas:
-        return Revisao(False, "sem receitas extraídas")
-    # o ramo termina no hash das lacunas: procura um PR aberto antes de abrir a issue
-    aberto = repositorio.pr_aberto(f"-receitas-web-{resumo_das_lacunas(receitas)}")
-    if aberto:
-        return Revisao(False, "já existe um PR aberto para essas lacunas", aberto)
-    lista = _linhas_das_receitas(receitas)
-    descartadas = (
-        "\n".join(f"- {d['url']}: {d['motivo']}" for d in descartes) or "nenhuma"
-    )
+) -> str | None:
+    """Abre o PR para a `develop` só com o ponteiro das receitas da web da coleção promovida.
+
+    Ninguém confere as receitas nesse PR: ele registra no Git a versão dos dados que foi para a
+    produção, para recriar a base com `dvc pull`. Sem receitas da web, não há o que registrar.
+    """
+    ponteiro = manifesto["receitas_web"]["ponteiro"]
+    md5 = manifesto["receitas_web"]["md5"]
+    if not ponteiro or not md5:
+        return None
+    colecao = manifesto["colecao"]
+    arquivos = manifesto["receitas_web"].get("arquivos") or []
+    lista = "\n".join(f"- `{nome}`" for nome in arquivos) or "- (nenhuma)"
     issue = repositorio.abrir_issue(
-        f"Revisar receitas da web para as lacunas {resumo_das_lacunas(receitas)}",
-        "A DAG `extracao_de_receitas` (spec 179) extraiu receitas para lacunas da base. "
-        f"Confira a licença e a receita no PR ligado a esta issue.\n\nRefs #{issue_de_origem}"
-        f"\n\n{lista}",
+        f"Registrar a versão {md5[:10]} das receitas da web, promovida à produção",
+        f"A coleção `{colecao}` foi promovida à produção pelo `promover-colecao` (spec 179). "
+        "O PR ligado a esta issue leva ao Git o ponteiro do DVC das receitas da web dessa "
+        f"coleção.\n\nRefs #{issue_de_origem}",
         ["llmops", "dados"],
     )
-    ramo = ramo_da_revisao(issue, receitas)
+    descricao = f"versão {md5[:10]} das receitas da web promovida à produção"
     corpo = (
         f"Closes #{issue}\nRefs #{issue_de_origem}\n\n"
-        "## O que muda\n\nReceitas extraídas da web pela DAG `extracao_de_receitas` "
-        "(schema.org/Recipe), uma por arquivo em "
-        f"`{PASTA_DAS_RECEITAS}/`.\n\n{lista}\n\nDescartadas:\n{descartadas}\n\n"
-        "## Como revisar (RN10)\n\nPara cada receita: abra o link, confira a receita e a "
-        'licença do site. Se pode entrar, troque `"licenca": "a conferir"` pela licença '
-        'conferida. Se não pode, apague o arquivo. Receita com a licença "a conferir" '
-        "não é indexada. Depois do merge, a DAG reindexa a base numa coleção nova, avalia e "
-        "leva ao canário.\n\n## Spec\n\nspecs/179-dag-extracao-receitas/"
+        "## O que muda\n\n"
+        f"Atualiza `{ARQUIVO_DO_PONTEIRO}` para a versão `{md5}` (DVC, remoto no DagsHub), "
+        f"a das receitas da web da coleção `{colecao}`, promovida à produção.\n\n"
+        "As receitas não são conferidas aqui (decisão de 11/12/2026): elas passaram na "
+        "avaliação com aprovação e no canário. Este PR só registra a versão dos dados.\n\n"
+        f"Receitas da web nesta versão:\n{lista}\n\n"
+        f"Hash da base: `{manifesto['hash_da_base']}`.\n\n"
+        "## Spec\n\nspecs/179-dag-extracao-receitas/"
     )
-    link = repositorio.abrir_pr(
-        ramo,
-        arquivos_da_revisao(receitas),
-        f"feat(receitas): receitas da web para as lacunas {resumo_das_lacunas(receitas)}",
-        f"feat(receitas): receitas da web para as lacunas {resumo_das_lacunas(receitas)}",
+    return repositorio.abrir_pr(
+        f"chore/{issue}-dados-receitas-web-{md5[:10]}",
+        {ARQUIVO_DO_PONTEIRO: ponteiro},
+        f"chore(dados): {descricao}",
+        f"chore(dados): {descricao}",
         corpo,
         ["llmops", "dados"],
     )
-    return Revisao(True, "pr aberto", link)
 
 
 # --- 4. reindexar ---------------------------------------------------------------------
@@ -235,11 +296,6 @@ def abrir_revisao(
 def nome_da_colecao(hash_da_base: str) -> str:
     """`base_conhecimento_e5_<hash curto>`: a mesma base dá a mesma coleção."""
     return f"{PREFIXO_DA_COLECAO}{hash_da_base[:12]}"
-
-
-def receitas_que_entram(receitas: Iterable[ReceitaDaWeb]) -> list[ReceitaDaWeb]:
-    """Só as receitas com a licença conferida por uma pessoa entram na base (RN10)."""
-    return [r for r in receitas if r.licenca_conferida]
 
 
 # --- 5. avaliar e promover ------------------------------------------------------------
