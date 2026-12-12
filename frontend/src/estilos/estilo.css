@@ -1100,3 +1100,9 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 
 /* Cronômetro discreto da espera (pedido do Guilherme): pequeno, apagado e sem itálico. */
 .cronometro { margin-left: 8px; font-size: 0.75em; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--suave); opacity: 0.75; white-space: nowrap; }
+
+/* Modo de preparo em passos numerados (pedido do Guilherme): número na bolinha, um passo por linha. */
+.passos-preparo { list-style: none; counter-reset: passo; margin: 8px 0; padding: 0; display: grid; gap: 8px; font-size: 0.88rem; }
+.passos-preparo li { counter-increment: passo; display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; line-height: 1.45; }
+.passos-preparo li::before { content: counter(passo); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--marca-clara); color: var(--marca-escura); font-weight: 800; font-size: 0.78rem; }
+.dica-preparo { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--raio-pequeno); background: var(--fundo); font-size: 0.85rem; }

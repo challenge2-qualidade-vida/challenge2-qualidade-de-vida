@@ -130,7 +130,7 @@ describe("Sem receita com todos os ingredientes, sugere as mais próximas", () =
     expect(janela?.querySelector("h2")?.textContent).toBe("Ovo molett");
     expect([...janela!.querySelectorAll(".lista-falta li")].map((l) => l.textContent)).toEqual(["Farinha de trigo", "Farinha de pão grossa"]);
     expect([...janela!.querySelectorAll('.lista-ingredientes li[data-falta="true"]')].map((l) => l.textContent?.trim())).toEqual(["🛒 Farinha de trigo", "🛒 Farinha de pão grossa"]);
-    expect(janela?.querySelector(".texto-da-receita")?.textContent).toBe("Empane e frite.");
+    expect([...janela!.querySelectorAll(".passos-preparo li")].map((l) => l.textContent)).toEqual(["Empane e frite."]);
     expect(janela?.querySelector(".fonte-janela a")?.getAttribute("href")).toBe("https://exemplo.org");
     act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(document.querySelector('[role="dialog"]')).toBeNull();

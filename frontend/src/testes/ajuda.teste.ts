@@ -89,3 +89,20 @@ describe("Cronômetro da espera", () => {
     expect(tempoDecorrido(-500)).toBe("0:00");
   });
 });
+
+describe("Modo de preparo em passos", () => {
+  it("separa as frases em passos numerados e a dica à parte", async () => {
+    const { passosDoPreparo } = await import("../util/receitas");
+    const texto = "Coloque o ovo numa panela. Abaixe o fogo e conte 5 minutos. Retire o ovo.Espere esfriar.\nFrite em óleo bem quente (190° C) até dourar. Sirva.\nDica: Se quiser, use ovo de codorna.";
+    expect(passosDoPreparo(texto)).toEqual({
+      passos: ["Coloque o ovo numa panela.", "Abaixe o fogo e conte 5 minutos.", "Retire o ovo.", "Espere esfriar.", "Frite em óleo bem quente (190° C) até dourar.", "Sirva."],
+      dica: "Se quiser, use ovo de codorna.",
+    });
+  });
+  it("tira a numeração que o texto já traz e mantém números decimais", async () => {
+    const { passosDoPreparo } = await import("../util/receitas");
+    expect(passosDoPreparo("1. Misture 1.5 xícara de farinha.\n2) Asse por 30 min.\n- Sirva")).toEqual({
+      passos: ["Misture 1.5 xícara de farinha.", "Asse por 30 min.", "Sirva"], dica: null,
+    });
+  });
+});

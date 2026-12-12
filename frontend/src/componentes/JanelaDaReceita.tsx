@@ -1,11 +1,12 @@
 // Janela (pop-up) com a receita sugerida pelo Miau-ricio: o que a pessoa tem, o que falta, a lista
 // de ingredientes marcada e o modo de preparo. Fecha no X, no Esc ou clicando fora.
 import { useEffect, useRef } from "react";
-import { falta, secoesDaReceita, type SugestaoDeReceita } from "../util/receitas";
+import { falta, passosDoPreparo, secoesDaReceita, type SugestaoDeReceita } from "../util/receitas";
 
 export function JanelaDaReceita({ sugestao, aoFechar }: { sugestao: SugestaoDeReceita; aoFechar: () => void }) {
   const fechar = useRef<HTMLButtonElement>(null);
   const { ingredientes, preparo } = secoesDaReceita(sugestao.receita ?? "");
+  const { passos, dica } = passosDoPreparo(preparo);
 
   useEffect(() => {
     fechar.current?.focus();
@@ -50,7 +51,10 @@ export function JanelaDaReceita({ sugestao, aoFechar }: { sugestao: SugestaoDeRe
         {preparo && (
           <section className="janela-secao">
             <h3>Modo de preparo</h3>
-            <p className="texto-da-receita">{preparo}</p>
+            <ol className="passos-preparo">
+              {passos.map((passo, i) => <li key={i}>{passo}</li>)}
+            </ol>
+            {dica && <p className="dica-preparo"><span aria-hidden="true">💡 </span><b>Dica:</b> {dica}</p>}
           </section>
         )}
 

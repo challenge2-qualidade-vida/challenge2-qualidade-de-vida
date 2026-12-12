@@ -61,3 +61,23 @@ export const PASSOS_DAS_RECEITAS = [
   { figura: "miauricio", titulo: "O Miau-ricio busca na base", texto: "Ele procura em receitas e em guias oficiais, como o Guia Alimentar para a População Brasileira." },
   { figura: "passos/livro", titulo: "Você recebe a receita com as fontes", texto: "Com os ingredientes que faltam e os números [1], [2] ligados às fontes. Toque numa sugestão para ver o preparo." },
 ];
+
+/**
+ * Modo de preparo corrido → passos numerados, uma frase por passo, e a dica à parte. Tira a
+ * numeração que o texto já tenha ("1.", "2)", "-") e separa frases grudadas ("cozimento.Espere").
+ */
+export function passosDoPreparo(preparo: string): { passos: string[]; dica: string | null } {
+  let dica: string | null = null;
+  const passos: string[] = [];
+  for (const bruta of preparo.split(/\n+/)) {
+    const linha = bruta.trim().replace(/^(passo\s*)?\d+\s*[.):-]\s*|^[-•*]\s*/i, "").trim();
+    if (!linha) continue;
+    const comoDica = linha.match(/^dicas?\s*:\s*(.+)$/i);
+    if (comoDica) { dica = dica ? `${dica} ${comoDica[1]}` : comoDica[1]; continue; }
+    // Quebra depois de . ! ? quando vem uma letra maiúscula (com ou sem espaço); "1.5" e "190° C)" ficam.
+    for (const frase of linha.split(/(?<=[.!?])\s*(?=[A-ZÀ-Ý])/)) {
+      if (frase.trim()) passos.push(frase.trim());
+    }
+  }
+  return { passos, dica };
+}
