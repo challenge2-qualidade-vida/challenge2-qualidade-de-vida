@@ -47,9 +47,37 @@ AVISO_SEM_APROVACAO = (
     "A verificação não aprovou a análise: não foi possível concluir com segurança."
 )
 AVISO_DE_REVISAO = "Confira os itens marcados antes de usar estes valores."
+TEXTO_SEM_RECIBO = (
+    "Ainda não recebi nenhuma nota nesta conversa. Mande a foto do recibo pelo 📎 que eu "
+    "leio os itens."
+)
+TEXTO_RECIBO_SEM_ITENS = "Não consegui ler os itens da última nota que você mandou."
 TEXTO_DA_LEITURA_DEMORADA = (
     "A leitura do recibo está demorando. Ela continua: acompanhe na tela Recibo."
 )
+
+
+def texto_dos_itens(documento: Mapping[str, Any]) -> str:
+    """Os itens lidos do recibo, montados pelo código, sem LLM (spec 186).
+
+    Os alimentos vêm marcados com 🍽️; quantidade e valor ficam na tabela da nota, que vai
+    junto na resposta.
+    """
+    itens = (documento.get("nota") or {}).get("itens") or []
+    if not itens:
+        return TEXTO_RECIBO_SEM_ITENS
+    linhas = [
+        f"- {'🍽️ ' if item.get('alimento') else ''}{item.get('descricao', '')}"
+        for item in itens
+    ]
+    alimentos = sum(1 for item in itens if item.get("alimento"))
+    plural = "itens" if len(itens) > 1 else "item"
+    resumo = (
+        f"Na última nota que você mandou, li {len(itens)} {plural}"
+        + (f", {alimentos} deles alimento (🍽️)" if alimentos else "")
+        + ":"
+    )
+    return resumo + "\n" + "\n".join(linhas)
 
 
 class ConversaInexistente(Exception):
@@ -234,6 +262,7 @@ class ConversarComMia:
             Intencao.VERIFICAR_ALEGACAO: self._no_verificacao,
             Intencao.VER_GASTOS: self._no_cifrao,
             Intencao.LER_RECIBO: self._no_recibaldo,
+            Intencao.VER_RECIBO: self._no_itens_do_recibo,
         }
 
     def _no_miauricio(self, estado: EstadoDaMia) -> EstadoDaMia:
@@ -270,6 +299,17 @@ class ConversarComMia:
 
     def _no_cifrao(self, estado: EstadoDaMia) -> EstadoDaMia:
         return replace(estado, resposta=TEXTO_DO_CIFRAO)
+
+    def _no_itens_do_recibo(self, estado: EstadoDaMia) -> EstadoDaMia:
+        """O que tinha no último recibo da conversa, com a tabela da nota."""
+        documento = (
+            self._recibaldo.consultar(estado.ultimo_documento)
+            if estado.ultimo_documento
+            else None
+        )
+        if documento is None:
+            return replace(estado, resposta=TEXTO_SEM_RECIBO)
+        return replace(estado, documento=documento, resposta=texto_dos_itens(documento))
 
     def _no_recibaldo(self, estado: EstadoDaMia) -> EstadoDaMia:
         """Espera a leitura do worker terminar, até o tempo máximo."""

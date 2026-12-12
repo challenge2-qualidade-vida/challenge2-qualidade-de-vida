@@ -4,6 +4,7 @@ from economia.api.app import app, obter_caso_de_uso, para_a_api
 from economia.receitas.dominio.modelos import (
     Fonte,
     RespostaComFontes,
+    SugestaoDeReceita,
     TipoDeTrecho,
     Trecho,
     TrechoRecuperado,
@@ -118,3 +119,25 @@ def test_resumo_do_trecho_e_curto_e_corta_na_palavra():
     longo = _resumo("palavra " * 100)
     assert len(longo) <= TAMANHO_DO_RESUMO + 1
     assert longo.endswith("palavra…")
+
+
+def test_para_a_api_traz_cada_receita_citada_com_o_numero_da_fonte():
+    a, b = receita("a", "Loucura de Manga"), receita("b", "Suco de Manga")
+    ta, tb = TrechoRecuperado(a, 0.9), TrechoRecuperado(b, 0.88)
+    resposta = RespostaComFontes(
+        texto="Faça a loucura [1] ou o suco [2].",
+        encontrou=True,
+        trechos=(ta, tb),
+        fontes=(a.fonte,),
+        receitas_citadas=(
+            SugestaoDeReceita(ta, ("ovo",), ("farinha",)),
+            SugestaoDeReceita(tb, ("ovo", "farinha"), ()),
+        ),
+    )
+    saida = para_a_api(resposta, 1.0)
+    assert [(r.numero, r.titulo, r.faltam) for r in saida.receitas] == [
+        (1, "Loucura de Manga", ["farinha"]),
+        (2, "Suco de Manga", []),
+    ]
+    assert saida.receitas[0].receita == "c"
+    assert saida.receitas[0].comparada is True

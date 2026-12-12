@@ -219,16 +219,32 @@ export function centavosDoTexto(texto: string): number | null {
 
 /** O que a pessoa decidiu para um item na tela. */
 export type Decisao =
-  | { acao: "confirmar" }
+  | { acao: "confirmar"; alimento?: boolean }
   | { acao: "remover" }
-  | { acao: "corrigir"; descricao: string; valor: string };
+  | { acao: "corrigir"; descricao: string; valor: string; alimento?: boolean };
+
+/** O item é alimento depois do que a pessoa marcou na tela (spec 186)? */
+export const alimentoNaTela = (item: ItemDaNota, decisao?: Decisao): boolean =>
+  decisao && decisao.acao !== "remover" && decisao.alimento !== undefined ? decisao.alimento : !!item.alimento;
+
+/**
+ * A pessoa toca no 🍽️ de um item: marca ou desmarca como alimento. Sem outra decisão, a
+ * marcação confirma o item; voltar à marcação da leitura desfaz a decisão.
+ */
+export function alternarAlimento(item: ItemDaNota, decisao?: Decisao): Decisao | null {
+  const alimento = !alimentoNaTela(item, decisao);
+  if (!decisao || decisao.acao === "remover") return alimento === !!item.alimento ? null : { acao: "confirmar", alimento };
+  if (decisao.acao === "confirmar" && alimento === !!item.alimento) return null;
+  return { ...decisao, alimento };
+}
 
 /** Decisões da tela → corpo do POST /revisao. Devolve o erro para a tela quando algo não vale. */
 export function acoesDaRevisao(decisoes: Record<number, Decisao>): { acoes: AcaoNaRevisao[] } | { erro: string } {
   const acoes: AcaoNaRevisao[] = [];
   for (const [indice, decisao] of Object.entries(decisoes)) {
+    const alimento = decisao.acao !== "remover" && decisao.alimento !== undefined ? { alimento: decisao.alimento } : {};
     if (decisao.acao !== "corrigir") {
-      acoes.push({ indice: Number(indice), acao: decisao.acao });
+      acoes.push({ indice: Number(indice), acao: decisao.acao, ...alimento });
       continue;
     }
     const descricao = decisao.descricao.trim();
@@ -239,6 +255,7 @@ export function acoesDaRevisao(decisoes: Record<number, Decisao>): { acoes: Acao
       indice: Number(indice), acao: "corrigir",
       ...(descricao ? { descricao } : {}),
       ...(valor !== undefined ? { valor_total_centavos: valor } : {}),
+      ...alimento,
     });
   }
   if (!acoes.length) return { erro: "Marque o que fazer com pelo menos um item." };

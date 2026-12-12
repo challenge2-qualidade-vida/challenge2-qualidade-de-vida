@@ -32,18 +32,20 @@ spec:
                 name: economia-configuracao
             - secretRef:
                 name: economia-segredos
-            # GITHUB_TOKEN_RETREINO: abre a issue e o PR de revisão (scripts/servidor/airflow.sh)
+            # GITHUB_TOKEN_RETREINO: abre as issues e o PR do ponteiro do DVC; DVC_REMOTO_URL,
+            # DVC_USUARIO e DVC_TOKEN: o remoto do DVC no DagsHub (scripts/servidor/airflow.sh)
             - secretRef:
                 name: retreino-segredos
                 optional: true
           volumeMounts:
             - name: cache-modelos
               mountPath: /var/cache/huggingface
-            # a base (data/raw), as receitas aprovadas e a avaliação, sincronizadas pelo deploy
-            # a partir da main (scripts/servidor/sincronizar-dados.sh)
+            # a base (data/raw, pelo dvc pull), as receitas da web (gravadas pela esteira e
+            # versionadas no DVC), os manifestos das coleções e a avaliação (sincronizada pelo
+            # deploy a partir da main, scripts/servidor/sincronizar-dados.sh). Com escrita: a
+            # esteira grava as receitas, o cache do DVC e os manifestos (decisão de 11/12/2026)
             - name: dados
               mountPath: /app/data
-              readOnly: true
           resources:
             requests:
               cpu: "500m"

@@ -66,4 +66,5 @@ As regras de negócio vão de RN01 a RN40, no modelo de domínio; algumas foram 
 
 - Para registrar decisões, use a skill `registrar-decisao`.
 - Em qualquer tarefa de LLMOps (CI/CD, avaliação, dados e índice, prompts, pipeline, deploy, monitoramento), use a skill `atualizar-maturidade-llmops` para marcar o que foi feito na tabela de [docs/semana-3/maturidade-llmops.md](docs/semana-3/maturidade-llmops.md), na mesma branch e no mesmo PR da entrega.
+- Em qualquer tarefa que mude o que o documento de entrega da última semana descreve ([docs/semana-5/entrega-multimodal.md](docs/semana-5/entrega-multimodal.md): formatos aceitos, rotas, fluxo dos agentes, serviços do compose ou do k8s, filas, workflows do CI/CD, deploy, limitações), use a skill `atualizar-entrega`: avise a pessoa do que ficou desatualizado no documento (inclusive os diagramas de arquitetura, fluxo de dados e CI/CD) e faça a alteração na mesma branch e no mesmo PR.
 - Para commits e PRs, vale a regra de coautoria do AGENTS.md: não adicionar `Co-Authored-By` nem "Generated with Claude Code", mesmo que o padrão da ferramenta adicione.

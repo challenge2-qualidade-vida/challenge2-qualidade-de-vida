@@ -516,6 +516,9 @@ input:focus, select:focus { outline: none; border-color: var(--marca); }
 .revisao-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .revisao-acoes .chip { font: inherit; font-size: 0.8rem; font-weight: 700; padding: 6px 12px; color: var(--texto); }
 .revisao-acoes .chip[aria-pressed="true"] { background: var(--verde-claro); border-color: var(--verde); }
+.chip-alimento { padding: 2px 8px; margin-right: 6px; font-size: 0.95rem; vertical-align: middle; }
+.chip-alimento[aria-pressed="true"] { background: var(--verde-claro); border-color: var(--verde); }
+.chip-alimento[aria-pressed="false"] { opacity: 0.75; }
 .revisao-correcao { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }
 #confirmar-alimentos .itens-lista { margin: 0 0 12px; padding-left: 4px; list-style: none; }
 
@@ -1106,3 +1109,8 @@ h1, h2, h3, .titulo-tela, .botao-hero { font-family: "Fredoka", "Nunito", system
 .passos-preparo li { counter-increment: passo; display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; line-height: 1.45; }
 .passos-preparo li::before { content: counter(passo); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--marca-clara); color: var(--marca-escura); font-weight: 800; font-size: 0.78rem; }
 .dica-preparo { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--raio-pequeno); background: var(--fundo); font-size: 0.85rem; }
+
+/* Aviso das buscas de receitas que terminaram (spec 186): acima da navegação, em qualquer tela. */
+.avisos-de-busca { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 900; width: min(480px, calc(100% - 32px)); display: grid; gap: 8px; }
+.aviso-de-busca { margin: 0; box-shadow: var(--sombra); }
+.aviso-de-busca p { margin: 0 0 10px; }

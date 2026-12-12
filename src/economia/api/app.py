@@ -21,6 +21,7 @@ from economia.api.auth import id_da_conta_logada
 from economia.api.auth import roteador as roteador_de_auth
 from economia.api.avaliacoes import emitir, obter_registro_de_respostas
 from economia.api.avaliacoes import roteador as roteador_de_avaliacoes
+from economia.api.buscas_de_receitas import roteador as roteador_de_buscas_de_receitas
 from economia.api.consentimento import exigir_consentimento
 from economia.api.consentimento import roteador as roteador_de_consentimento
 from economia.api.conversas import roteador as roteador_de_conversas
@@ -119,6 +120,13 @@ class SugestaoDeReceita(BaseModel):
         default=True,
         description="Falso quando a lista da base não permite contar o que falta",
     )
+    comparada: bool = Field(
+        default=True,
+        description="Falso quando a pessoa não disse quais ingredientes tem",
+    )
+    numero: int | None = Field(
+        default=None, description="Número da fonte da receita na resposta, se citada"
+    )
 
 
 class RespostaDaPergunta(BaseModel):
@@ -136,6 +144,10 @@ class RespostaDaPergunta(BaseModel):
         default_factory=list,
         description="Receitas mais próximas quando nenhuma usa todos os ingredientes "
         "(só com encontrou falso)",
+    )
+    receitas: list[SugestaoDeReceita] = Field(
+        default_factory=list,
+        description="As receitas citadas na resposta, com o texto completo (spec 186)",
     )
     id_da_resposta: str | None = Field(
         default=None,
@@ -164,6 +176,24 @@ def texto_da_receita(conteudo: str) -> str:
     if linhas and linhas[0].startswith("#"):
         linhas = linhas[1:]
     return "\n".join(linhas).strip()
+
+
+def _sugestao(sugestao, numero: int | None = None) -> SugestaoDeReceita:
+    from economia.receitas.aplicacao.responder_pergunta import formatar_fonte
+
+    trecho = sugestao.receita.trecho
+    return SugestaoDeReceita(
+        titulo=trecho.titulo,
+        usa=list(sugestao.usa),
+        faltam=list(sugestao.faltam),
+        fonte=formatar_fonte(sugestao.receita),
+        url=trecho.fonte.url,
+        licenca=trecho.fonte.licenca,
+        receita=texto_da_receita(trecho.conteudo),
+        lista_completa=sugestao.lista_completa,
+        comparada=sugestao.comparada,
+        numero=numero,
+    )
 
 
 def para_a_api(
@@ -197,18 +227,10 @@ def para_a_api(
             )
             for id, itens in resposta.faltando
         ],
-        sugestoes=[
-            SugestaoDeReceita(
-                titulo=s.receita.trecho.titulo,
-                usa=list(s.usa),
-                faltam=list(s.faltam),
-                fonte=formatar_fonte(s.receita),
-                url=s.receita.trecho.fonte.url,
-                licenca=s.receita.trecho.fonte.licenca,
-                receita=texto_da_receita(s.receita.trecho.conteudo),
-                lista_completa=s.lista_completa,
-            )
-            for s in resposta.sugestoes
+        sugestoes=[_sugestao(s) for s in resposta.sugestoes],
+        receitas=[
+            _sugestao(s, numero_da_fonte.get(s.receita.trecho.id))
+            for s in resposta.receitas_citadas
         ],
         trechos_recuperados=[
             TrechoDaBusca(
@@ -315,6 +337,7 @@ app.include_router(roteador_de_consentimento)
 app.include_router(roteador_de_auth)
 app.include_router(roteador_de_historico)
 app.include_router(roteador_de_avaliacoes)
+app.include_router(roteador_de_buscas_de_receitas)
 app.include_router(roteador_de_evidencias)
 app.include_router(roteador_de_verificacoes)
 app.include_router(roteador_de_documentos)

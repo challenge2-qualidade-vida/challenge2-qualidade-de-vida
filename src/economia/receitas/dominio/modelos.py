@@ -128,6 +128,8 @@ class SugestaoDeReceita:
     usa: tuple[str, ...]
     faltam: tuple[str, ...] = ()
     lista_completa: bool = True
+    # falso quando a pessoa não disse quais ingredientes tem: não há o que comparar
+    comparada: bool = True
 
 
 @dataclass(frozen=True)
@@ -143,6 +145,9 @@ class RespostaComFontes:
     `sugestoes` só aparece quando não encontrou: as receitas recuperadas mais próximas do
     pedido, cada uma com a própria fonte.
 
+    `receitas_citadas` são as receitas entre os trechos usados, com o que a pessoa tem e o
+    que falta, para a tela abrir a receita completa (spec 186).
+
     `recuperados` é a evidência da busca: os trechos enviados ao LLM, com o score de cada um,
     ou, quando nenhum passou do limiar, os mais próximos que a busca achou. Não são fontes:
     só os trechos citados (`trechos`) sustentam a resposta.
@@ -156,6 +161,7 @@ class RespostaComFontes:
     faltando: tuple[tuple[str, tuple[str, ...]], ...] = ()
     recuperados: tuple[TrechoRecuperado, ...] = ()
     sugestoes: tuple[SugestaoDeReceita, ...] = ()
+    receitas_citadas: tuple[SugestaoDeReceita, ...] = ()
 
     def faltando_na_receita(self, trecho_id: str) -> tuple[str, ...]:
         return dict(self.faltando).get(trecho_id, ())

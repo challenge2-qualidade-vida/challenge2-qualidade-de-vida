@@ -40,11 +40,15 @@ export async function avaliarResposta(
   idDaResposta: string,
   identificador: string,
   avaliacao: { util: boolean; motivo?: MotivoDaAvaliacao | null; comentario?: string | null },
-): Promise<void> {
-  const { response } = await api.POST("/respostas/{id_da_resposta}/avaliacao", {
+): Promise<BuscaAberta | null> {
+  const { data, response } = await api.POST("/respostas/{id_da_resposta}/avaliacao", {
     params: { path: { id_da_resposta: idDaResposta }, header: { "X-Identificador-Anonimo": identificador } },
     body: avaliacao,
   });
   if (!response.ok) throw await lerProblema(response);
+  // o 👎 numa receita pode abrir uma busca de receitas na web (RN26, spec 186)
+  return data?.busca_de_receitas ?? null;
 }
+
+export type BuscaAberta = components["schemas"]["BuscaAberta"];
 

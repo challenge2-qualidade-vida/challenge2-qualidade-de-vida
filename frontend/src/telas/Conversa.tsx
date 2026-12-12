@@ -4,20 +4,17 @@
 // a base não tem a informação, diz que não encontrou (RN11).
 import { AvaliacaoDaResposta } from "../componentes/AvaliacaoDaResposta";
 import { Cronometro } from "../componentes/Cronometro";
-import { BaixarReceita } from "../componentes/HistoricoDeConversas";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { TextoComFontes, type RespostaDaPergunta } from "../componentes/RespostaDoMiauricio";
 import { api, exigir } from "../api/cliente";
-import type { components } from "../api/esquema";
 import { mensagemDoProblema } from "../api/problemas";
 import { CabecalhoDaTela } from "../componentes/CabecalhoDaTela";
 import { ComoFunciona } from "../componentes/ComoFunciona";
-import { JanelaDaReceita } from "../componentes/JanelaDaReceita";
 import { useNavegacao } from "../estado/navegacao";
-import { paragrafos, separarCitacoes, separarNegrito } from "../util/citacoes";
 import { cabecalhosDeIdentificacao } from "../util/identificadores";
-import { PASSOS_DAS_RECEITAS, resumoDoQueFalta, type SugestaoDeReceita } from "../util/receitas";
+import { PASSOS_DAS_RECEITAS } from "../util/receitas";
 
-export type RespostaDaPergunta = components["schemas"]["RespostaDaPergunta"];
+export type { RespostaDaPergunta };
 
 const SUGESTOES = [
   "Que receita posso fazer com arroz, ovo e tomate?",
@@ -36,61 +33,6 @@ interface Mensagem {
   pergunta?: string;
 }
 
-/** Texto da resposta com as citações [n] ligadas às fontes da mesma mensagem. */
-export function TextoComFontes({ resposta, id }: { resposta: RespostaDaPergunta; id: number }) {
-  const [aberta, setAberta] = useState<SugestaoDeReceita | null>(null);
-  const numeros = new Set(resposta.fontes.map((f) => f.numero));
-  const sugestoes = resposta.sugestoes ?? [];
-  // com sugestões, o texto traz a frase do "não encontrei" e a mesma lista; a lista vem dos dados
-  const textos = sugestoes.length ? paragrafos(resposta.texto).slice(0, 1) : paragrafos(resposta.texto);
-  return (
-    <>
-      {textos.map((paragrafo, i) => (
-        <p key={i} className="paragrafo-resposta">
-          {separarCitacoes(paragrafo, numeros).map((parte, j) =>
-            parte.tipo === "texto"
-              ? separarNegrito(parte.valor).map((pedaco, k) => (pedaco.negrito ? <b key={`${j}-${k}`}>{pedaco.valor}</b> : <span key={`${j}-${k}`}>{pedaco.valor}</span>))
-              : <a key={j} className="citacao" href={`#fonte-${id}-${parte.numero}`}>[{parte.numero}]</a>,
-          )}
-        </p>
-      ))}
-      {sugestoes.length > 0 && (
-        <ul className="sugestoes-de-receita">
-          {sugestoes.map((s) => (
-            <li key={s.titulo}>
-              <button type="button" className="cartao-sugestao" onClick={() => setAberta(s)} aria-haspopup="dialog">
-                <b>{s.titulo}</b>
-                <span className="tem">{`✅ Você tem: ${s.usa.join(", ")}`}</span>
-                <span className={s.lista_completa ? "falta" : "falta incerta"}>{`🛒 ${resumoDoQueFalta(s)}`}</span>
-                <span className="ver-receita">Ver a receita completa →</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {aberta && <JanelaDaReceita sugestao={aberta} aoFechar={() => setAberta(null)} />}
-
-      {resposta.faltando.length > 0 && (
-        <div className="faltando">
-          <b>Ingredientes que faltam</b>
-          <ul>{resposta.faltando.map((f) => <li key={f.receita}>{`${f.receita}: ${f.ingredientes.join(", ")}`}</li>)}</ul>
-        </div>
-      )}
-      {resposta.fontes.length > 0 && (
-        <ol className="fontes-resposta">
-          {resposta.fontes.map((fonte) => (
-            <li key={fonte.numero} id={`fonte-${id}-${fonte.numero}`}>
-              <span className="suave">[{fonte.numero}] {fonte.tipo === "receita" ? "Receita" : "Orientação"} · </span>
-              {fonte.url ? fonte.descricao.replace(` ${fonte.url}`, "") : fonte.descricao}
-              {fonte.url && <> <a href={fonte.url} target="_blank" rel="noreferrer">abrir ↗</a></>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
-  );
-}
-
 function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null) => void }) {
   if (m.quem === "usuario") return <div className="msg usuario" ref={fim}>{m.texto}</div>;
   return (
@@ -100,7 +42,6 @@ function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null
         {m.resposta ? <TextoComFontes resposta={m.resposta} id={m.id} /> : m.texto}
         {m.pensando && <Cronometro />}
         {m.resposta && <span className="meta-msg">{`Respondido em ${m.resposta.segundos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`}</span>}
-        {m.resposta && <BaixarReceita pergunta={m.pergunta ?? ""} resposta={m.resposta} />}
         {m.resposta?.id_da_resposta && <AvaliacaoDaResposta idDaResposta={m.resposta.id_da_resposta} />}
       </div>
     </div>
@@ -108,7 +49,7 @@ function LinhaDaMensagem({ m, fim }: { m: Mensagem; fim: (no: HTMLElement | null
 }
 
 export function Conversa({ visivel }: { visivel: boolean }) {
-  const { perguntaPendente, limparPergunta } = useNavegacao();
+  const { perguntaPendente, limparPergunta, retomada, limparRetomada } = useNavegacao();
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -122,6 +63,18 @@ export function Conversa({ visivel }: { visivel: boolean }) {
     campo.current?.focus();
     limparPergunta();
   }, [perguntaPendente, visivel, limparPergunta]);
+
+  // "Continuar a conversa" do histórico (spec 186): a pergunta e a resposta voltam para o chat.
+  useEffect(() => {
+    if (!retomada || retomada.agente !== "miau-ricio" || !visivel) return;
+    const idPessoa = ++contador.current, idResposta = ++contador.current;
+    const resposta = retomada.dados.receitas ?? undefined;
+    setMensagens((ms) => [...ms,
+      { id: idPessoa, quem: "usuario", texto: retomada.pergunta },
+      { id: idResposta, quem: "assistente", texto: retomada.resposta, resposta, pergunta: retomada.pergunta }]);
+    limparRetomada();
+    campo.current?.focus();
+  }, [retomada, visivel, limparRetomada]);
 
   const atualizar = (id: number, mudanca: Partial<Mensagem>) => setMensagens((ms) => ms.map((m) => (m.id === id ? { ...m, ...mudanca } : m)));
 

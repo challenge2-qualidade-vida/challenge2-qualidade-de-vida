@@ -722,12 +722,12 @@ PASTA_DAS_RECEITAS_DA_WEB = Path("data/base-conhecimento/receitas-web")
 
 
 def carregar_receitas_da_web(pasta: Path = PASTA_DAS_RECEITAS_DA_WEB) -> list[Receita]:
-    """As receitas da web aprovadas no PR de revisão (spec 179).
+    """As receitas da web gravadas pela esteira do retreino (spec 179).
 
-    Só entram as que têm a licença conferida por uma pessoa (RN10): um arquivo que ainda diz
-    "a conferir" fica de fora, mesmo que tenha chegado à base.
+    Todas entram, sem a conferência da licença por uma pessoa (decisão de 11/12/2026): a
+    avaliação e o canário decidem se a versão fica. A fonte e a licença declarada vão junto
+    (RN10).
     """
-    from economia.receitas.aplicacao.esteira_de_receitas import receitas_que_entram
     from economia.receitas.dominio.receita_da_web import ReceitaDaWeb
 
     if not Path(pasta).is_dir():
@@ -749,7 +749,7 @@ def carregar_receitas_da_web(pasta: Path = PASTA_DAS_RECEITAS_DA_WEB) -> list[Re
                 licenca=receita.licenca,
             ),
         )
-        for receita in receitas_que_entram(da_web)
+        for receita in da_web
     ]
 
 

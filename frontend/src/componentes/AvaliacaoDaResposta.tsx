@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { avaliarResposta, MOTIVOS_DA_AVALIACAO, type MotivoDaAvaliacao } from "../api/consentimento";
 import { mensagemDoProblema } from "../api/problemas";
+import { EVENTO_BUSCA_ABERTA, textoDaBuscaAberta } from "../util/buscas";
 import { identificadorAnonimo } from "../util/identificadores";
 
 const TAMANHO_DO_COMENTARIO = 500;
@@ -12,22 +13,28 @@ export function AvaliacaoDaResposta({ idDaResposta }: { idDaResposta: string }) 
   const [motivo, setMotivo] = useState<MotivoDaAvaliacao | "">("");
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const [busca, setBusca] = useState<string | null>(null);
 
   async function enviar(util: boolean) {
     setErro(null);
     try {
-      await avaliarResposta(idDaResposta, identificadorAnonimo(), {
+      const aberta = await avaliarResposta(idDaResposta, identificadorAnonimo(), {
         util,
         motivo: util || !motivo ? null : motivo,
         comentario: util ? null : comentario.trim() || null,
       });
+      // o 👎 numa receita abre a busca na web (RN26): a pessoa fica sabendo e o app avisa depois
+      if (aberta) {
+        setBusca(textoDaBuscaAberta(aberta.alimentos));
+        window.dispatchEvent(new Event(EVENTO_BUSCA_ABERTA));
+      }
       setEtapa("enviada");
     } catch (e) {
       setErro(mensagemDoProblema(e));
     }
   }
 
-  if (etapa === "enviada") return <p className="nota" role="status">Obrigado pela avaliação!</p>;
+  if (etapa === "enviada") return <p className="nota" role="status">{busca ? `Obrigado pela avaliação! ${busca}` : "Obrigado pela avaliação!"}</p>;
 
   return (
     <div className="avaliacao-da-resposta">
