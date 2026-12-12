@@ -74,16 +74,8 @@ def test_pr_sai_num_commit_so_a_partir_da_develop():
     assert pedidos[0].get_header("Authorization") == "Bearer token-ficticio"
 
 
-def test_pr_aberto_procura_pelo_final_do_ramo_e_issue_devolve_o_numero():
-    github, _ = _github(
-        [
-            [{"head": {"ref": "feat/7-receitas-web-abc"}, "html_url": "https://pr/7"}],
-            [],
-            {"number": 33},
-        ]
-    )
-    assert github.pr_aberto("-receitas-web-abc") == "https://pr/7"
-    assert github.pr_aberto("-receitas-web-xyz") is None
+def test_abrir_issue_devolve_o_numero():
+    github, _ = _github([{"number": 33}])
     assert github.abrir_issue("t", "c", ["llmops"]) == 33
 
 
@@ -165,7 +157,3 @@ def test_extracao_descarta_falha_de_rede_e_receita_repetida():
         "receita repetida",
         "falha: TimeoutError",
     ]
-
-
-def test_revisao_sem_receitas_nao_abre_nada():
-    assert esteira.abrir_revisao([], [], None).motivo == "sem receitas extraídas"

@@ -3,7 +3,7 @@
 | Campo | Valor |
 | --- | --- |
 | Issue | #179 |
-| Status | Implementada na branch (10/12/2026); falta rodar no servidor |
+| Status | Implementada (10/12/2026); **revista em 11/12/2026**: sem revisão humana, com DVC (em revisão) |
 | Contexto delimitado | Receitas e nutrição |
 | Agente | Miau-ricio |
 
@@ -30,6 +30,24 @@ A DAG só orquestra. Cada etapa chama um comando da CLI do projeto (`python -m e
 
 **Canário:** a API responde cerca de 10% das conversas com a coleção do alias `canario`, escolhidas pelo hash do identificador anônimo, e marca o registro no Langfuse com `variante=canario`. A mesma pessoa cai sempre na mesma variante. A captura da #178 compara as duas variantes. Se o canário tiver taxa de `encontrou` ou média do juiz abaixo da produção, além do limite, o alias `canario` volta para a coleção da produção e uma issue é aberta. Se o canário ficar igual ou melhor depois de um mínimo de perguntas, a promoção para a produção é um passo manual (o comando `promover-colecao`), que troca o alias da produção.
 
+## Revisão de 11/12/2026: sem revisão humana e com DVC
+
+Decisões de 11/12/2026 em [decisoes.md](../../docs/decisoes.md). O que muda em relação à implementação de 10/12, descrita na seção seguinte:
+
+- **Sem PR de revisão.** A conferência da receita e da licença por uma pessoa sai. Quem decide se as receitas novas entram é a **qualidade medida**: a avaliação com aprovação contra a linha de base e, depois, o canário. As receitas que pioram o Miau-ricio não passam da avaliação; as que pioram as respostas reais saem no canário.
+- **Modo `extrair`, de ponta a ponta:** `ler_pedido` → `buscar_na_web` → `extrair_receitas` → **`gravar_na_base`** → `reindexar` → `avaliar_e_promover`. Não há mais um segundo disparo depois de um merge.
+- **`gravar_na_base`:** grava as receitas extraídas em `data/base-conhecimento/receitas-web/` (um JSON por receita, com a fonte e a licença declarada pela página, ou "não declarada") e registra a **versão candidata** com `dvc add`, só no cache local do servidor. O ponteiro anterior é guardado para a volta. Receita que já está na base (mesmo arquivo) não é gravada de novo; sem receita nova, a execução termina sem reindexar.
+- **Todas as receitas da pasta entram no índice**, sem o filtro da licença conferida. A fonte continua citada em toda resposta (RN10).
+- **Aprovada na avaliação:** a coleção vai para o canário e a versão é enviada ao DagsHub (`dvc push`), para os dados não ficarem só no servidor. Nenhum PR é aberto nessa hora.
+- **PR do ponteiro na promoção:** o passo manual `promover-colecao` troca o alias da produção e abre um **PR para a `develop` só com o ponteiro** `data/base-conhecimento/receitas-web.dvc` da coleção promovida, ligado a uma issue, no padrão de branch do projeto. Ninguém confere receitas nesse PR: ele só registra no Git a versão dos dados que foi para a produção, para recriar a base (`dvc pull`) e reproduzir as respostas. O Git só guarda versões que chegaram à produção.
+- **Canário que volta:** quando a DAG `canario_de_receitas` tira o canário, a pasta das receitas da web volta também para a versão da coleção da produção (o ponteiro guardado no manifesto dela, com `dvc checkout`). Assim, as receitas que pioraram as respostas reais não entram de novo na próxima reindexação.
+- **Reprovada na avaliação:** a pasta volta para a versão anterior (`dvc checkout` com o ponteiro guardado), nada é enviado ao DagsHub e uma issue é aberta com o relatório, como antes.
+- **Ligação entre índice e dados (C2 e C4):** cada coleção nova ganha um manifesto (`data/manifestos/<coleção>.json`, na pasta de dados do servidor) com o hash da base, o md5 do DVC das receitas da web e do `data/raw`, o ponteiro das receitas da web e a data. O manifesto também vai no relatório da etapa.
+- **Base fixa pelo DVC:** a cópia à mão de `data/raw` sai. O deploy leva ao servidor os ponteiros `data/raw.dvc` e `receitas-web.dvc` da `main`, e a etapa `reindexar` roda `dvc pull` do `data/raw` antes de indexar. O ponteiro das receitas da web só é copiado da `main` quando o servidor ainda não tem um: no servidor, a versão mais nova é a que a esteira gravou, e a `main` a acompanha pelo PR do ponteiro.
+- **DVC no worker:** o `dvc` entra na imagem da aplicação, e o worker-retreino lê o endereço e o token do DagsHub de um Secret do k3s, sem gravá-los em arquivo do repositório.
+- **Promoção para a produção:** continua manual (`promover-colecao`), como a última trava humana.
+- **Busca depois do 👎 (spec 186):** não muda. As receitas mostradas à pessoa continuam com o aviso de que vieram da web; elas entram na base pela esteira, como qualquer lacuna.
+
 ## Implementação (10/12/2026)
 
 O que mudou em relação ao rascunho acima, com as decisões de 10/12/2026 em [decisoes.md](../../docs/decisoes.md):
@@ -55,12 +73,13 @@ Termos novos, propostos para o modelo de domínio (#178 e esta spec):
 
 ## Regras de negócio
 
-- **RN10:** só entra na base uma fonte registrada no `fontes.json`, com a licença conferida por uma pessoa. A busca na web nunca indexa direto: o merge do PR de revisão é obrigatório.
+- **RN10:** toda resposta cita a fonte. Desde 11/12/2026, uma receita da web entra na base sem a conferência da licença por uma pessoa: guarda a fonte e a licença declarada pela página, e só fica se a coleção passar na avaliação e no canário.
 - **RN11:** enquanto a base não tem a receita, o Miau-ricio continua dizendo que não encontrou.
 - **RN30:** o pedido de extração leva só os alimentos e o texto das perguntas, já mascarados, sem identificador da pessoa nem da conversa. Nada do pedido vai para o buscador além dos nomes dos alimentos.
 - **RN01:** a escolha da coleção, os limites da aprovação e a comparação entre canário e produção são funções determinísticas com testes, nunca o LLM.
 - A coleção da produção só muda por um passo manual (`promover-colecao`). A DAG nunca troca o alias da produção.
-- Uma execução repetida com o mesmo pedido não abre um segundo PR: se já existe um PR aberto para as mesmas lacunas, a etapa `abrir_revisao` não faz nada.
+- Uma execução repetida com o mesmo pedido não grava as mesmas receitas de novo: a base não muda, o hash é o mesmo e a coleção já existe, então nada é reindexado.
+- Toda versão das receitas da web que chega ao canário está no DagsHub e tem um PR do ponteiro; uma versão reprovada nunca sai do servidor.
 
 ## Entradas e saídas
 
@@ -79,11 +98,11 @@ Termos novos, propostos para o modelo de domínio (#178 e esta spec):
 }
 ```
 
-Com `"modo": "indexar"` (depois do merge), as lacunas são opcionais e a execução começa em `reindexar`.
+Com `"modo": "indexar"` (disparado pela `base_de_receitas` quando a base do servidor muda), as lacunas são opcionais e a execução começa em `reindexar`.
 
 **Saídas:**
 
-- Modo `extrair`: um PR de revisão aberto, ou nada se não houver candidatos (com o motivo no log da execução).
+- Modo `extrair`: as receitas gravadas, a coleção nova e, conforme a avaliação, o alias `canario` com o `dvc push` e o PR do ponteiro, ou a volta da pasta e uma issue com o relatório. Sem receita nova, nada (com o motivo no log da execução).
 - Modo `indexar`: a coleção nova no Qdrant e, conforme a avaliação, o alias `canario` apontando para ela ou uma issue com o relatório.
 
 ## Fora do escopo
@@ -104,11 +123,13 @@ Cenários em [cenarios.feature](cenarios.feature).
 - Decisões de 10/12/2026 em [decisoes.md](../../docs/decisoes.md): Airflow 3 no k3s e busca na web (o provedor da busca ainda está a definir).
 - Itens C1–C3 da [maturidade de LLMOps](../../docs/semana-3/maturidade-llmops.md) (coleção versionada com alias), feitos nesta issue.
 - Espaço em disco no servidor (item F8): o Airflow precisa de cerca de 2 GB para a imagem.
-- Um token do GitHub para o Airflow abrir PRs e issues, guardado como Secret do k3s.
+- Um token do GitHub para o worker abrir PRs e issues, guardado como Secret do k3s.
+- O endereço e um token do DagsHub para o `dvc pull` e o `dvc push` do worker, guardados como Secret do k3s.
 
 ## Riscos e limitações
 
-- **Licença:** a maioria dos sites de receitas não tem licença aberta. É provável que muitos PRs de revisão sejam fechados sem merge. Isso é o esperado: a revisão humana é a proteção da RN10.
+- **Licença (desde 11/12/2026):** a maioria dos sites de receitas não tem licença aberta, e sem a revisão humana essas receitas entram na base. A avaliação mede a qualidade, não o direito de uso. O risco foi aceito por ser um projeto acadêmico, sem fins comerciais (decisões de 10/12 e 11/12/2026); a fonte e a licença declarada ficam em cada receita, e uma receita pode ser tirada da base apagando o arquivo e gravando uma versão nova.
+- **Receita ruim que passa:** uma receita errada que não afeta as perguntas da avaliação pode chegar ao canário. O canário compara as respostas reais e a tira se a qualidade cair.
 - **Extração:** as páginas de receitas variam muito. O caminho principal são os dados estruturados `schema.org/Recipe` (JSON-LD), que muitos sites publicam. Uma página sem eles é descartada, e o LLM não é usado para extrair.
 - **Recursos do servidor:** o Airflow (scheduler, api-server e dag-processor) disputa memória com o Ollama. A reindexação e a avaliação usam o Ollama e o e5 e levam alguns minutos.
 - **Canário com pouco tráfego:** com poucas perguntas por dia, a comparação entre canário e produção demora a ter perguntas suficientes. O mínimo de perguntas evita uma decisão com amostra pequena.

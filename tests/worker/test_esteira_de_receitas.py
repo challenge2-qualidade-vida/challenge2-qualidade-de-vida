@@ -9,17 +9,20 @@ import pytest
 from economia.worker import esteira_de_receitas as etapas
 from tests.bdd.test_dag_extracao_receitas import (
     PAGINA_COM_RECEITA,
+    DvcFalso,
     GitHubFalso,
     QdrantFalso,
 )
 
 
 @pytest.fixture
-def falsos(monkeypatch):
+def falsos(monkeypatch, tmp_path):
     qdrant, github = QdrantFalso(), GitHubFalso()
+    dvc = DvcFalso(tmp_path / "receitas-web")
     monkeypatch.setattr(etapas, "_cliente_qdrant", lambda: qdrant)
     monkeypatch.setattr(etapas, "_revisao", lambda: github)
-    return SimpleNamespace(qdrant=qdrant, github=github)
+    monkeypatch.setattr(etapas, "_versionamento", lambda: dvc)
+    return SimpleNamespace(qdrant=qdrant, github=github, dvc=dvc)
 
 
 def test_buscar_e_extrair_com_a_lista_fixa(monkeypatch, falsos):
@@ -147,6 +150,8 @@ def test_promover_colecao_troca_a_producao_e_tira_o_canario(falsos, capsys):
 
     assert falsos.qdrant.aliases == {configuracao.alias_da_producao: "nova"}
     assert "velha → nova" in capsys.readouterr().out
+    # sem manifesto (coleção de antes da esteira), não há ponteiro para levar ao Git
+    assert falsos.github.prs == []
     with pytest.raises(RuntimeError, match="não existe"):
         etapas.promover_colecao("inexistente")
 

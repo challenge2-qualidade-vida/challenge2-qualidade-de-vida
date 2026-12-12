@@ -111,8 +111,8 @@ echo
 fim_etapa
 
 etapa "Dados da esteira do retreino"
-# as receitas aprovadas e a avaliação da main vão para a pasta que o worker-retreino lê;
-# a base (data/raw) é copiada uma vez, à mão (docs/processo/airflow.md)
+# a avaliação e os ponteiros do DVC da main vão para a pasta que o worker-retreino lê; os
+# dados vêm do DVC pelo próprio worker (docs/processo/airflow.md)
 scripts/servidor/sincronizar-dados.sh "$RAIZ" || echo "Aviso: os dados da esteira não foram sincronizados."
 fim_etapa
 

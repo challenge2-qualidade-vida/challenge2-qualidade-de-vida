@@ -1,6 +1,6 @@
 # Entrega da semana 5: assistente multimodal
 
-> Entrega da #80 (implementação na #93), em 30/11/2026, **atualizada em 11/12/2026** com o que mudou depois: o chat da Mia com texto e foto, a produção no k3s, o Cifrão somando os gastos, a lista de alimentos da TACO, a avaliação da pessoa e a esteira do retreino (#125, #130, #140, #179, #180, #186). O EconoMIA cruza duas modalidades: **texto** (a pergunta da pessoa) e **imagem** (a foto da nota fiscal), para responder com receitas a partir do que foi comprado e para registrar o gasto do mês.
+> Entrega da #80 (implementação na #93), em 30/11/2026, **atualizada em 11/12/2026** com o que mudou depois: o chat da Mia com texto e foto, a produção no k3s, o Cifrão somando os gastos, a lista de alimentos da TACO, a avaliação da pessoa, a esteira do retreino sem revisão humana e o versionamento dos dados com DVC (#125, #130, #140, #179, #180, #186). O EconoMIA cruza duas modalidades: **texto** (a pergunta da pessoa) e **imagem** (a foto da nota fiscal), para responder com receitas a partir do que foi comprado e para registrar o gasto do mês.
 
 ## 1. Modalidades e formatos aceitos
 
@@ -145,11 +145,36 @@ flowchart LR
     busca --> sites[sites da lista fixa<br/>schema.org/Recipe]
     sites --> aviso[aviso no app<br/>GET /buscas-de-receitas]
     tem -- não --> obrigado[agradece]
-    av --> dag[DAG do Airflow:<br/>extração → PR de revisão da licença]
+    av --> dag[DAG do Airflow:<br/>busca e extração]
     dag --> reidx[reindexação no Qdrant<br/>+ avaliação + canário]
 ```
 
-A busca recebe só os nomes dos alimentos (RN30); as receitas da web aparecem com a fonte e o aviso de que não foram revisadas pela equipe, e só entram na base pela DAG, depois da revisão da licença (#179).
+A busca recebe só os nomes dos alimentos (RN30); as receitas da web aparecem com a fonte e o aviso de que não foram revisadas pela equipe. Na base, elas entram pela esteira do retreino, **sem revisão humana** desde 11/12/2026: a avaliação com aprovação e o canário decidem se a versão fica (#179).
+
+### 3.4 Versionamento dos dados
+
+Os dados grandes ficam no DVC, com remoto no DagsHub; no Git ficam só os ponteiros `.dvc` ([guia do DVC](../processo/dados-dvc.md)). A esteira do retreino usa o DVC em cada passo (decisão de 11/12/2026):
+
+```mermaid
+flowchart LR
+    ext[receitas extraídas] --> grav[gravar_na_base<br/>dvc add, só no servidor]
+    raw[(data/raw no DagsHub)] -- dvc pull --> reidx
+    grav --> reidx[reindexar<br/>coleção nova + manifesto<br/>com os md5 do DVC]
+    reidx --> aval{avaliação com<br/>aprovação}
+    aval -- reprovada --> volta[dvc checkout:<br/>volta à versão em uso + issue]
+    aval -- aprovada --> can[canário 10%<br/>+ dvc push ao DagsHub]
+    can -- pior em 7 dias --> volta2[sai do canário:<br/>volta à versão da produção]
+    can -- promover-colecao<br/>manual --> prod[produção<br/>+ PR do ponteiro .dvc<br/>para a develop]
+```
+
+| Dados | Onde ficam | Como a versão é registrada |
+|---|---|---|
+| Base fixa do Miau-ricio (`data/raw`: receitas e PDFs de orientação) | DVC | `data/raw.dvc` no Git; o servidor faz `dvc pull` antes de reindexar |
+| PDFs da base de conhecimento | DVC | `data/base-conhecimento/<pasta>.dvc` no Git |
+| Receitas da web da esteira | DVC, gravadas pelo worker | Ponteiro no servidor a cada versão; no Git pelo PR do `promover-colecao`, só as que chegaram à produção |
+| Coleções do Qdrant | Qdrant | Hash da base no nome e manifesto com os md5 do DVC (`data/manifestos/`) |
+| Fotos do benchmark de OCR (anonimizadas) | DVC | `data/benchmark_ocr_anonimizado.dvc` |
+| `fontes.json`, licenças e `data/avaliacao/` | Git | Commits |
 
 ## 4. CI/CD
 
