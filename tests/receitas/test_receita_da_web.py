@@ -7,7 +7,7 @@ import re
 import pytest
 
 from economia.receitas.dominio.receita_da_web import (
-    LICENCA_A_CONFERIR,
+    LICENCA_NAO_DECLARADA,
     PaginaCandidata,
     PaginaSemReceita,
     ReceitaDaWeb,
@@ -69,7 +69,7 @@ def test_receita_dentro_do_graph_com_secoes_de_passos_e_licenca():
 
     assert receita.modo_de_preparo == ("Refogue a cebola.", "Junte o chuchu.")
     assert receita.licenca == "https://creativecommons.org/licenses/by/4.0/"
-    assert receita.licenca_conferida and receita.autor == "Autora"
+    assert receita.licenca_declarada and receita.autor == "Autora"
     assert (receita.site, receita.lacuna) == ("receitas.exemplo.test", ("chuchu",))
 
 
@@ -96,13 +96,16 @@ def test_receita_incompleta_e_descartada_com_o_motivo(bloco, motivo):
         receita_dos_dados_estruturados([bloco], URL)
 
 
-def test_receita_vai_e_volta_do_arquivo_sem_licenca_conferida():
+def test_receita_vai_e_volta_do_arquivo_sem_licenca_declarada():
     receita = receita_dos_dados_estruturados([_receita()], URL, lacuna=["chuchu"])
     dados = receita.para_dict()
 
     assert ReceitaDaWeb.de_dict(dados) == receita
-    assert dados["fonte"]["licenca"] == LICENCA_A_CONFERIR
-    assert not receita.licenca_conferida
+    assert dados["fonte"]["licenca"] == LICENCA_NAO_DECLARADA
+    assert not receita.licenca_declarada
+    # arquivo gravado antes de 11/12/2026, com a licença "a conferir"
+    dados["fonte"]["licenca"] = "a conferir"
+    assert ReceitaDaWeb.de_dict(dados).licenca == LICENCA_NAO_DECLARADA
     assert receita.arquivo == "receitas-exemplo-test--chuchu-refogado.json"
     assert slug("Pão de Queijo!!") == "pao-de-queijo"
 
@@ -285,7 +288,7 @@ def test_extracao_prefere_o_json_ld_e_usa_o_texto_sem_ele():
     blocos, _ = dados_estruturados(ARTIGO)
     receita = receita_dos_dados_estruturados(blocos, url)
     assert receita.titulo == "Suco de jiló com limão"
-    assert receita.licenca == LICENCA_A_CONFERIR
+    assert receita.licenca == LICENCA_NAO_DECLARADA
 
     com_json_ld = (
         '<script type="application/ld+json">'
@@ -360,19 +363,21 @@ def test_busca_consulta_a_lacuna_e_cada_alimento_e_intercala_os_sites():
     ]
 
 
-def test_carregador_so_traz_as_receitas_com_licenca_conferida(tmp_path):
-    conferida = receita_dos_dados_estruturados([_receita()], URL, "CC BY 4.0")
-    a_conferir = receita_dos_dados_estruturados(
+def test_carregador_traz_todas_as_receitas_com_a_fonte(tmp_path):
+    declarada = receita_dos_dados_estruturados([_receita()], URL, "CC BY 4.0")
+    sem_licenca = receita_dos_dados_estruturados(
         [_receita(name="Outra")], URL + "/2", None
     )
-    for receita in (conferida, a_conferir):
+    for receita in (declarada, sem_licenca):
         (tmp_path / receita.arquivo).write_text(json.dumps(receita.para_dict()))
 
-    [receita] = carregar_receitas_da_web(tmp_path)
+    receitas = carregar_receitas_da_web(tmp_path)
 
-    assert receita.titulo == "Chuchu refogado"
-    assert receita.fonte.licenca == "CC BY 4.0"
-    assert receita.esta_completa
+    assert {r.titulo: r.fonte.licenca for r in receitas} == {
+        "Chuchu refogado": "CC BY 4.0",
+        "Outra": LICENCA_NAO_DECLARADA,
+    }
+    assert all(r.esta_completa and r.fonte.url for r in receitas)
     assert carregar_receitas_da_web(tmp_path / "nao-existe") == []
 
 

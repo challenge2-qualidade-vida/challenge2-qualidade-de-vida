@@ -81,11 +81,15 @@ class Configuracao(BaseSettings):
 
     # Retreino do Miau-ricio (spec 179). `colecao_de_receitas` troca a coleção lida (ex.: uma
     # coleção nova na avaliação); `fracao_canario` é a parte das pessoas que lê o alias do
-    # canário, quando ele existe. O token do GitHub abre a issue e o PR de revisão.
+    # canário, quando ele existe. O token do GitHub abre as issues e o PR do ponteiro do DVC.
+    # O remoto do DVC (DagsHub) guarda as versões das receitas da web (decisão de 11/12/2026).
     colecao_de_receitas: str | None = None
     fracao_canario: float = Field(default=0.1, ge=0.0, le=1.0)
     github_repositorio: str = "challenge2-qualidade-vida/challenge2-qualidade-de-vida"
     github_token_retreino: str | None = None
+    dvc_remoto_url: str | None = None
+    dvc_usuario: str | None = None
+    dvc_token: str | None = None
     fila_retreino: str = "retreino"
 
     # Redis e processamento assíncrono de documentos

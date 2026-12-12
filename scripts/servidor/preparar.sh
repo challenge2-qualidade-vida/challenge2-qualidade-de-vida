@@ -278,12 +278,13 @@ SUDO
 }
 
 etapa_dados() {
-  # /srv/economia/dados vira /app/data no worker-retreino (somente leitura). O deploy escreve
-  # nela as receitas aprovadas e a avaliação; a base (raw/) é copiada à mão, uma vez.
+  # /srv/economia/dados vira /app/data no worker-retreino. O deploy escreve nela a avaliação e
+  # os ponteiros do DVC; o worker traz a base (raw/) com dvc pull e grava as receitas da web,
+  # o cache do DVC e os manifestos das coleções (decisão de 11/12/2026).
   install -d -m 755 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" /srv/economia/dados
   install -d -m 755 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" /srv/economia/dados/raw
-  echo "Pasta /srv/economia/dados pronta. Copie a base para /srv/economia/dados/raw"
-  echo "(receitas/afrodite.json, receitas/recipenlg_0000.parquet e orientacao/*.pdf)."
+  echo "Pasta /srv/economia/dados pronta. A base vem do DVC no primeiro reindexar do worker"
+  echo "(Secret retreino-segredos com DVC_REMOTO_URL, DVC_USUARIO e DVC_TOKEN)."
 }
 
 case "${1:-}" in

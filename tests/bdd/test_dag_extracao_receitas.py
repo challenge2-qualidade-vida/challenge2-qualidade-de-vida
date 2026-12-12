@@ -1,7 +1,7 @@
 """Passos dos cenários da esteira do retreino do Miau-ricio (specs/179-dag-extracao-receitas).
 
-As etapas rodam como no worker-retreino, com o Qdrant, o GitHub, o buscador e o Langfuse
-falsos. A validação do pedido é a mesma função que a DAG usa (dags/esteira_no_worker.py).
+As etapas rodam como no worker-retreino, com o Qdrant, o GitHub, o DVC, o buscador e o
+Langfuse falsos; as pastas de dados ficam num diretório temporário. A validação do pedido é a mesma função que a DAG usa (dags/esteira_no_worker.py).
 """
 
 import json
@@ -66,12 +66,6 @@ class GitHubFalso:
         self.issues: list[dict] = []
         self.prs: list[dict] = []
 
-    def pr_aberto(self, final_do_ramo):
-        for pr in self.prs:
-            if pr["ramo"].endswith(final_do_ramo):
-                return pr["link"]
-        return None
-
     def abrir_issue(self, titulo, corpo, rotulos):
         self.issues.append({"titulo": titulo, "corpo": corpo})
         return 500 + len(self.issues)
@@ -84,13 +78,70 @@ class GitHubFalso:
         return link
 
 
+def _ponteiro(md5):
+    return (
+        f"outs:\n- md5: {md5}.dir\n  size: 10\n  nfiles: 1\n  hash: md5\n"
+        "  path: receitas-web\n"
+    )
+
+
+class DvcFalso:
+    """As versões da pasta das receitas da web: o md5 sai dos nomes dos arquivos."""
+
+    def __init__(self, pasta: Path):
+        self.pasta = pasta
+        self.atual: str | None = None
+        self.versoes: dict[str, set[str]] = {}
+        self.enviadas: list[str] = []
+        self.registros = 0
+
+    def ponteiro(self):
+        return self.atual
+
+    def registrar(self):
+        import hashlib
+
+        nomes = {p.name for p in self.pasta.glob("*.json")}
+        md5 = hashlib.md5("|".join(sorted(nomes)).encode()).hexdigest()[:12]
+        self.versoes[md5] = nomes
+        self.atual = _ponteiro(md5)
+        self.registros += 1
+        return self.atual
+
+    def voltar_para(self, ponteiro):
+        from economia.receitas.aplicacao.esteira_de_receitas import md5_do_ponteiro
+
+        manter = (
+            self.versoes.get(md5_do_ponteiro(ponteiro), set()) if ponteiro else set()
+        )
+        for arquivo in self.pasta.glob("*.json"):
+            if arquivo.name not in manter:
+                arquivo.unlink()
+        self.atual = ponteiro
+
+    def enviar(self):
+        from economia.receitas.aplicacao.esteira_de_receitas import md5_do_ponteiro
+
+        self.enviadas.append(md5_do_ponteiro(self.atual))
+
+    def puxar_base(self):
+        from economia.receitas.aplicacao.esteira_de_receitas import md5_do_ponteiro
+
+        return {"base_fixa": "raw111", "receitas_web": md5_do_ponteiro(self.atual)}
+
+
 @pytest.fixture
-def cenario(monkeypatch):
+def cenario(monkeypatch, tmp_path):
     qdrant = QdrantFalso()
     github = GitHubFalso()
+    pasta = tmp_path / "receitas-web"
+    dvc = DvcFalso(pasta)
     monkeypatch.setattr(etapas, "_cliente_qdrant", lambda: qdrant)
     monkeypatch.setattr(etapas, "_revisao", lambda: github)
-    return {"qdrant": qdrant, "github": github}
+    monkeypatch.setattr(etapas, "_versionamento", lambda: dvc)
+    monkeypatch.setattr(etapas, "_pasta_das_receitas", lambda: pasta)
+    monkeypatch.setattr(etapas, "PASTA_DOS_MANIFESTOS", tmp_path / "manifestos")
+    return {"qdrant": qdrant, "github": github, "dvc": dvc, "pasta": pasta}
 
 
 def _receita(titulo, alimentos=("abobrinha", "grão-de-bico")):
@@ -276,61 +327,96 @@ def descarte_com_motivo(extracao):
     assert "schema.org/Recipe" in descarte["motivo"]
 
 
-# --- abrir_revisao --------------------------------------------------------------------
+# --- gravar_na_base ------------------------------------------------------------------
 
 
 @given(parsers.parse("{quantas:d} receitas extraídas"), target_fixture="receitas")
-def receitas_extraidas(quantas):
+def receitas_extraidas(cenario, quantas):
     return [_receita(f"Receita {n}") for n in range(quantas)]
 
 
 @given(
-    parsers.parse('um PR de revisão aberto para a lacuna "{alimentos}"'),
+    parsers.parse("que as {quantas:d} receitas extraídas já estão em receitas-web"),
     target_fixture="receitas",
 )
-def pr_aberto(cenario, alimentos):
-    receitas = [_receita("Salada", tuple(alimentos.split(", ")))]
-    etapas.etapa_abrir_revisao(receitas, [])
-    assert len(cenario["github"].prs) == 1
+def receitas_ja_na_base(cenario, quantas):
+    receitas = [_receita(f"Receita {n}") for n in range(quantas)]
+    etapas.etapa_gravar_na_base(receitas)
+    cenario["dvc"].registros = 0
     return receitas
 
 
-@when("a etapa abrir_revisao roda", target_fixture="revisao")
-@when("a etapa abrir_revisao roda de novo com a mesma lacuna", target_fixture="revisao")
-def roda_revisao(cenario, receitas):
-    return etapas.etapa_abrir_revisao(receitas, [])
+@when("a etapa gravar_na_base roda", target_fixture="gravacao")
+def roda_gravacao(cenario, receitas):
+    return etapas.etapa_gravar_na_base(receitas)
 
 
 @then(
     parsers.parse(
-        "um PR para a develop é aberto com as {quantas:d} receitas em receitas-web"
+        "as {quantas:d} receitas são gravadas em receitas-web com a fonte e a licença "
+        "declarada"
     )
 )
-def pr_com_receitas(cenario, revisao, quantas):
-    assert revisao["aberta"]
-    [pr] = cenario["github"].prs
-    arquivos = pr["arquivos"]
-    assert len(arquivos) == quantas
-    assert all(c.startswith(esteira.PASTA_DAS_RECEITAS + "/") for c in arquivos)
-    assert pr["ramo"].startswith("feat/") and "Closes #" in pr["corpo"]
+def receitas_gravadas(cenario, gravacao, quantas):
+    arquivos = sorted(cenario["pasta"].glob("*.json"))
+    assert len(gravacao["novas"]) == len(arquivos) == quantas
+    for arquivo in arquivos:
+        fonte = json.loads(arquivo.read_text())["fonte"]
+        assert fonte["url"] and fonte["licenca"] == "não declarada"
 
 
-@then(parsers.parse('as entradas têm a licença "{licenca}"'))
-def licenca_das_entradas(cenario, licenca):
-    [pr] = cenario["github"].prs
-    for texto in pr["arquivos"].values():
-        assert json.loads(texto)["fonte"]["licenca"] == licenca
+@then("a versão candidata é registrada no DVC")
+def versao_registrada(cenario, gravacao):
+    assert cenario["dvc"].registros == 1
+    assert gravacao["md5"]
+    assert cenario["dvc"].enviadas == []
 
 
-@then("nenhuma coleção do Qdrant é criada")
-def sem_colecao(cenario):
+@then("nenhum PR de revisão é aberto")
+@then("nenhum PR é aberto")
+def nenhum_pr(cenario):
+    assert cenario["github"].prs == []
+
+
+@then("nenhuma versão nova é registrada no DVC")
+def nenhuma_versao(cenario, gravacao):
+    assert gravacao["novas"] == []
+    assert cenario["dvc"].registros == 0
+
+
+@then("a execução termina sem reindexar")
+def termina_sem_reindexar(cenario, gravacao):
+    # na DAG, o tem_receitas_novas para a execução quando não há receita nova
+    assert not gravacao["novas"]
     assert cenario["qdrant"].colecoes == set()
 
 
-@then("nenhum PR novo é aberto")
-def nenhum_pr_novo(cenario, revisao):
-    assert not revisao["aberta"]
-    assert len(cenario["github"].prs) == 1
+@given(
+    parsers.parse('uma receita da web com a licença "{licenca}"'),
+    target_fixture="pasta_com_receita",
+)
+def receita_sem_licenca(cenario, licenca):
+    receita = _receita("Chuchu refogado")
+    receita["fonte"]["licenca"] = licenca
+    cenario["pasta"].mkdir(parents=True, exist_ok=True)
+    (cenario["pasta"] / "chuchu.json").write_text(json.dumps(receita))
+    return cenario["pasta"]
+
+
+@when(
+    "as receitas da web são carregadas para a indexação",
+    target_fixture="carregadas",
+)
+def carrega_receitas(pasta_com_receita):
+    from economia.receitas.infraestrutura.carregadores import carregar_receitas_da_web
+
+    return carregar_receitas_da_web(pasta_com_receita)
+
+
+@then("a receita é carregada com a fonte")
+def receita_carregada(carregadas):
+    [receita] = carregadas
+    assert receita.fonte.url == "https://receitas.exemplo.test/Chuchu refogado"
 
 
 # --- reindexar ------------------------------------------------------------------------
@@ -375,9 +461,25 @@ def base_com_hash(cenario, monkeypatch, resumo):
     )
 
 
+@given(parsers.parse('uma base com o md5 do DVC "{md5}" nas receitas da web'))
+def base_com_md5(cenario, monkeypatch, md5):
+    cenario["dvc"].atual = _ponteiro(md5)
+    base_com_hash(cenario, monkeypatch, "ccc333")
+
+
 @when("a etapa reindexar roda", target_fixture="reindexacao")
-def roda_reindexacao():
+def roda_reindexacao(cenario):
     return etapas.etapa_reindexar()
+
+
+@then(parsers.parse('o manifesto da coleção tem o hash da base e o md5 "{md5}"'))
+def manifesto_com_md5(reindexacao, md5):
+    manifesto = reindexacao["manifesto"]
+    assert manifesto["hash_da_base"] == "ccc333"
+    assert manifesto["receitas_web"]["md5"] == md5
+    assert manifesto["base_fixa"]["md5"] == "raw111"
+    salvo = etapas._manifesto(reindexacao["colecao"])
+    assert salvo == manifesto
 
 
 @then(parsers.parse('a coleção "{colecao}" é criada'))
@@ -402,15 +504,32 @@ def nada_indexado(cenario, reindexacao):
 # --- avaliar e promover ---------------------------------------------------------------
 
 COLECAO_NOVA = "base_conhecimento_e5_bbb222"
+COLECAO_DA_PRODUCAO = "base_conhecimento_e5_aaa111"
+
+
+def _versao_na_pasta(cenario, colecao, receitas):
+    """Grava as receitas, registra a versão e o manifesto da coleção."""
+    from economia.receitas.aplicacao.esteira_de_receitas import manifesto_da_colecao
+
+    etapas.etapa_gravar_na_base([_receita(t) for t in receitas])
+    ponteiro = cenario["dvc"].ponteiro()
+    etapas._gravar_manifesto(
+        manifesto_da_colecao(colecao, colecao[-6:], ponteiro, "raw111", "2026-12-11")
+    )
+    return ponteiro
 
 
 def _avaliacao(cenario, monkeypatch, aprovado):
     from economia.compartilhado.configuracao import obter_configuracao
 
-    cenario["qdrant"].colecoes |= {COLECAO_NOVA, "base_conhecimento_e5_aaa111"}
+    cenario["qdrant"].colecoes |= {COLECAO_NOVA, COLECAO_DA_PRODUCAO}
     cenario["qdrant"].aliases[obter_configuracao().alias_da_producao] = (
-        "base_conhecimento_e5_aaa111"
+        COLECAO_DA_PRODUCAO
     )
+    cenario["ponteiro_da_producao"] = _versao_na_pasta(
+        cenario, COLECAO_DA_PRODUCAO, ["Antiga"]
+    )
+    _versao_na_pasta(cenario, COLECAO_NOVA, ["Nova"])
     monkeypatch.setattr(
         etapas, "_avaliar", lambda colecao: (aprovado, "| métrica | valor |")
     )
@@ -427,7 +546,7 @@ def avaliacao_reprovada(cenario, monkeypatch):
 
 
 @when("a etapa avaliar_e_promover roda", target_fixture="promocao")
-def roda_promocao():
+def roda_promocao(cenario):
     return etapas.etapa_avaliar_e_promover(COLECAO_NOVA)
 
 
@@ -449,7 +568,67 @@ def producao_igual(cenario):
     from economia.compartilhado.configuracao import obter_configuracao
 
     alias = obter_configuracao().alias_da_producao
-    assert cenario["qdrant"].aliases[alias] == "base_conhecimento_e5_aaa111"
+    assert cenario["qdrant"].aliases[alias] == COLECAO_DA_PRODUCAO
+
+
+@then("a versão das receitas da web é enviada ao DagsHub")
+def versao_enviada(cenario):
+    from economia.receitas.aplicacao.esteira_de_receitas import md5_do_ponteiro
+
+    manifesto = etapas._manifesto(COLECAO_NOVA)
+    assert cenario["dvc"].enviadas == [manifesto["receitas_web"]["md5"]]
+    assert (
+        md5_do_ponteiro(cenario["dvc"].ponteiro()) == manifesto["receitas_web"]["md5"]
+    )
+
+
+@then("as receitas da web voltam para a versão anterior do DVC")
+@then("a pasta das receitas da web volta para o md5 da coleção da produção")
+def pasta_de_volta(cenario):
+    assert cenario["dvc"].ponteiro() == cenario["ponteiro_da_producao"]
+    nomes = [p.name for p in cenario["pasta"].glob("*.json")]
+    assert nomes == ["receitas-exemplo-test--antiga.json"]
+
+
+@then("nada é enviado ao DagsHub")
+def nada_enviado(cenario):
+    assert cenario["dvc"].enviadas == []
+
+
+@given("uma coleção no canário com o manifesto das receitas da web")
+def colecao_no_canario(cenario):
+    from economia.compartilhado.configuracao import obter_configuracao
+
+    configuracao = obter_configuracao()
+    cenario["qdrant"].colecoes |= {COLECAO_NOVA, COLECAO_DA_PRODUCAO}
+    cenario["qdrant"].aliases = {
+        configuracao.alias_da_producao: COLECAO_DA_PRODUCAO,
+        configuracao.alias_do_canario: COLECAO_NOVA,
+    }
+    cenario["ponteiro_do_canario"] = _versao_na_pasta(cenario, COLECAO_NOVA, ["Nova"])
+
+
+@when("a pessoa roda promover-colecao com essa coleção", target_fixture="promocao")
+def roda_promover(cenario):
+    return etapas.promover_colecao(COLECAO_NOVA)
+
+
+@then("o alias da produção aponta para a coleção")
+def producao_na_nova(cenario, promocao):
+    from economia.compartilhado.configuracao import obter_configuracao
+
+    alias = obter_configuracao().alias_da_producao
+    assert cenario["qdrant"].aliases == {alias: COLECAO_NOVA}
+
+
+@then("um PR para a develop é aberto só com o ponteiro receitas-web.dvc")
+def pr_do_ponteiro(cenario, promocao):
+    [pr] = cenario["github"].prs
+    assert pr["arquivos"] == {
+        "data/base-conhecimento/receitas-web.dvc": cenario["ponteiro_do_canario"]
+    }
+    assert promocao["pr"] == pr["link"]
+    assert pr["ramo"].startswith("chore/") and "Closes #" in pr["corpo"]
 
 
 @then(parsers.parse('o alias "{nome}" não muda'))
@@ -508,10 +687,8 @@ def _canario(cenario, monkeypatch, producao, canario):
     from economia.compartilhado.configuracao import obter_configuracao
 
     configuracao = obter_configuracao()
-    cenario["qdrant"].colecoes |= {COLECAO_NOVA, "base_conhecimento_e5_aaa111"}
-    cenario["qdrant"].aliases[configuracao.alias_da_producao] = (
-        "base_conhecimento_e5_aaa111"
-    )
+    cenario["qdrant"].colecoes |= {COLECAO_NOVA, COLECAO_DA_PRODUCAO}
+    cenario["qdrant"].aliases[configuracao.alias_da_producao] = COLECAO_DA_PRODUCAO
     cenario["qdrant"].aliases[configuracao.alias_do_canario] = COLECAO_NOVA
     monkeypatch.setattr(
         etapas,
@@ -536,6 +713,20 @@ def canario_pior(cenario, monkeypatch, canario, producao, perguntas):
     )
 
 
+@given("um canário pior que a produção, com receitas da web que a produção não tem")
+def canario_pior_com_receitas(cenario, monkeypatch):
+    cenario["ponteiro_da_producao"] = _versao_na_pasta(
+        cenario, COLECAO_DA_PRODUCAO, ["Antiga"]
+    )
+    _versao_na_pasta(cenario, COLECAO_NOVA, ["Nova"])
+    _canario(
+        cenario,
+        monkeypatch,
+        esteira.SinaisDaVariante(50, 0.8),
+        esteira.SinaisDaVariante(50, 0.6),
+    )
+
+
 @given(parsers.parse("um canário com {perguntas:d} perguntas"))
 def canario_pequeno(cenario, monkeypatch, perguntas):
     _canario(
@@ -547,7 +738,7 @@ def canario_pequeno(cenario, monkeypatch, perguntas):
 
 
 @when("a comparação do canário roda", target_fixture="comparacao")
-def roda_comparacao():
+def roda_comparacao(cenario):
     return etapas.etapa_conferir_canario(7)
 
 

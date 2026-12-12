@@ -2,8 +2,8 @@
 
 A busca guarda só o identificador anônimo da pessoa e os nomes dos alimentos (RN30): a
 pergunta não vai para a busca nem fica aqui. As receitas encontradas ficam com a fonte (RN10)
-e a licença "a conferir": a pessoa vê as receitas, mas elas só entram na base depois da
-revisão da licença (#179).
+e a licença declarada pela página (ou "não declarada"): a pessoa vê as receitas, e elas entram
+na base pela esteira do retreino (#179), se passarem na avaliação e no canário.
 """
 
 from dataclasses import dataclass, field, replace

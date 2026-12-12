@@ -4,6 +4,10 @@ O Airflow só orquestra: cada tarefa das DAGs põe uma destas funções na fila 
 e espera o resultado (decisão de 10/12/2026: as etapas rodam num worker próprio no k3s, com o
 Qdrant da produção, o Ollama, o e5 e a pasta de dados do servidor em `/app/data`). Cada função
 devolve um dicionário pequeno, que vira o XCom da tarefa.
+
+Desde 11/12/2026 não há revisão humana: as receitas extraídas vão para a pasta da base, a
+versão fica no DVC, e a avaliação e o canário decidem se ela fica. Cada coleção ganha um
+manifesto em `data/manifestos/` com as versões do DVC que a formaram.
 """
 
 import json
@@ -21,6 +25,7 @@ from economia.compartilhado.configuracao import obter_configuracao
 logger = logging.getLogger(__name__)
 
 PERGUNTAS_DA_APROVACAO = Path("data/avaliacao/perguntas_rag_v3.json")
+PASTA_DOS_MANIFESTOS = Path("data/manifestos")
 OBSERVACAO_DA_PERGUNTA = "miau-ricio.pergunta"
 PREFIXO_DA_VARIANTE = "variante:"
 
@@ -49,6 +54,48 @@ def _revisao():
     return RevisaoNoGitHub(
         configuracao.github_token_retreino or "", configuracao.github_repositorio
     )
+
+
+@cache
+def _versionamento():
+    from economia.receitas.infraestrutura.versionamento_dvc import VersionamentoNoDvc
+
+    configuracao = obter_configuracao()
+    return VersionamentoNoDvc(
+        remoto_url=configuracao.dvc_remoto_url,
+        usuario=configuracao.dvc_usuario,
+        token=configuracao.dvc_token,
+    )
+
+
+def _pasta_das_receitas() -> Path:
+    from economia.receitas.infraestrutura.carregadores import PASTA_DAS_RECEITAS_DA_WEB
+
+    return PASTA_DAS_RECEITAS_DA_WEB
+
+
+def _manifesto(colecao: str | None) -> dict | None:
+    if not colecao:
+        return None
+    arquivo = PASTA_DOS_MANIFESTOS / f"{colecao}.json"
+    if not arquivo.is_file():
+        return None
+    return json.loads(arquivo.read_text(encoding="utf-8"))
+
+
+def _gravar_manifesto(manifesto: dict) -> None:
+    PASTA_DOS_MANIFESTOS.mkdir(parents=True, exist_ok=True)
+    arquivo = PASTA_DOS_MANIFESTOS / f"{manifesto['colecao']}.json"
+    arquivo.write_text(
+        json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _ponteiro_da_colecao(colecao: str | None) -> str | None:
+    """O ponteiro das receitas da web da coleção; sem manifesto, a coleção não tinha
+    receitas da web (as coleções de antes da esteira)."""
+    manifesto = _manifesto(colecao)
+    return manifesto["receitas_web"]["ponteiro"] if manifesto else None
 
 
 def _evento(mensagem: str, evento: str, **campos) -> None:
@@ -90,17 +137,23 @@ def etapa_extrair(candidatas: list[dict]) -> dict:
     return {"receitas": resultado.receitas, "descartes": resultado.descartes}
 
 
-def etapa_abrir_revisao(receitas: list[dict], descartes: list[dict]) -> dict:
-    from economia.receitas.aplicacao.esteira_de_receitas import abrir_revisao
-
-    revisao = abrir_revisao(receitas, descartes, _revisao())
-    _evento(
-        "Revisão das receitas",
-        "retreino_revisao",
-        aberta=revisao.aberta,
-        motivo=revisao.motivo,
+def etapa_gravar_na_base(receitas: list[dict]) -> dict:
+    """As receitas extraídas entram na pasta da base, sem revisão humana, e a versão
+    candidata fica no cache do DVC do servidor (decisão de 11/12/2026)."""
+    from economia.receitas.aplicacao.esteira_de_receitas import (
+        gravar_na_base,
+        md5_do_ponteiro,
     )
-    return {"aberta": revisao.aberta, "motivo": revisao.motivo, "link": revisao.link}
+
+    gravacao = gravar_na_base(receitas, _pasta_das_receitas(), _versionamento())
+    md5 = md5_do_ponteiro(gravacao.ponteiro)
+    _evento(
+        "Receitas gravadas na base",
+        "retreino_gravacao",
+        novas=len(gravacao.novas),
+        md5=md5,
+    )
+    return {"novas": list(gravacao.novas), "md5": md5}
 
 
 # --- modo indexar -------------------------------------------------------------------
@@ -146,18 +199,36 @@ def etapa_verificar_base() -> dict:
     return {**base, "indexar": base["colecao"] not in em_uso and not ja_existe}
 
 
+def _manifesto_da_base(base: dict, versoes: dict) -> dict:
+    from economia.receitas.aplicacao.esteira_de_receitas import manifesto_da_colecao
+
+    manifesto = _manifesto(base["colecao"]) or manifesto_da_colecao(
+        base["colecao"],
+        base["hash"],
+        _versionamento().ponteiro(),
+        versoes.get("base_fixa"),
+        _hoje(),
+        [p.name for p in _pasta_das_receitas().glob("*.json")],
+    )
+    _gravar_manifesto(manifesto)
+    return manifesto
+
+
 def etapa_reindexar(quantidade_recipenlg: int = 3000) -> dict:
-    """Indexa a base inteira numa coleção nova; a coleção da produção não muda."""
+    """Indexa a base inteira numa coleção nova; a coleção da produção não muda. Antes, traz a
+    base fixa do DVC; depois, grava o manifesto com as versões que formaram a coleção."""
     from economia.receitas.aplicacao.indexar_base import indexar
     from economia.receitas.cli import carregar_trechos, criar_gerador, criar_repositorio
 
+    versoes = _versionamento().puxar_base()
     base = colecao_da_base()
     configuracao = obter_configuracao().model_copy(
         update={"colecao_de_receitas": base["colecao"]}
     )
     if _cliente_qdrant().collection_exists(base["colecao"]):
         _evento("Coleção já indexada", "retreino_reindexacao", colecao=base["colecao"])
-        return {**base, "nova": False}
+        manifesto = _manifesto_da_base(base, versoes)
+        return {**base, "nova": False, "manifesto": manifesto}
     trechos, descartadas = carregar_trechos(quantidade_recipenlg, None)
     try:
         resultado = indexar(
@@ -171,13 +242,15 @@ def etapa_reindexar(quantidade_recipenlg: int = 3000) -> dict:
         # reindexada (a coleção leva o hash da base)
         _cliente_qdrant().delete_collection(base["colecao"])
         raise
+    manifesto = _manifesto_da_base(base, versoes)
     _evento(
         "Base reindexada",
         "retreino_reindexacao",
         colecao=base["colecao"],
         trechos=resultado.trechos,
+        md5_receitas_web=manifesto["receitas_web"]["md5"],
     )
-    return {**base, "nova": True, "trechos": resultado.trechos}
+    return {**base, "nova": True, "trechos": resultado.trechos, "manifesto": manifesto}
 
 
 def _avaliar(colecao: str) -> tuple[bool, str]:
@@ -221,7 +294,8 @@ def _avaliar(colecao: str) -> tuple[bool, str]:
 
 
 def etapa_avaliar_e_promover(colecao: str) -> dict:
-    """Aprovada, a coleção vai ao alias do canário; reprovada, abre uma issue e para."""
+    """Aprovada, a coleção vai ao alias do canário e a versão das receitas da web ao DagsHub;
+    reprovada, a pasta volta à versão em uso (canário ou produção) e uma issue é aberta."""
     from economia.receitas.aplicacao.esteira_de_receitas import decidir_promocao
 
     configuracao = obter_configuracao()
@@ -234,9 +308,17 @@ def etapa_avaliar_e_promover(colecao: str) -> dict:
         aliases.colecao_do_alias(configuracao.alias_da_producao),
     )
     link = None
+    canario_atual = aliases.colecao_do_alias(configuracao.alias_do_canario)
+    producao_atual = aliases.colecao_do_alias(configuracao.alias_da_producao)
     if decisao.acao == "canario":
         aliases.apontar(configuracao.alias_do_canario, colecao)
+        if _ponteiro_da_colecao(colecao):
+            _versionamento().enviar()
     elif decisao.acao == "barrar":
+        # as receitas que reprovaram saem da pasta: ela volta à versão que está em uso
+        _versionamento().voltar_para(
+            _ponteiro_da_colecao(canario_atual or producao_atual)
+        )
         numero = _revisao().abrir_issue(
             f"Retreino: a coleção {colecao} reprovou na avaliação",
             "A DAG `extracao_de_receitas` reindexou a base numa coleção nova, que reprovou "
@@ -324,6 +406,13 @@ def etapa_conferir_canario(dias: int = 7) -> dict:
     decisao = decidir_canario(sinais[PRODUCAO], sinais[CANARIO])
     if decisao.acao == "voltar":
         aliases.remover(configuracao.alias_do_canario)
+        # as receitas do canário pioraram as respostas: a pasta volta à versão da produção,
+        # para elas não entrarem de novo na próxima reindexação
+        _versionamento().voltar_para(
+            _ponteiro_da_colecao(
+                aliases.colecao_do_alias(configuracao.alias_da_producao)
+            )
+        )
         _revisao().abrir_issue(
             f"Retreino: o canário {colecao} voltou para a produção",
             f"O canário ficou pior que a produção: {decisao.motivo}. O alias do canário "
@@ -347,8 +436,11 @@ def etapa_conferir_canario(dias: int = 7) -> dict:
 
 
 def promover_colecao(colecao: str) -> dict:
-    """Passo manual: aponta o alias da produção para a coleção (normalmente a do canário) e
-    tira o canário. A DAG nunca chama esta função."""
+    """Passo manual: aponta o alias da produção para a coleção (normalmente a do canário),
+    tira o canário e abre o PR do ponteiro do DVC das receitas da web dessa coleção. A DAG
+    nunca chama esta função."""
+    from economia.receitas.aplicacao.esteira_de_receitas import abrir_pr_do_ponteiro
+
     configuracao = obter_configuracao()
     aliases = _aliases()
     if not _cliente_qdrant().collection_exists(colecao):
@@ -357,13 +449,18 @@ def promover_colecao(colecao: str) -> dict:
     aliases.apontar(configuracao.alias_da_producao, colecao)
     if aliases.colecao_do_alias(configuracao.alias_do_canario) == colecao:
         aliases.remover(configuracao.alias_do_canario)
+    manifesto = _manifesto(colecao)
+    pr = None
+    if manifesto:
+        pr = abrir_pr_do_ponteiro(manifesto, _revisao())
     _evento(
         "Coleção promovida à produção",
         "retreino_producao",
         colecao=colecao,
         anterior=anterior,
+        pr=pr,
     )
-    return {"colecao": colecao, "anterior": anterior}
+    return {"colecao": colecao, "anterior": anterior, "pr": pr}
 
 
 if __name__ == "__main__":  # pragma: no cover - uso à mão no pod

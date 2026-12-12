@@ -976,6 +976,8 @@ def comando_promover_colecao(args: argparse.Namespace) -> None:
     print(
         f"Produção: {resultado['anterior'] or 'coleção de sempre'} → {resultado['colecao']}"
     )
+    if resultado.get("pr"):
+        print(f"PR do ponteiro das receitas da web: {resultado['pr']}")
 
 
 def comando_comparar_execucoes(args: argparse.Namespace) -> None:
