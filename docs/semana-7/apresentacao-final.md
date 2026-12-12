@@ -1,6 +1,6 @@
 # Apresentação final: respostas aos critérios da banca
 
-Documento de apoio da apresentação final (issue #176). Para cada critério da rubrica, traz a resposta, os diagramas e os números que a sustentam, com o link para o documento de origem. Os slides saem daqui.
+Documento de apoio da apresentação final (issue #176). Para cada critério da rubrica, traz a resposta, os diagramas e os números que a sustentam, com o link para o documento de origem. Os slides saem daqui: [EconoMIA-apresentacao-final.pptx](EconoMIA-apresentacao-final.pptx).
 
 | Item | Valor |
 | --- | --- |
@@ -292,14 +292,15 @@ flowchart LR
 | OCR | **Comprar pronto** (docTR, RapidOCR, Apache 2.0) | Sete motores comparados; nenhum treino próprio |
 | Regras da NFC-e, verificações de leitura, cálculos | **Construir** | É o que garante RN01: o LLM não calcula |
 | Observabilidade | **Comprar** (Langfuse Cloud gratuito) | Montar traces, juiz e alertas do zero não cabia no prazo |
-| Orquestração de pipelines | **Não comprar Airflow** | Cerca de 5 passos, que já rodam no GitHub Actions com histórico ligado ao PR |
+| Orquestração de pipelines | **Comprar** (Airflow 3 no k3s, decisão de 10/12/2026) | O retreino da base (busca, extração, reindexação, avaliação e canário) roda por dias, com novas tentativas e agenda; o CI segue no GitHub Actions |
+| Versionamento de dados | **Comprar** (DVC com remoto no DagsHub) | Cada coleção do Qdrant fica ligada a uma versão dos dados, que dá para recriar com `dvc pull` |
 | Login | **Construir** (e-mail e senha com JWT) | Os dados pessoais ficam só no nosso banco |
 
 ### Batch × online
 
 - **Online:** a pergunta ao Miau-ricio e a verificação de alegações. A pessoa espera a resposta: 5,9 s em média nas receitas e 14,5 s na verificação, no servidor.
 - **Batch (assíncrono no worker):** a leitura do recibo. O OCR com fallback leva de segundos a mais de um minuto, então a API enfileira e o frontend consulta o status.
-- **Batch (agendado ou manual):** indexação da base, avaliação com aprovação, avaliação de ponta a ponta e contratos dos prompts.
+- **Batch (agendado ou manual):** indexação da base, avaliação com aprovação, avaliação de ponta a ponta, contratos dos prompts e a esteira do retreino no Airflow (de hora em hora a base, todo dia o canário).
 
 ---
 
@@ -336,6 +337,22 @@ flowchart LR
     Aval -->|não passou| Ajuste
     Deploy --> Sinal
 ```
+
+**Retreino da base de receitas (Airflow, #179):** um 👎 ou uma lacuna vista no Langfuse dispara a busca nos sites da lista fixa e a extração das receitas. Desde 11/12/2026 **não há revisão humana** da receita nem da licença: as receitas entram numa base candidata versionada no DVC, e quem decide se elas ficam é a qualidade medida.
+
+```mermaid
+flowchart LR
+    Sinal[👎 ou lacuna<br/>no Langfuse] --> Busca[Busca e extração<br/>nos sites da lista]
+    Busca --> Grava[Base candidata<br/>dvc add]
+    Grava --> Reindexa[Coleção nova<br/>no Qdrant + manifesto]
+    Reindexa --> Aval{Avaliação com<br/>aprovação}
+    Aval -->|reprovou| Volta[Volta à versão em uso<br/>e abre issue]
+    Aval -->|passou| Canario[Canário 10%<br/>dvc push ao DagsHub]
+    Canario -->|piorou em 7 dias| Volta
+    Canario -->|promoção manual| Prod[Produção + PR do<br/>ponteiro .dvc]
+```
+
+O risco assumido: a avaliação mede a qualidade, não o direito de usar o texto da receita; num projeto acadêmico e sem fins comerciais, a equipe aceitou o risco, e cada receita guarda a fonte e a licença declarada pela página.
 
 **Exemplo real do ciclo:** a troca do `qwen2.5:7b` pelo `gemma3:12b` (#140, #162). A avaliação de ponta a ponta mostrou 24 recusas indevidas do `qwen2.5:7b`; o `gemma3:12b` foi medido no mesmo caminho e no servidor de produção (94% × 64%), a decisão foi registrada e o deploy trocou o modelo.
 
